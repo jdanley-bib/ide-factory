@@ -351,6 +351,7 @@ async function dispatchCommand(cmd, ctx) {
           empty: Boolean(packet.empty),
           text: packet.text,
           ...(packet.item ? { change: packet.item.change, task: packet.item.id } : {}),
+          ...(packet.empty ? { waiting: packet.waiting || [] } : {}),
           blocked,
         }, null, 2));
         return 0;
@@ -567,7 +568,7 @@ function handleAttempt(project, parsed, env, out, cwd) {
     if (!attemptId || !state) {
       throw new Error(TRANSITION_USAGE);
     }
-    const evidence = readTransitionEvidence(parsed.flags, { cwd });
+    const evidence = readTransitionEvidence(parsed.flags, { cwd, project });
     let attempt;
     try {
       attempt = transitionAttempt(project, attemptId, state, {

@@ -715,6 +715,28 @@ export function gitSnapshot(project) {
   return { head, error: null, dirtyPath, worktreeClean: dirtyPath === null };
 }
 
+/**
+ * The path, relative to the project, that the verification gate would report as an uncommitted
+ * change outside factory run-state for one file, or null. Null also when the project is not a
+ * git worktree, the file is ignored or unchanged, or git cannot answer.
+ */
+export function worktreeDirtyPath(project, absolutePath) {
+  const rel = normalizeGitPath(path.relative(project, absolutePath));
+  if (!rel || rel === '..' || rel.startsWith('../') || path.isAbsolute(rel)) return null;
+  const status = spawnSync('git', ['--no-optional-locks', 'status', '--porcelain', '--', `:(literal)${rel}`], {
+    cwd: project,
+    encoding: 'utf8',
+    shell: false,
+  });
+  if (status.status !== 0) return null;
+  for (const line of (status.stdout || '').split('\n')) {
+    if (!line) continue;
+    const dirty = porcelainPaths(line).find((item) => !isFactoryRunStatePath(item, project));
+    if (dirty) return dirty;
+  }
+  return null;
+}
+
 function changedSince(project, revision, head) {
   if (typeof revision !== 'string' || !COMMIT_ID.test(revision)) {
     return { error: 'record revision is not a commit id' };

@@ -274,7 +274,7 @@ export function unpassedChecks(attempt, required, {
     const rawEntry = assertMappedKind(rawChecks, kind);
     const verdict = evaluateCheckKind(attempt, kind, rawEntry, { project, snapshot, requireCleanWorktree });
     if (!verdict.passed) {
-      unpassed.push({ kind, reason: verdict.reason });
+      unpassed.push({ kind, reason: verdict.reason, state: verdict.state });
       if (stopAtFirst) break;
     }
   }

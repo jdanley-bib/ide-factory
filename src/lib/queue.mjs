@@ -18,7 +18,9 @@ import {
   listWorkItems,
   removeWorkItemFile,
   selectReady,
+  selectReadyAcrossChanges,
   upsertWorkItem,
+  waitingItems,
 } from './work.mjs';
 
 export function parseChangeRoute(markdown) {
@@ -335,10 +337,11 @@ export function buildPacket(project, env, changeName) {
   if (halted(project)) throw haltError();
   const change = changeName || readActiveChange(project);
   const item = change
-    ? selectReady(project, change) || listWorkItems(project, change).find((entry) => entry.status === 'todo')
-    : selectAcrossChanges(project);
+    ? selectReady(project, change)
+    : selectReadyAcrossChanges(project);
   if (!item) {
-    return { empty: true, text: 'No ready To Do work item.\n' };
+    const waiting = waitingItems(project, change || undefined);
+    return { empty: true, text: `No ready To Do work item.\n${waitingText(waiting)}`, waiting };
   }
   const config = readConfig(project);
   const role = primaryRole(item);
@@ -348,11 +351,14 @@ export function buildPacket(project, env, changeName) {
   return { empty: false, text, role, task: item, item };
 }
 
-function selectAcrossChanges(project) {
-  const items = listWorkItems(project);
-  return items.find((item) => item.status === 'todo' && (!item.dependencies || !item.dependencies.length))
-    || items.find((item) => item.status === 'todo')
-    || null;
+const WAITING_LIST_LIMIT = 3;
+
+function waitingText(waiting) {
+  if (!waiting.length) return '';
+  const noun = waiting.length === 1 ? 'item waits' : 'items wait';
+  const lines = waiting.slice(0, WAITING_LIST_LIMIT)
+    .map((entry) => `- ${entry.change}/${entry.task} waits on ${entry.waitingOn.join(', ')}`);
+  return `${waiting.length} To Do ${noun} on unfinished dependencies:\n${lines.join('\n')}\n`;
 }
 
 function standingBlock(project, item) {

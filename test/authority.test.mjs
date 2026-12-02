@@ -62,6 +62,7 @@ test('each design gate has the stated level and enforcement', () => {
     'red-invalidate': ['agent', 'none'],
     'start-new-attempt': ['agent', 'none'],
     'run-verify': ['agent', 'none'],
+    'retry-transition': ['agent', 'none'],
   };
   for (const [id, [level, enforcement]] of Object.entries(expected)) {
     assert.equal(AUTHORITY[id].level, level, `${id} level`);

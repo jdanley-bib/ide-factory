@@ -37,6 +37,7 @@ export const AUTHORITY = Object.freeze({
   'continue-attempt': gate('agent', 'none', 'continue the live attempt', { actor: 'implementing-agent' }),
   'do-the-step': gate('agent', 'none', 'do the next packet step', { actor: 'implementing-agent' }),
   'start-new-attempt': gate('agent', 'none', 'start a new attempt on a rejected item', { actor: 'implementing-agent' }),
+  'retry-transition': gate('agent', 'none', 'repeat the review handoff after its cause is cleared', { actor: 'implementing-agent' }),
   'run-verify': gate('agent', 'none', 'run verification checks', { actor: 'implementing-agent' }),
   'propose-method': gate('agent', 'none', 'propose a no-red method', { actor: 'implementing-agent' }),
   'propose-already-satisfied': gate('agent', 'none', 'propose an already-satisfied method from a vacuous red', { actor: 'implementing-agent' }),

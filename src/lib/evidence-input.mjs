@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { worktreeDirtyPath } from './verification-evidence.mjs';
 
 export const TRANSITION_USAGE = 'Usage: idefactory attempt transition <attemptId> <state> [--evidence json | --evidence-file path]';
 
@@ -15,7 +16,7 @@ const UTF16LE_BOM = Buffer.from([0xff, 0xfe]);
  * @param {{ cwd?: string }} [options]
  * @returns {object}
  */
-export function readTransitionEvidence(flags, { cwd = process.cwd() } = {}) {
+export function readTransitionEvidence(flags, { cwd = process.cwd(), project } = {}) {
   const inline = flags.evidence;
   const file = flags['evidence-file'];
   if (inline === true || file === true || file === '') {
@@ -26,7 +27,7 @@ export function readTransitionEvidence(flags, { cwd = process.cwd() } = {}) {
   if (hasInline && hasFile) {
     throw new Error('attempt transition accepts only one of --evidence and --evidence-file; remove one.');
   }
-  if (hasFile) return readEvidenceFile(file, cwd);
+  if (hasFile) return readEvidenceFile(file, cwd, project);
   if (hasInline) return parseInline(inline);
   return {};
 }
@@ -41,7 +42,7 @@ function parseInline(text) {
   }
 }
 
-function readEvidenceFile(file, cwd) {
+function readEvidenceFile(file, cwd, project) {
   const resolved = path.resolve(cwd, file);
   let stat;
   try {
@@ -55,6 +56,12 @@ function readEvidenceFile(file, cwd) {
     throw new Error(`cannot read evidence file ${file}: ${error.message}`);
   }
   if (stat.isDirectory()) throw new Error(`evidence file is a directory: ${file}`);
+  const dirty = project ? worktreeDirtyPath(path.resolve(project), resolved) : null;
+  if (dirty) {
+    throw new Error(
+      `evidence file ${file} is inside the project and would leave the worktree dirty (uncommitted change outside factory run-state: ${dirty}), which makes recorded check evidence stale. Write it outside the project, such as the system temporary directory, or under a git-ignored path.`,
+    );
+  }
 
   let bytes;
   try {

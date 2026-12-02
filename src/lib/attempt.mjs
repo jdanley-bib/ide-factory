@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { classifyHandoffRefusal } from './handoff.mjs';
 import { BlockedError } from './blocked-error.mjs';
 import { assertIdentity } from './identity.mjs';
 import { ledger, writeText } from './layout.mjs';
@@ -411,7 +412,11 @@ function validateEvidence(project, attempt, nextState, evidence) {
       if (missingReds.length) {
         parts.push(`awaiting-review requires a recorded failing CLI red for: ${missingReds.join(', ')} (or a red exception)`);
       }
-      throw new Error(parts.join('; '));
+      throw new BlockedError(
+        parts.join('; '),
+        classifyHandoffRefusal({ unpassed: missing, missingReds }),
+        { change: attempt.change, task: attempt.taskId, attemptId: attempt.id },
+      );
     }
   }
   if (nextState === 'awaiting-review' && attempt.state === 'security-checking') {

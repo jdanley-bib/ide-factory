@@ -17,10 +17,13 @@
     "node": ">=20"
   },
   "devDependencies": {
-    "@cyclonedx/cyclonedx-npm": "6.0.1",
+    "@cyclonedx/cyclonedx-npm": "7.0.1",
     "@fission-ai/openspec": "1.14.3",
     "@secretlint/secretlint-rule-preset-recommend": "13.0.7",
     "backlog.md": "^1.55.0",
     "secretlint": "13.0.7"
+  },
+  "overrides": {
+    "cross-spawn": "7.1.2"
   }
 }

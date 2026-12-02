@@ -598,3 +598,79 @@ test('an identity already stored on an attempt is not re-validated', async () =>
     cleanup(dir);
   }
 });
+
+function gitRepo() {
+  const dir = tempDir();
+  const git = (...args) => {
+    const result = spawnSync('git', args, { cwd: dir, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+  };
+  git('init', '-q');
+  git('config', 'user.email', 'test@example.com');
+  git('config', 'user.name', 'idefactory-test');
+  fs.writeFileSync(path.join(dir, '.gitignore'), 'ignored/\n');
+  fs.writeFileSync(path.join(dir, 'README.md'), 'x\n');
+  git('add', '-A');
+  git('commit', '-q', '-m', 'checkpoint');
+  return dir;
+}
+
+test('an untracked evidence file inside a git project is refused before it is parsed', () => {
+  const dir = gitRepo();
+  try {
+    fs.writeFileSync(path.join(dir, 'evidence.json'), 'not json at all');
+    assert.throws(
+      () => readTransitionEvidence({ 'evidence-file': 'evidence.json' }, { cwd: dir, project: dir }),
+      (error) => /evidence file evidence\.json is inside the project and would leave the worktree dirty/.test(error.message)
+        && /outside the project/.test(error.message)
+        && !/not valid JSON/.test(error.message),
+    );
+    assert.equal(fs.readFileSync(path.join(dir, 'evidence.json'), 'utf8'), 'not json at all');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('an ignored, factory run-state, outside, or non-git evidence file is not refused', () => {
+  const dir = gitRepo();
+  const outside = tempDir();
+  const plain = tempDir();
+  try {
+    fs.mkdirSync(path.join(dir, 'ignored'));
+    fs.mkdirSync(path.join(dir, '.factory/orchestration'), { recursive: true });
+    const cases = [
+      [path.join(dir, 'ignored/e.json'), dir],
+      [path.join(dir, '.factory/orchestration/e.json'), dir],
+      [path.join(outside, 'e.json'), dir],
+      [path.join(plain, 'e.json'), plain],
+    ];
+    for (const [file, project] of cases) {
+      fs.writeFileSync(file, JSON.stringify(SAMPLE));
+      assert.deepEqual(readTransitionEvidence({ 'evidence-file': file }, { cwd: project, project }), SAMPLE, file);
+    }
+  } finally {
+    for (const item of [dir, outside, plain]) fs.rmSync(item, { recursive: true, force: true });
+  }
+});
+
+test('the transition refuses an in-worktree evidence file and leaves attempt and file unchanged', async () => {
+  const dir = tempProject();
+  try {
+    const [id] = await seedAttempts(dir);
+    for (const args of [['init', '-q'], ['config', 'user.email', 't@example.com'], ['config', 'user.name', 't'], ['add', '-A'], ['commit', '-q', '-m', 'base']]) {
+      assert.equal(spawnSync('git', args, { cwd: dir, encoding: 'utf8' }).status, 0);
+    }
+    fs.writeFileSync(path.join(dir, 'evidence.json'), JSON.stringify(IMPLEMENTING));
+    const before = attemptBytes(dir, id);
+    const refused = await idefactory(dir, ['attempt', 'transition', id, 'implementing', '--evidence-file', 'evidence.json']);
+    assert.notEqual(refused.code, 0);
+    assert.match(refused.err, /would leave the worktree dirty/);
+    assert.equal(attemptBytes(dir, id), before);
+    assert.equal(fs.readFileSync(path.join(dir, 'evidence.json'), 'utf8'), JSON.stringify(IMPLEMENTING));
+
+    const inline = await idefactory(dir, ['attempt', 'transition', id, 'implementing', '--evidence', JSON.stringify(IMPLEMENTING)]);
+    assert.equal(inline.code, 0, inline.err);
+  } finally {
+    cleanup(dir);
+  }
+});
