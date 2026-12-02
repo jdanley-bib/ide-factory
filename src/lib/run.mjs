@@ -538,7 +538,7 @@ function handleAttempt(project, parsed, env, out, cwd) {
     const change = parsed.rest[1];
     const taskId = parsed.rest[2];
     if (!change || !taskId) throw new Error('Usage: idefactory attempt start <change> <taskId>');
-    const attempt = startAttempt(project, change, taskId);
+    const attempt = startAttempt(project, change, taskId, { env });
     out(JSON.stringify(attempt, null, 2));
     return 0;
   }

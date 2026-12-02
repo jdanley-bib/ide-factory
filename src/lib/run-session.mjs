@@ -5,6 +5,7 @@ import { attemptsRoot } from './attempt.mjs';
 import { noteStop } from './blocked-states.mjs';
 import { appendControlEvent } from './event-log.mjs';
 import { ledger } from './layout.mjs';
+import { runtimeTool } from './tools.mjs';
 import { listWorkItems } from './work.mjs';
 
 const SUPPORTED_SCHEMA_VERSION = 1;
@@ -623,7 +624,7 @@ export function refreshFailures(project, session, { now = new Date() } = {}) {
  * @param {{ change: string, budgets: object, now?: Date }} options
  * @returns {object}
  */
-export function createRunSession(project, { change, budgets, now = new Date() } = {}) {
+export function createRunSession(project, { change, budgets, now = new Date(), env = process.env } = {}) {
   if (!change) throw new Error('createRunSession requires change');
   const startedAt = now.toISOString();
   const baselineDoneIds = doneWorkItemIds(project, change);
@@ -632,6 +633,7 @@ export function createRunSession(project, { change, budgets, now = new Date() } 
     schemaVersion: SUPPORTED_SCHEMA_VERSION,
     runId: randomUUID(),
     change,
+    tool: runtimeTool(env).label,
     status: 'open',
     startedAt,
     lastObservedAt: startedAt,
@@ -671,12 +673,13 @@ export function openOrResumeRunSession(project, {
   newRun = false,
   resumeFlags = {},
   config = {},
+  env = process.env,
   condition = () => ({ holds: false, resolution: 'state-changed' }),
 } = {}) {
   if (!change) throw new Error('openOrResumeRunSession requires change');
   const existing = latestRunSession(project, change);
   if (newRun && existing) {
-    const created = createRunSession(project, { change, budgets, now });
+    const created = createRunSession(project, { change, budgets, now, env });
     appendControlEvent(project, {
       type: 'run.new-run',
       time: created.startedAt,
@@ -725,7 +728,7 @@ export function openOrResumeRunSession(project, {
       `invalid-session: ledger run-session-opened for ${unmatched[0]} has no session file and no close line`,
     );
   }
-  return createRunSession(project, { change, budgets, now });
+  return createRunSession(project, { change, budgets, now, env });
 }
 
 /**
