@@ -21,6 +21,7 @@ import {
 } from './forge.mjs';
 import { forgeConfigErrors, readForgeConfig } from './integration-config.mjs';
 import { createPlan, mcpOrgName } from './mcp-plan.mjs';
+import { readJsonFile } from './json-input-file.mjs';
 import { halted, writeText } from './layout.mjs';
 
 const CHANGE_NAME = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
@@ -690,7 +691,7 @@ function planOpenPullRequest(project, { name, branch, existing, body, bodyDigest
   return { record, created: false, applied: false, plan };
 }
 
-function readThreadsFile(forge, file, number) {
+export function readThreadsFile(forge, file, number) {
   if (!file) {
     throw new Error(
       `pr capture needs --threads-file <file>. Run repo_pull_request_thread with action list, orgName ${mcpOrgName(forge.organization)}, project ${forge.project}, repositoryId ${forge.repository}, pullRequestId ${number}, and save the result to a file.`,
@@ -698,7 +699,7 @@ function readThreadsFile(forge, file, number) {
   }
   let raw;
   try {
-    raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+    raw = readJsonFile(file);
   } catch (error) {
     throw new Error(`cannot read threads file ${file}: ${error.message}`);
   }

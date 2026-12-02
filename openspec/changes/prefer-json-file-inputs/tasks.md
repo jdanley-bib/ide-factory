@@ -2,9 +2,9 @@
 
 ## 1. One reader for JSON input files
 
-- [ ] 1.1 Add `test/json-input-files.test.mjs` with, for each of `--result-file`, `--decisions-file`, `--snapshot`, `--threads-file`, and `verify import --file`, a case that reads a UTF-8 file with a byte-order mark and a UTF-16LE file with a byte-order mark, plus a relative-path case and a file-left-in-place case; verify the byte-order-mark cases fail on the unchanged code and the plain UTF-8 and relative-path cases pass.
-- [ ] 1.2 Extract the read and decode steps of `readEvidenceFile` in `src/lib/evidence-input.mjs` into a shared reader and use it for the seven flags in the `json-input-files` spec, keeping each caller's shape check and error text; verify the new tests pass and `test/evidence-file.test.mjs`, `test/evidence-input-refusals.test.mjs`, `test/transition-preflight.test.mjs`, and the existing tests for each other flag still pass unchanged.
-- [ ] 1.3 Update the README section on transition evidence to say that every JSON file flag accepts UTF-8, a UTF-8 byte-order mark, and UTF-16LE with a byte-order mark, and list the flags; verify with a README assertion in the new test file that the section names each flag.
+- [x] 1.1 Add `test/json-input-files.test.mjs` with, for each of `--result-file`, `--decisions-file`, `--snapshot`, `--threads-file`, and `verify import --file`, a case that reads a UTF-8 file with a byte-order mark and a UTF-16LE file with a byte-order mark, plus a relative-path case and a file-left-in-place case; verify the byte-order-mark cases fail on the unchanged code and the plain UTF-8 and relative-path cases pass.
+- [x] 1.2 Extract the read and decode steps of `readEvidenceFile` in `src/lib/evidence-input.mjs` into a shared reader and use it for the seven flags in the `json-input-files` spec, keeping each caller's shape check and error text; verify the new tests pass and `test/evidence-file.test.mjs`, `test/evidence-input-refusals.test.mjs`, `test/transition-preflight.test.mjs`, and the existing tests for each other flag still pass unchanged.
+- [x] 1.3 Update the README section on transition evidence to say that every JSON file flag accepts UTF-8, a UTF-8 byte-order mark, and UTF-16LE with a byte-order mark, and list the flags; verify with a README assertion in the new test file that the section names each flag.
 
 ## 2. `setup --argv-file`
 
