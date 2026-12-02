@@ -154,7 +154,7 @@ test('no module passes the item checks alone to requiredTestKinds', () => {
   assert.deepEqual(offenders, []);
 });
 
-test('the packet lists item and profile checks and requires red for the full set', async () => {
+test('the packet lists item and profile checks and calls red optional', async () => {
   const dir = tempProject();
   try {
     await seed(dir, tasksText('1.1', { checks: ['unit'], profile: 'needs-contract' }), {
@@ -164,7 +164,8 @@ test('the packet lists item and profile checks and requires red for the full set
     for (const role of ['engineer', 'reviewer', 'security-reviewer']) {
       const packet = renderWorkPacket(dir, getWorkItem(dir, 'demo', '1.1'), role);
       assert.match(packet, /^Required checks: contract \(profile\), unit \(item\)$/m, role);
-      assert.match(packet, /^Red required for: contract, unit$/m, role);
+      assert.doesNotMatch(packet, /Red required for/, role);
+      assert.match(packet, /Red evidence is optional/, role);
       assert.match(packet, /idefactory requirements demo 1\.1/);
     }
   } finally {
@@ -184,7 +185,7 @@ test('the packet shows profile problems', async () => {
   }
 });
 
-test('the gate into verifying, the run request, and red waivers use the full set', async () => {
+test('the gate into verifying needs no red, and a red waiver names only a required kind', async () => {
   const dir = tempProject();
   try {
     await seed(dir, tasksText('1.1', { checks: ['unit'], profile: 'needs-contract' }), {
@@ -201,15 +202,11 @@ test('the gate into verifying, the run request, and red waivers use the full set
     assert.equal(moved.code, 0, moved.err);
 
     const request = await idefactory(dir, ['run', '--change', 'demo', '--max-tasks', '1']);
-    assert.match(request.out, /verify run --red/);
+    assert.doesNotMatch(request.out, /verify run --red/);
+    assert.doesNotMatch(request.out, /Write a failing test/);
 
     const red = await idefactory(dir, ['verify', 'run', attemptId, '--check', 'unit', '--red']);
     assert.equal(red.code, 0, red.err + red.out);
-    const early = await idefactory(dir, ['attempt', 'transition', attemptId, 'verifying', '--evidence', '{}']);
-    assert.notEqual(early.code, 0);
-    assert.match(early.err, /verifying requires a recorded failing CLI red for: contract/);
-    assert.doesNotMatch(early.err, /unit/);
-
     const outside = await idefactory(dir, [
       'red', 'waive', attemptId, '--kind', 'integration', '--note', 'n', '--approver', 'human-1', '--acknowledge-not-stuck',
     ]);
@@ -316,7 +313,7 @@ async function acceptedAttempt(dir) {
   return attemptId;
 }
 
-test('completion names every unmet check and every missing red together', async () => {
+test('completion names every unmet check together and needs no red', async () => {
   const dir = tempProject();
   try {
     await seed(dir, tasksText('1.1', { checks: ['unit', 'build'], profile: 'needs-contract' }), {
@@ -328,14 +325,15 @@ test('completion names every unmet check and every missing red together', async 
     const done = await idefactory(dir, ['complete', 'demo', '1.1', '--attempt', attemptId]);
     assert.notEqual(done.code, 0);
     for (const kind of ['unit', 'build', 'contract']) assert.match(done.err, new RegExp(`for: ${kind}`));
-    assert.match(done.err, /5 unmet requirements/);
+    assert.match(done.err, /3 unmet requirements/);
+    assert.doesNotMatch(done.err, /red/);
     assert.equal(getWorkItem(dir, 'demo', '1.1').status, 'in_progress');
   } finally {
     cleanup(dir);
   }
 });
 
-test('the review handoff names every missing check and red in one message', async () => {
+test('the review handoff names every missing check in one message', async () => {
   const dir = tempProject();
   try {
     await seed(dir, tasksText('1.1', { checks: ['unit', 'build'], profile: 'needs-contract' }), {
@@ -353,7 +351,7 @@ test('the review handoff names every missing check and red in one message', asyn
     const handoff = await idefactory(dir, ['attempt', 'transition', attemptId, 'awaiting-review', '--evidence', '{}']);
     assert.notEqual(handoff.code, 0);
     assert.match(handoff.err, /passing check evidence for: contract, unit, build/);
-    assert.match(handoff.err, /failing CLI red for: contract, unit/);
+    assert.doesNotMatch(handoff.err, /red/);
     assert.equal(getAttempt(dir, attemptId).state, 'verifying');
   } finally {
     cleanup(dir);
@@ -406,7 +404,7 @@ test('help describes requirements and the lifecycle names the resolved set', asy
     const json = await idefactory(dir, ['help', 'requirements', '--json']);
     assert.equal(JSON.parse(json.out).effects, 'read-only');
     const lifecycle = await idefactory(dir, ['help', 'attempt', 'transition']);
-    assert.match(lifecycle.out, /resolved requirement set/);
+    assert.match(lifecycle.out, /Needs passing check evidence for every required check/);
   } finally {
     cleanup(dir);
   }
@@ -420,20 +418,18 @@ test('end to end: a profile-added contract kind is disclosed, gated, and complet
       registry: registryOf(['unit', 'contract'], 1),
     });
     const packet = renderWorkPacket(dir, getWorkItem(dir, 'demo', '1.1'), 'engineer');
-    assert.match(packet, /^Red required for: contract, unit$/m);
+    assert.doesNotMatch(packet, /Red required for/);
 
     commitAll(dir);
     const started = await idefactory(dir, ['attempt', 'start', 'demo', '1.1']);
     const attemptId = JSON.parse(started.out).id;
     await idefactory(dir, ['attempt', 'transition', attemptId, 'implementing', '--evidence', JSON.stringify({ implementerId: 'engineer-1' })]);
     assert.equal((await idefactory(dir, ['verify', 'run', attemptId, '--check', 'unit', '--red'])).code, 0);
-    const refused = await idefactory(dir, ['attempt', 'transition', attemptId, 'verifying', '--evidence', '{}']);
-    assert.notEqual(refused.code, 0);
-    assert.match(refused.err, /contract/);
-
-    assert.equal((await idefactory(dir, ['verify', 'run', attemptId, '--check', 'contract', '--red'])).code, 0);
     const verifying = await idefactory(dir, ['attempt', 'transition', attemptId, 'verifying', '--evidence', '{}']);
     assert.equal(verifying.code, 0, verifying.err);
+    const refused = await idefactory(dir, ['attempt', 'transition', attemptId, 'awaiting-review', '--evidence', '{}']);
+    assert.notEqual(refused.code, 0);
+    assert.match(refused.err, /contract/);
 
     writeJson(dir, '.factory/checks.json', registryOf(['unit', 'contract'], 0));
     commitAll(dir);
@@ -444,7 +440,7 @@ test('end to end: a profile-added contract kind is disclosed, gated, and complet
     const status = await idefactory(dir, ['verify', 'status', attemptId, '--json']);
     const doc = JSON.parse(status.out);
     assert.deepEqual(doc.reds, [
-      { kind: 'contract', state: 'cli' },
+      { kind: 'contract', state: 'missing' },
       { kind: 'unit', state: 'cli' },
     ]);
     const handoff = await idefactory(dir, [

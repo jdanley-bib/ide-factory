@@ -35,14 +35,14 @@ const VERIFY_SKILL_PATHS = [
 const FORBIDDEN = [
   /Accept only if a failing test was written first/i,
   /Acceptance requires red evidence and verification evidence/i,
+  /failing test was written first/i,
+  /Red required/,
 ];
 
-const CONDITIONAL_MARKERS = [
-  [/`code` item whose checks include a test kind/, 'code item with a test kind'],
-  [/`unit`, `integration`, `playwright`, `contract`, or `unit-\*`/, 'test kinds'],
-  [/`lightweight` item/, 'lightweight item'],
-  [/no test check/i, 'no test check'],
-  [/red exception is not a red that ran/i, 'exception is not a red that ran'],
+const SCENARIO_MARKERS = [
+  [/Scenarios/, 'the Scenarios section'],
+  [/Red is optional/, 'red is optional'],
+  [/missing red is not a reason to reject/i, 'a missing red is not a reason to reject'],
   [/clean HEAD/, 'clean HEAD'],
   [/different role/i, 'different role'],
 ];
@@ -51,53 +51,53 @@ function read(root, rel) {
   return fs.readFileSync(path.join(root, rel), 'utf8');
 }
 
-function assertConditionalGuidance(text, label) {
+function assertScenarioGuidance(text, label) {
   for (const pattern of FORBIDDEN) {
     assert.doesNotMatch(text, pattern, `${label} must not carry ${pattern}`);
   }
-  for (const [pattern, name] of CONDITIONAL_MARKERS) {
+  for (const [pattern, name] of SCENARIO_MARKERS) {
     assert.match(text, pattern, `${label} must state: ${name}`);
   }
 }
 
-test('the source review command states the conditional red rule', () => {
-  assertConditionalGuidance(read(repoRoot, 'templates/commands/factory-review.md'), 'templates review command');
+test('the source review command checks the scenarios and treats red as optional', () => {
+  assertScenarioGuidance(read(repoRoot, 'templates/commands/factory-review.md'), 'templates review command');
 });
 
-test('a fresh init writes the conditional review command in every adapter', async () => {
+test('a fresh init writes the scenario review command in every adapter', async () => {
   const dir = tempProject();
   try {
     assert.equal((await idefactory(dir, ['init'])).code, 0);
     for (const rel of REVIEW_COMMAND_PATHS) {
-      assertConditionalGuidance(read(dir, rel), `init ${rel}`);
+      assertScenarioGuidance(read(dir, rel), `init ${rel}`);
     }
   } finally {
     cleanup(dir);
   }
 });
 
-test('the checked-in review commands carry the conditional red rule', () => {
+test('the checked-in review commands check the scenarios and treat red as optional', () => {
   for (const rel of REVIEW_COMMAND_PATHS) {
-    assertConditionalGuidance(read(repoRoot, rel), rel);
+    assertScenarioGuidance(read(repoRoot, rel), rel);
   }
 });
 
-test('every copy of the factory-build skill states the conditional red rule', async () => {
+test('every copy of the factory-build skill checks the scenarios and treats red as optional', async () => {
   for (const rel of BUILD_SKILL_PATHS) {
-    assertConditionalGuidance(read(repoRoot, rel), rel);
+    assertScenarioGuidance(read(repoRoot, rel), rel);
   }
   const dir = tempProject();
   try {
     assert.equal((await idefactory(dir, ['init'])).code, 0);
     for (const rel of BUILD_SKILL_PATHS.slice(1)) {
-      assertConditionalGuidance(read(dir, rel), `init ${rel}`);
+      assertScenarioGuidance(read(dir, rel), `init ${rel}`);
     }
   } finally {
     cleanup(dir);
   }
 });
 
-test('upgrade replaces the old unconditional review command with the conditional one', async () => {
+test('upgrade replaces the old red-first review command with the scenario one', async () => {
   const dir = tempProject();
   try {
     assert.equal((await idefactory(dir, ['init'])).code, 0);
@@ -107,13 +107,13 @@ test('upgrade replaces the old unconditional review command with the conditional
     assert.match(old, /Accept only if a failing test was written first and a verification command passed\./);
     fs.writeFileSync(file, old);
     assert.equal((await idefactory(dir, ['upgrade'])).code, 0);
-    assertConditionalGuidance(fs.readFileSync(file, 'utf8'), 'upgraded review command');
+    assertScenarioGuidance(fs.readFileSync(file, 'utf8'), 'upgraded review command');
   } finally {
     cleanup(dir);
   }
 });
 
-test('upgrade keeps a project-edited review command and stages the conditional one beside it', async () => {
+test('upgrade keeps a project-edited review command and stages the scenario one beside it', async () => {
   const dir = tempProject();
   try {
     assert.equal((await idefactory(dir, ['init'])).code, 0);
@@ -129,7 +129,7 @@ test('upgrade keeps a project-edited review command and stages the conditional o
     assert.equal(fs.readFileSync(file, 'utf8'), edited);
     const staged = result.out.match(/incoming: (\S+)/);
     assert.ok(staged, result.out);
-    assertConditionalGuidance(
+    assertScenarioGuidance(
       fs.readFileSync(path.join(dir, staged[1]), 'utf8'),
       'staged review command',
     );
@@ -138,18 +138,19 @@ test('upgrade keeps a project-edited review command and stages the conditional o
   }
 });
 
-test('a fresh init writes charters that state the conditional red rule', async () => {
+test('a fresh init writes charters that check the scenarios and treat red as optional', async () => {
   const dir = tempProject();
   try {
     assert.equal((await idefactory(dir, ['init'])).code, 0);
     const engineer = read(dir, '.factory/agents/engineer/charter.md');
-    assert.match(engineer, /`code` item whose checks include a test kind/);
-    assert.match(engineer, /`lightweight`/);
-    assert.match(engineer, /red exception/i);
+    assert.match(engineer, /Scenarios/);
+    assert.match(engineer, /validating tests/);
+    assert.match(engineer, /Red is optional/);
     assert.doesNotMatch(engineer, /when the verification profile includes unit or equivalent checks/);
+    assert.doesNotMatch(engineer, /failing test before/i);
     const reviewer = read(dir, '.factory/agents/reviewer/charter.md');
-    assert.match(reviewer, /valid recorded red exception/i);
-    assert.match(reviewer, /`code` item whose checks include a test kind/);
+    assert.match(reviewer, /Scenarios/);
+    assert.match(reviewer, /A missing red is not a reason to reject/);
     assert.doesNotMatch(reviewer, /failing-test-first evidence when required/);
   } finally {
     cleanup(dir);
@@ -211,13 +212,13 @@ test('a recorded waiver shows in the reviewer packet and the fresh review comman
     assert.equal(waived.code, 0, waived.err + waived.out);
 
     const packet = renderWorkPacket(dir, getWorkItem(dir, 'demo', '1.1'), 'reviewer');
-    assert.match(packet, /^Red required for: unit$/m);
+    assert.doesNotMatch(packet, /Red required for/);
     assert.match(packet, /Red exceptions:\n- .*unit/);
     assert.match(packet, /human-1/);
 
     const command = read(dir, '.cursor/commands/factory-review.md');
-    assert.match(command, /valid red exception that a human authorized/);
-    assert.match(command, /Do not ask for a new failing test where one is recorded/);
+    assert.match(command, /Red is optional evidence/);
+    assert.match(command, /A missing red is not a reason to reject/);
   } finally {
     cleanup(dir);
   }

@@ -131,16 +131,17 @@ async function act(dir, request, { passes = true } = {}) {
     case 'assigned':
       must(await transition('implementing', { implementerId: ENGINEER }));
       return true;
-    case 'implementing':
+    case 'implementing': {
+      const tests = fs.existsSync(path.join(dir, 'tests.json')) ? readJson(dir, 'tests.json') : [];
+      tests.push({ name: `t-${task}`, requires: marker });
+      writeJson(dir, 'tests.json', tests);
+      commitAll(dir, `test ${task}`);
       if (request.nextState === 'red-confirmed') {
-        const tests = fs.existsSync(path.join(dir, 'tests.json')) ? readJson(dir, 'tests.json') : [];
-        tests.push({ name: `t-${task}`, requires: marker });
-        writeJson(dir, 'tests.json', tests);
-        commitAll(dir, `test ${task}`);
         await idefactory(dir, ['verify', 'run', id, '--check', 'unit', '--red']);
         must(await transition('red-confirmed'));
         return true;
       }
+    }
     // falls through
     case 'red-confirmed': {
       fs.writeFileSync(path.join(dir, passes ? marker : `wrong-${task}.txt`), 'done\n');

@@ -1105,7 +1105,7 @@ test('red runs keep each kind and classify infrastructure, vacuous red, and asse
   }
 });
 
-test('legacy evidence.red satisfies unit and verifying requires every code test kind', async () => {
+test('legacy evidence.red still reads, and verifying needs no red for each code test kind', async () => {
   const legacyDir = tempProject();
   try {
     const attempt = await seedAttempt(legacyDir, 0);
@@ -1148,10 +1148,12 @@ test('legacy evidence.red satisfies unit and verifying requires every code test 
     fs.writeFileSync(itemPath, JSON.stringify(item, null, 2));
     assert.equal((await idefactory(dir, ['attempt', 'transition', attempt.id, 'implementing', '--evidence', JSON.stringify({ implementerId: 'engineer-1' })])).code, 0);
     assert.equal((await idefactory(dir, ['attempt', 'transition', attempt.id, 'red-confirmed'])).code, 0);
-    const blocked = await idefactory(dir, ['attempt', 'transition', attempt.id, 'verifying']);
-    assert.notEqual(blocked.code, 0);
-    assert.match(blocked.err, /integration/);
-    assert.equal(getAttempt(dir, attempt.id).state, 'red-confirmed');
+    const verified = await idefactory(dir, ['attempt', 'transition', attempt.id, 'verifying']);
+    assert.equal(verified.code, 0, verified.err);
+    const refused = await idefactory(dir, ['attempt', 'transition', attempt.id, 'awaiting-review']);
+    assert.notEqual(refused.code, 0);
+    assert.match(refused.err, /build|integration/);
+    assert.equal(getAttempt(dir, attempt.id).state, 'verifying');
   } finally {
     cleanup(dir);
   }

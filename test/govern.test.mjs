@@ -461,7 +461,7 @@ test('shipped factory-governance skill copies document lockout resolve', () => {
   }
 });
 
-test('complete requires every code red kind and allows a lightweight item without red', async () => {
+test('complete requires every code check to pass and needs no red, and a lightweight item needs no red either', async () => {
   const missing = tempProject();
   try {
     await seedDemoChange(missing);
@@ -476,11 +476,14 @@ test('complete requires every code red kind and allows a lightweight item withou
     fs.writeFileSync(itemPath, JSON.stringify(item, null, 2));
     ensureCleanGitCommit(missing);
     assert.equal((await idefactory(missing, ['verify', 'run', attemptId, '--check', 'unit'])).code, 0);
-    assert.equal((await idefactory(missing, ['verify', 'run', attemptId, '--check', 'integration'])).code, 0);
     const blocked = await idefactory(missing, ['complete', 'demo', '1.1', '--attempt', attemptId]);
     assert.notEqual(blocked.code, 0);
     assert.match(blocked.err, /integration/);
     assert.notEqual(getWorkItem(missing, 'demo', '1.1').status, 'done');
+    assert.equal((await idefactory(missing, ['verify', 'run', attemptId, '--check', 'integration'])).code, 0);
+    const done = await idefactory(missing, ['complete', 'demo', '1.1', '--attempt', attemptId]);
+    assert.equal(done.code, 0, done.err + done.out);
+    assert.equal(getWorkItem(missing, 'demo', '1.1').status, 'done');
   } finally {
     cleanup(missing);
   }
