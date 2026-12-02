@@ -16,7 +16,7 @@ idefactory setup
 idefactory doctor
 ```
 
-`init` works in a new directory or an existing repo. It creates `.factory/` and the adapters for the tools you select (see [Choosing tools](#choosing-tools)). It does not delete application files, and it does not copy this repository's GitHub workflows. A second run keeps `decisions.md`, agent histories, charters, and the roster, and it never overwrites a generated adapter file you have edited (see [Upgrading adapters](#upgrading-adapters)). Text already in `AGENTS.md`, `CLAUDE.md`, or `.github/copilot-instructions.md` stays; the factory inserts a marked section. A `.squad/` directory is left untouched.
+`init` works in a new directory or an existing repo. It creates `.factory/` and the adapters for the tools you select (see [Choosing tools](#choosing-tools)). It does not delete application files, and it does not copy this repository's GitHub workflows. A second run keeps `decisions.md`, agent histories, charters, and the roster, and it never overwrites a generated adapter file you have edited (see [Upgrading adapters](#upgrading-adapters)). Text already in `AGENTS.md`, `CLAUDE.md`, or `.github/copilot-instructions.md` stays; the factory inserts a marked section. A `.squad/` directory is left untouched. A new project also records `reflection.share` and prints what that shares; see [Reflection and sharing](#reflection-and-sharing).
 
 `idefactory setup` records the test command and the governance mode. The default is lightweight governance: policy version 1 and no principal verifier. In a terminal it asks for the test command and the mode. From a script, pass the answers as flags:
 
@@ -168,7 +168,7 @@ Grok Build and Claude slash commands, and the Copilot skills of the same names, 
 
 `security-sensitive` and `release` profiles ship with `humanGate: true`. The other shipped profiles do not. A missing profile, or a `humanGate` value that is not a boolean, is treated as required. When the gate is required, accept and complete need a scoped approval for that change, task, action (`accept` or `complete`), and clean source revision. The approver is not the implementer, and the approval expires within 24 hours. `idefactory approve` records that decision. It does not publish, deploy, or spend.
 
-The approvable actions are defined once: `accept`, `complete`, `publish`, `deploy`, `spend`, and `account`. The first two are gates bound to a task and revision. The other four are external effects bound to a change and a `--target`. A profile `humanGate` of false never waives an external effect. Before an external-effect step, an agent runs `idefactory authorize --change <name> --action deploy --target staging`. It is read-only and exits zero either way. It reports `authorized`, the approval id, or a `reason` (`no-approval`, `expired`, `revoked`, `revision-mismatch`, `dirty-worktree`, `same-approver`, `policy-mismatch`, `principal-required`, `target-mismatch`) with the approve command a human would run.
+The approvable actions are defined once: `accept`, `complete`, `publish`, `deploy`, `spend`, and `account`. The first two are gates bound to a task and revision. The other four are external effects bound to a change and a `--target`. A profile `humanGate` of false never waives an external effect. Before an external-effect step, an agent runs `idefactory authorize --change <name> --action deploy --target staging`. It is read-only and exits zero either way. It reports `authorized`, the approval id, or a `reason` (`no-approval`, `expired`, `revoked`, `revision-mismatch`, `dirty-worktree`, `same-approver`, `policy-mismatch`, `principal-required`, `target-mismatch`) with the approve command a human would run. `share-report` is a consent action answered from the project's sharing setting; see [Reflection and sharing](#reflection-and-sharing).
 
 ```bash
 idefactory approve <id> --note "what you are allowing" --change <name> --task <id> --action accept --approver <id> --principal-provider <id> --principal-subject <id> --expiry <iso>
@@ -213,6 +213,16 @@ idefactory run --change <name> --new-run
 Mutating commands take a single writer lease at `.factory/orchestration/writer.lease`. A second writer is told the lease is held. `status`, `doctor`, and `attempt show` do not take it.
 
 `idefactory verify run <attemptId> --check <kind>` stores the check result from the registry command. Completion does not accept a pass/fail flag supplied on the transition.
+
+### Reflection and sharing
+
+`idefactory reflect run` applies seven detectors to the insights and the autonomy report and writes one finding per pattern to `.factory/reflections/<fingerprint>.json`. The detectors watch factory mechanisms, not project speed: `recurring-stop` (a stop code on distinct tasks), `redundant-intervention` (a human asked when an agent option existed), `unrecorded-stop` (a stop with no event), `new-run-churn`, `retry-heavy-attempts`, `finalize-failures`, and `unclassified-failure` (a command that keeps failing with no blocked-state code). A finding is `observing` until its detector's bar is met and `warranted` after. Counts are recomputed from the records each run and never decrease, two runs over the same records write the same bytes, and a finding holds no change name, task id, path, note, reason, or check output. `reflect list`, `reflect preview <fingerprint>`, and `reflect decline <fingerprint>` read, show the exact issue body, and silence a finding. `init` does not create `.factory/reflections/`; the first `reflect run` does, and the files are committed with the project.
+
+`idefactory reflect submit` files one GitHub issue per warranted finding on `jdanley-bib/ide-factory`, or comments on the issue that already carries the finding's fingerprint marker (at most once per seven days; at most three new issues per submit). The body comes from a fixed template and a closed vocabulary: detector, stop code or command name, counts, rates, dates without a time, factory version, and tool labels. It names no project, change, task, path, URL, person, or free text, and `reflect submit` refuses with `body-invalid` when a field is outside the vocabulary. `reflect submit --dry-run` prints what it would do and calls nothing. It runs through the GitHub CLI the person running it is signed in to, so the issue is posted under that person's account, and it stops with `credentials-unavailable` when `gh` is missing or signed out. `IDEFACTORY_GH` names the `gh` binary; the tests point it at a fake and never reach GitHub.
+
+Sharing is a consent setting, `reflection.share` in `.factory/config.json`: `on`, `off`, or undecided when absent. A new `init` records `on`, including a non-interactive one, and prints what is shared with a sample body; pass `--no-share-reflections` to record `off`, or answer no when it asks. An existing project stays undecided and local: `upgrade` prints the notice, and asks once when it runs in a terminal. `idefactory reflect share on|off|status` sets or reports it, and `IDEFACTORY_REFLECTION_SHARE=0` turns sharing off on one machine. `idefactory authorize --action share-report --target github:jdanley-bib/ide-factory` answers from the setting (`sharing-off`, `sharing-undecided`, or `target-not-allowed`); it is a consent action, so `approve` rejects it. `submit` asks `authorize` first, and `doctor` warns while the setting is undecided.
+
+A cloud run runs `reflect run` and commits the findings; it never runs `reflect submit`. A local session where `gh` is signed in submits the findings that reached it through the repository. The installed skills tell the agent to run `reflect run` when a run stops, and not to run `reflect share on` for itself.
 
 ### Reusing passing checks
 
@@ -340,6 +350,9 @@ flowchart TD
 | `idefactory approve` / `reject` | Record a human decision. Does not publish or spend |
 | `idefactory lockout` | Create or resolve a reviewer lockout |
 | `idefactory halt` / `resume` | Set or clear the kill switch |
+| `idefactory reflect run` / `list` / `preview` / `decline` | Find recurring friction in the factory's own records and keep it as local findings. `list` and `preview` are read-only |
+| `idefactory reflect share on` / `off` / `status` | Set or report whether this project shares reflection reports |
+| `idefactory reflect submit` | File or update GitHub issues for warranted findings when consent allows. Takes `--dry-run`, `--json` |
 | `idefactory forge configure` | Choose `github` (default) or `azure-devops` for `idefactory pr` |
 | `idefactory board …` | Optional Azure DevOps board mirror: `configure`, `publish`, `claim`, `report`, `comment`, `transition` |
 | `idefactory mcp ack` / `record` / `pending` | Record a plan the agent applied through the Azure DevOps MCP, record the agent's decision about a failed operation, or list pending plans with each operation's outcome and retry count |

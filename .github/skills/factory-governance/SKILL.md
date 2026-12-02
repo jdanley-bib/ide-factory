@@ -79,6 +79,16 @@ idefactory reject <id> --note "why"
 
 Do not run `approve`, `revoke`, or `reject` yourself in order to approve your own request.
 
+## Reflection
+
+`share-report` is a consent action, not an approval. It is answered from the project's `reflection.share` setting, takes no `--change` or `--task`, and has one allowed target:
+
+```bash
+idefactory authorize --action share-report --target github:jdanley-bib/ide-factory
+```
+
+`idefactory reflect submit` is allowed only when that reports `authorized: true`. When it reports `authorized: false`, stop and report the `reason` (`sharing-off`, `sharing-undecided`, or `target-not-allowed`). The agent does not run `idefactory reflect share on` for itself, and `idefactory approve` rejects `share-report`; only a human turns sharing on, because it is a project decision. `IDEFACTORY_REFLECTION_SHARE=0` turns sharing off on a machine.
+
 ## Blocked states
 
 `run`, `next`, `complete`, `attempt transition`, and `sync-tasks` accept `--json`. When one stops without finishing its step it prints a blocked-state report: `invariant` (a `code` and a message), `actor` (`human`, `independent-agent`, `implementing-agent`, or `tooling`), `recovery.options` (each with `supported`, a `command` when supported, `actor`, `requires`, and `resolves`), and `retry` (`safe`, `only-after-change`, or `never`). Exit codes do not change. Branch on the report:

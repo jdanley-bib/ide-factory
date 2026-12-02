@@ -120,6 +120,12 @@ Stop rules:
 
 Authority levels: `agent` (an implementing agent may decide); `independent` (an identity other than the implementer decides); `human` (a person decides). Enforcement labels: `none` (recorded, not checked); `identity` (the command checks the approver identity); `principal` (the command checks a verified principal).
 
+## Reflection
+
+When the run stops, run `idefactory reflect run`. It writes findings under `.factory/reflections/` from the recorded records, launches no model, and asks for no input. Commit the findings with the rest of your work.
+
+`idefactory reflect submit` runs only in a local session, never in a cloud run, and only when `idefactory authorize --action share-report --target github:jdanley-bib/ide-factory` reports `authorized: true`. Do not run `idefactory reflect share on` for yourself: sharing is a project decision. Run `idefactory help reflect` for the commands.
+
 ## Never
 
 - Do not start this loop unattended or on a timer. A cloud run follows `factory-cloud`, where a human's board move and a `start` or `resume` claim begin the loop.

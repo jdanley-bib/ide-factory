@@ -137,6 +137,12 @@ Write to the story only through plans from `idefactory board claim`, `idefactory
 The only legal pull-request steps are `idefactory pr open <change>`, `idefactory pr comment <attemptId>`, and `idefactory pr capture <change>`.
 The agent never merges. It does not open or edit a pull request through the Grok Build pull-request tool or a hand-written `gh pr create`, `gh pr edit`, `az repos pr create`, or an MCP call that is not in a plan.
 
+## Reflection
+
+When the run stops, run `idefactory reflect run` and commit the findings under `.factory/reflections/` on `factory/<change>` with the rest of your work. A finding that reaches a local session through the pull request is submitted there.
+
+Never run `idefactory reflect submit` in a cloud run: it posts under the GitHub account of whoever is signed in to `gh`, and this run has no such account. Do not run `idefactory reflect share on` either: sharing is a project decision.
+
 ## Never
 
 - Do not run `idefactory approve`. Approvals come from a verified human.
