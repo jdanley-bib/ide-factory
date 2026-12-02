@@ -452,6 +452,7 @@ export const COMMANDS = [
       notes: [
         'Appended tasks and checked tasks without items are handled automatically. A wording change on an item that has an attempt updates its title and keeps the earlier text in titleHistory; its classification is never rewritten and a difference is reported as drift.',
         'When sync reports a reconciliation error, run sync-tasks --plan. Do not create a separate change as a workaround.',
+        'A task may set factory.specs: [capability-path, ...] to name the delta specs its work packet carries as Scenarios. Without it the packet carries every ADDED and MODIFIED requirement of the change. The packet also states the change Why from proposal.md.',
         'Decisions: keep, renumber ({"to":"1.4"}), defer, resume, drop ({"supersededBy":["1.5"],"dependents":"block|release"}), split ({"into":["1.4","1.5"]}), merge ({"into":"1.3"}), move ({"to":{"change":"other","id":"2.1"}}), adopt-classification, keep-classification.',
         'defer and drop keep the item, its attempts, and its evidence. A held item is never selected by next or run and cannot be completed. resume returns it to its previous status.',
         'Each apply writes a record under .factory/work/reconciliations/ and appends a tasks.reconciled event. Applying the same plan digest and decisions again changes nothing. Nothing infers a mapping from text similarity.',
