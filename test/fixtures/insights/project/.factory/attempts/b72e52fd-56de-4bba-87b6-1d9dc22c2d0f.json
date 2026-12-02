@@ -1,0 +1,94 @@
+{
+  "id": "b72e52fd-56de-4bba-87b6-1d9dc22c2d0f",
+  "change": "document-approve-principal-flags",
+  "taskId": "1.1",
+  "state": "finalized",
+  "implementerRole": "engineer",
+  "implementerId": "engineer-doc-flags",
+  "reviewerId": "jason-danley",
+  "modelProfile": "coding-standard",
+  "evidence": {
+    "red": {
+      "schemaVersion": 1,
+      "kind": "unit",
+      "commandDigest": "sha256:527c484bcc3bb219e92ed61f99ff968f31143f89e53fda93d09b74c0ce3177d4",
+      "exitCode": 1,
+      "startedAt": "2026-10-23T21:41:38.310Z",
+      "finishedAt": "2026-10-23T21:43:38.909Z",
+      "attemptId": "b72e52fd-56de-4bba-87b6-1d9dc22c2d0f",
+      "passed": false,
+      "issuer": "cli",
+      "timedOut": true
+    },
+    "verification": [
+      {
+        "schemaVersion": 1,
+        "kind": "unit",
+        "commandDigest": "sha256:527c484bcc3bb219e92ed61f99ff968f31143f89e53fda93d09b74c0ce3177d4",
+        "exitCode": 1,
+        "startedAt": "2026-10-23T21:50:53.726Z",
+        "finishedAt": "2026-10-23T21:52:54.379Z",
+        "attemptId": "b72e52fd-56de-4bba-87b6-1d9dc22c2d0f",
+        "passed": false,
+        "issuer": "cli",
+        "timedOut": true
+      },
+      {
+        "schemaVersion": 1,
+        "kind": "unit",
+        "commandDigest": "sha256:527c484bcc3bb219e92ed61f99ff968f31143f89e53fda93d09b74c0ce3177d4",
+        "exitCode": 0,
+        "startedAt": "2026-10-23T21:53:14.633Z",
+        "finishedAt": "2026-10-23T21:55:15.239Z",
+        "attemptId": "b72e52fd-56de-4bba-87b6-1d9dc22c2d0f",
+        "passed": true,
+        "issuer": "cli",
+        "timedOut": false
+      }
+    ],
+    "security": [],
+    "review": {
+      "verdict": "ACCEPT",
+      "reviewerId": "jason-danley",
+      "notes": "fixture review note",
+      "at": "2026-10-23T22:11:38.235Z"
+    },
+    "baseRev": null
+  },
+  "history": [
+    {
+      "at": "2026-10-23T21:36:15.062Z",
+      "state": "planned"
+    },
+    {
+      "at": "2026-10-23T21:36:15.064Z",
+      "state": "assigned"
+    },
+    {
+      "at": "2026-10-23T21:41:25.480Z",
+      "state": "implementing"
+    },
+    {
+      "at": "2026-10-23T21:43:57.961Z",
+      "state": "red-confirmed"
+    },
+    {
+      "at": "2026-10-23T21:55:21.410Z",
+      "state": "verifying"
+    },
+    {
+      "at": "2026-10-23T21:56:31.923Z",
+      "state": "awaiting-review"
+    },
+    {
+      "at": "2026-10-23T22:11:38.235Z",
+      "state": "accepted"
+    },
+    {
+      "at": "2026-10-23T22:11:49.447Z",
+      "state": "finalized"
+    }
+  ],
+  "createdAt": "2026-10-23T21:36:15.062Z",
+  "updatedAt": "2026-10-23T22:11:49.447Z"
+}

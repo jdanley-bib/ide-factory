@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "runId": "b11ad4ef-2ad9-4544-a4b0-94d1ba1bebe9",
+  "change": "persist-bounded-run-sessions",
+  "status": "open",
+  "startedAt": "2026-10-21T19:39:50.854Z",
+  "lastObservedAt": "2026-10-21T19:48:39.969Z",
+  "budgets": {
+    "maxAgentSteps": 20,
+    "maxTasks": 20,
+    "maxWallClockMs": 14400000,
+    "maxFailures": 5
+  },
+  "agentSteps": 2,
+  "completedTasks": 1,
+  "failureCount": 0,
+  "baselineDoneIds": [],
+  "baselineFailureIds": [],
+  "countedFailureIds": [],
+  "lastRequestFingerprint": {
+    "action": "agent-step",
+    "role": "reviewer",
+    "taskId": "5.1",
+    "attemptId": "6cedaaba-b3b2-4540-a2b2-b5a8eda64ff6",
+    "attemptState": "verifying",
+    "workItemStatus": "in_progress"
+  },
+  "stopReason": null
+}

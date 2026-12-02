@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "runId": "23e81937-c933-4724-8d58-379021df2679",
+  "change": "persist-bounded-run-sessions",
+  "status": "closed",
+  "startedAt": "2026-10-21T19:30:15.385Z",
+  "lastObservedAt": "2026-10-21T19:30:15.394Z",
+  "budgets": {
+    "maxAgentSteps": 20,
+    "maxTasks": 20,
+    "maxWallClockMs": 14400000,
+    "maxFailures": 5
+  },
+  "agentSteps": 0,
+  "completedTasks": 0,
+  "failureCount": 5,
+  "baselineDoneIds": [],
+  "countedFailureIds": [],
+  "lastRequestFingerprint": null,
+  "stopReason": "max-failures",
+  "baselineFailureIds": []
+}
