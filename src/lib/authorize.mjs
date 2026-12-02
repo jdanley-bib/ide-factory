@@ -1,10 +1,11 @@
-import { actionIds, actionRow, assertTarget, isExternalEffectAction, unknownActionMessage } from './approval-actions.mjs';
+import { actionIds, actionRow, assertTarget, consentActionIds, consentRow, isExternalEffectAction, unknownActionMessage } from './approval-actions.mjs';
+import { effectiveShare } from './reflection-consent.mjs';
 import { attemptsForItem } from './reconcile-diff.mjs';
 import { readPolicyVersion } from './principal.mjs';
 import { authorizes } from './risk-gates.mjs';
 import { getWorkItem } from './work.mjs';
 
-const AUTHORIZE_USAGE = 'Usage: idefactory authorize --change <name> [--task <id>] --action <action> [--target <name>] [--json]';
+const AUTHORIZE_USAGE = 'Usage: idefactory authorize --change <name> [--task <id>] --action <action> [--target <name>] [--json]\n       idefactory authorize --action <consent-action> --target <name> [--json]';
 
 /** The approve command a human would run, with the request's own values filled in. */
 export function approveCommandFor(project, request) {
@@ -20,18 +21,40 @@ export function approveCommandFor(project, request) {
   return parts.join(' ');
 }
 
+function authorizeConsent(project, flags, env) {
+  const row = consentRow(flags.action);
+  if (flags.change !== undefined || flags.task !== undefined) {
+    throw new Error(`--change and --task do not apply to ${row.id}; it is answered by project consent\n${AUTHORIZE_USAGE}`);
+  }
+  if (typeof flags.target !== 'string') throw new Error(`--target is required for ${row.id}\n${AUTHORIZE_USAGE}`);
+  assertTarget(flags.target);
+  const request = { action: row.id, target: flags.target };
+  if (!row.targets.includes(flags.target)) {
+    return { authorized: false, ...request, reason: 'target-not-allowed', allowedTargets: row.targets };
+  }
+  const state = effectiveShare(project, env);
+  if (state.effective === 'on') return { authorized: true, ...request };
+  return {
+    authorized: false,
+    ...request,
+    reason: state.effective === 'off' ? 'sharing-off' : 'sharing-undecided',
+    command: row.setCommand,
+  };
+}
+
 /**
  * Answer "am I authorized to do this?" without writing or performing anything.
  * A malformed request throws; both authorized and not-authorized answers are returned.
  */
-export function authorizeRequest(project, flags) {
+export function authorizeRequest(project, flags, env = process.env) {
+  if (typeof flags.action === 'string' && consentRow(flags.action)) return authorizeConsent(project, flags, env);
   const change = typeof flags.change === 'string' ? flags.change : '';
   const action = typeof flags.action === 'string' ? flags.action : '';
   const task = typeof flags.task === 'string' ? flags.task : undefined;
   const target = typeof flags.target === 'string' ? flags.target : undefined;
   if (!change || !action) throw new Error(AUTHORIZE_USAGE);
   const row = actionRow(action);
-  if (!row) throw new Error(`${unknownActionMessage(action)}\n${AUTHORIZE_USAGE}`);
+  if (!row) throw new Error(`${unknownActionMessage(action)}; consent actions (no --change): ${consentActionIds().join(', ')}\n${AUTHORIZE_USAGE}`);
   if (isExternalEffectAction(action)) {
     if (target === undefined) throw new Error(`--target is required for ${action}\n${AUTHORIZE_USAGE}`);
     assertTarget(target);
@@ -68,7 +91,17 @@ export function authorizeRequest(project, flags) {
   };
 }
 
+function renderConsentText(doc) {
+  const at = ` at ${doc.target}`;
+  if (doc.authorized) return `authorized: ${doc.action}${at} by project consent`;
+  const lines = [`not authorized: ${doc.action}${at}`, `reason: ${doc.reason}`];
+  if (doc.command) lines.push(`A person can allow it with: ${doc.command}`);
+  else lines.push(`The only allowed target is ${doc.allowedTargets.join(', ')}`);
+  return lines.join('\n');
+}
+
 export function renderAuthorizeText(doc) {
+  if (doc.change === undefined) return renderConsentText(doc);
   if (doc.authorized) {
     const via = doc.approvalId ? `approval ${doc.approvalId}` : 'the verification profile (humanGate is false)';
     return `authorized: ${doc.action} for ${doc.change}${doc.task ? ` ${doc.task}` : ''}${doc.target ? ` at ${doc.target}` : ''} by ${via}`;

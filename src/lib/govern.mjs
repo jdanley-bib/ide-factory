@@ -18,6 +18,8 @@ import {
   actionRow,
   assertTarget,
   isExternalEffectAction,
+  consentActionMessage,
+  consentRow,
   unknownActionMessage,
 } from './approval-actions.mjs';
 import { writeScopedApproval } from './risk-gates.mjs';
@@ -26,6 +28,7 @@ import { LOCKOUT_CREATE_USAGE, LOCKOUT_RESOLVE_USAGE } from './usage-lines.mjs';
 import { describeHold, isHeld, listWorkItems, workCounts } from './work.mjs';
 import { boardConfigErrors, forgeConfigErrors } from './integration-config.mjs';
 import { configuredAuthority } from './authority.mjs';
+import { effectiveShare } from './reflection-consent.mjs';
 import { readSelection, toolFor } from './tools.mjs';
 
 const REQUIRED = [
@@ -76,7 +79,7 @@ function requiredFor(project) {
   return { required: [...new Set(required)], warnings: toolWarnings, legacy: false };
 }
 
-export function doctor(project) {
+export function doctor(project, env = process.env) {
   const errors = [];
   const warnings = [];
   const layout = requiredFor(project);
@@ -95,6 +98,9 @@ export function doctor(project) {
       if (config.ideation !== false) errors.push('config.json ideation must be false');
       for (const item of forgeConfigErrors(config.forge)) errors.push(item);
       for (const item of boardConfigErrors(config.board)) errors.push(item);
+      if (effectiveShare(project, env).effective === 'undecided') {
+        warnings.push('reflection sharing is undecided, so findings stay local. Run idefactory reflect share on or idefactory reflect share off');
+      }
     } catch {
       errors.push('config.json is not valid JSON');
     }
@@ -207,6 +213,9 @@ const APPROVE_USAGE = `Usage: idefactory approve <id> --note "..." --change <nam
 const REVOKE_USAGE = 'Usage: idefactory revoke <id> --note "..." [--revoker <id> --principal-provider <id> --principal-subject <id>]';
 
 export function approve(project, id, note, scope = {}) {
+  if (typeof scope.action === 'string' && consentRow(scope.action)) {
+    throw new Error(consentActionMessage(scope.action));
+  }
   if (!id || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/.test(id)) {
     throw new Error(APPROVE_USAGE);
   }

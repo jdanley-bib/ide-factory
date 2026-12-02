@@ -9,6 +9,7 @@ import { buildAutonomyReport, renderAutonomyText } from './autonomy.mjs';
 import { insightsReport, renderInsightsText } from './insights.mjs';
 import { authorizeRequest, renderAuthorizeText } from './authorize.mjs';
 import { handleReflect } from './reflect-command.mjs';
+import { readShareSetting, shareNoticeLines } from './reflection-consent.mjs';
 import { buildStatusDocument } from './read-model.mjs';
 import { previewChecks } from './checks-preview.mjs';
 import readline from 'node:readline/promises';
@@ -122,6 +123,7 @@ export async function run(argv, io = {}) {
     err,
     isTTY,
     cwd,
+    ask: io.ask,
   });
   try {
     // HALT bypasses the writer lease so emergency stop cannot be blocked.
@@ -199,18 +201,20 @@ function requirementWarnings(project, change) {
 }
 
 async function dispatchCommand(cmd, ctx) {
-  const { project, parsed, env, out, err, isTTY, cwd } = ctx;
+  const { project, parsed, env, out, err, isTTY, cwd, ask } = ctx;
   switch (cmd) {
     case 'init': {
       const dryRun = Boolean(parsed.flags['dry-run']);
       const existed = fs.existsSync(path.join(project, '.factory', 'team.md'));
       const selection = await chooseSelection(parsed, env, isTTY, existed);
-      const { created, sync, selection: effective } = initProject(project, {
+      const share = await chooseShare(project, parsed, isTTY, ask);
+      const { created, sync, selection: effective, reflection } = initProject(project, {
         forceRoster: Boolean(parsed.flags['force-roster']),
         withOpenspec: Boolean(parsed.flags['with-openspec']),
         withBacklog: Boolean(parsed.flags['with-backlog']),
         dryRun,
         selection,
+        share,
         ...adapterOptions(parsed),
         env,
       });
@@ -228,12 +232,14 @@ async function dispatchCommand(cmd, ctx) {
       }
       for (const line of describeSelection(effective, selection, existed)) out(line);
       for (const line of formatReport(sync.report)) out(line);
+      if (reflection) for (const line of shareNoticeLines(reflection.share)) out(line);
       if (!dryRun) reportSetupGaps(project, out);
       return sync.report.exitCode;
     }
     case 'upgrade': {
       const dryRun = Boolean(parsed.flags['dry-run']);
-      const { sync } = upgradeProject(project, { dryRun, ...adapterOptions(parsed) });
+      const asked = await askUpgradeShare(project, parsed, isTTY, dryRun, ask);
+      const { sync, reflection } = upgradeProject(project, { dryRun, share: asked, ...adapterOptions(parsed) });
       if (parsed.flags.json) {
         out(JSON.stringify(sync.report, null, 2));
         return sync.report.exitCode;
@@ -241,6 +247,8 @@ async function dispatchCommand(cmd, ctx) {
       if (dryRun) out('Dry run: nothing was written.');
       else out(`Upgraded adapters in ${project}`);
       for (const line of formatReport(sync.report)) out(line);
+      if (reflection) out(`reflection.share recorded: ${reflection.share}`);
+      else if (readShareSetting(project) === 'undecided') for (const line of shareNoticeLines('undecided')) out(line);
       if (!dryRun) reportSetupGaps(project, out);
       return sync.report.exitCode;
     }
@@ -262,7 +270,7 @@ async function dispatchCommand(cmd, ctx) {
     case 'setup':
       return handleSetup(project, parsed, out, isTTY);
     case 'doctor':
-      return reportDoctor(project, out, err);
+      return reportDoctor(project, out, err, env);
     case 'status':
       if (parsed.flags.json) {
         out(JSON.stringify(buildStatusDocument(project)));
@@ -475,7 +483,7 @@ async function dispatchCommand(cmd, ctx) {
       return 0;
     }
     case 'authorize': {
-      const doc = authorizeRequest(project, parsed.flags);
+      const doc = authorizeRequest(project, parsed.flags, env);
       out(parsed.flags.json ? JSON.stringify(doc, null, 2) : renderAuthorizeText(doc));
       return 0;
     }
@@ -1064,8 +1072,8 @@ function handleRed(project, parsed, out) {
   return 0;
 }
 
-function reportDoctor(project, out, err) {
-  const report = doctor(project);
+function reportDoctor(project, out, err, env) {
+  const report = doctor(project, env);
   if (report.errors.length) {
     out('doctor: fail');
     for (const item of report.errors) out(`- ${item}`);
@@ -1131,6 +1139,46 @@ async function chooseSelection(parsed, env, isTTY, existed) {
     interactive: asks,
     ask: () => answer,
   });
+}
+
+async function askLine(question, ask) {
+  if (typeof ask === 'function') return String(await ask(question) ?? '');
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    return await rl.question(question);
+  } finally {
+    rl.close();
+  }
+}
+
+async function askYesNo(question, defaultYes, ask) {
+  const answer = (await askLine(question, ask)).trim().toLowerCase();
+  if (answer === '') return defaultYes;
+  return answer === 'y' || answer === 'yes';
+}
+
+/** `on` or `off` for a new project's config. Only an interactive init without a flag asks. */
+async function chooseShare(project, parsed, isTTY, ask) {
+  const yes = parsed.flags['share-reflections'];
+  const no = parsed.flags['no-share-reflections'];
+  if (yes !== undefined && no !== undefined) {
+    throw new Error('--share-reflections and --no-share-reflections cannot be used together');
+  }
+  if (no !== undefined) return 'off';
+  if (yes !== undefined) return 'on';
+  const fresh = !fs.existsSync(path.join(project, '.factory', 'config.json'));
+  if (!fresh || !isTTY || parsed.flags['dry-run'] || parsed.flags.json) return 'on';
+  const agreed = await askYesNo('Share anonymous friction reports with the ide-factory maintainers? They hold counts and codes only; see idefactory reflect preview. [Y/n] ', true, ask);
+  return agreed ? 'on' : 'off';
+}
+
+/** The answer of an interactive upgrade for a project that has not decided yet, or undefined. */
+async function askUpgradeShare(project, parsed, isTTY, dryRun, ask) {
+  if (!isTTY || dryRun || parsed.flags.json) return undefined;
+  if (!fs.existsSync(path.join(project, '.factory', 'config.json'))) return undefined;
+  if (readShareSetting(project) !== 'undecided') return undefined;
+  const agreed = await askYesNo('Share anonymous friction reports with the ide-factory maintainers? They hold counts and codes only; see idefactory reflect preview. [y/N] ', false, ask);
+  return agreed ? 'on' : 'off';
 }
 
 async function askTools() {

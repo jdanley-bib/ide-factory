@@ -1,7 +1,8 @@
 import { halted } from './layout.mjs';
+import { describeShare, effectiveShare, writeShareSetting } from './reflection-consent.mjs';
 import { buildIssue, declineFinding, listFindings, readFinding, reflectRun } from './reflection.mjs';
 
-export const REFLECT_USAGE = 'Usage: idefactory reflect run | list | preview <fingerprint> | decline <fingerprint> [--json] [--path dir]';
+export const REFLECT_USAGE = 'Usage: idefactory reflect run | list | preview <fingerprint> | decline <fingerprint> | share on|off|status | submit [--dry-run] [--json] [--path dir]';
 
 function findingLine(finding) {
   const target = finding.code ?? finding.command;
@@ -72,9 +73,21 @@ function declineReflect(project, parsed, out) {
   return 0;
 }
 
+function shareReflect(project, parsed, env, out) {
+  const [, value, extra] = parsed.rest;
+  if (!['on', 'off', 'status'].includes(value) || extra !== undefined) {
+    throw new Error('Usage: idefactory reflect share on|off|status [--json] [--path dir]');
+  }
+  if (value !== 'status') writeShareSetting(project, value);
+  const state = effectiveShare(project, env);
+  if (parsed.flags.json) out(JSON.stringify(state, null, 2));
+  else for (const line of describeShare(state)) out(line);
+  return 0;
+}
+
 /** Dispatch `idefactory reflect <sub>`. Returns the exit code. */
 export async function handleReflect(project, parsed, ctx) {
-  const { out } = ctx;
+  const { out, env } = ctx;
   switch (parsed.rest[0]) {
     case 'run':
       return runReflect(project, parsed, out);
@@ -84,6 +97,8 @@ export async function handleReflect(project, parsed, ctx) {
       return previewReflect(project, parsed, out);
     case 'decline':
       return declineReflect(project, parsed, out);
+    case 'share':
+      return shareReflect(project, parsed, env, out);
     default:
       throw new Error(REFLECT_USAGE);
   }

@@ -14,6 +14,7 @@ import {
 } from './ci-scaffold.mjs';
 import { syncAdapters } from './adapter-sync.mjs';
 import { runOpenspec } from './openspec-cli.mjs';
+import { writeShareSetting } from './reflection-consent.mjs';
 import { readSelection, recordSelectionIfAbsent, toolFor } from './tools.mjs';
 
 const LEGACY_OPENSPEC_TOOLS = 'cursor,github-copilot,claude';
@@ -45,11 +46,11 @@ export function initProject(project, options = {}) {
   if (options.dryRun) {
     const effective = effectiveSelection(project, options.selection);
     const sync = syncAdapters(project, { command: 'init', ...syncOptions(options), dryRun: true, selection: effective });
-    return { created: plannedState(project), sync, selection: effective };
+    return { created: plannedState(project), sync, selection: effective, reflection: null };
   }
   fs.mkdirSync(project, { recursive: true });
   const isNew = !fs.existsSync(path.join(project, '.factory', 'team.md'));
-  const created = writeState(project, options);
+  const { created, share } = writeState(project, options);
   if (isNew && options.selection) recordSelectionIfAbsent(project, options.selection.tools);
   const effective = readSelection(project);
   const sync = syncAdapters(project, { command: 'init', ...syncOptions(options), selection: effective });
@@ -63,7 +64,7 @@ export function initProject(project, options = {}) {
     created.push(CONSUMER_WORKFLOW_RELATIVE);
   }
   ledger(project, 'init', { created, adapters: sync.report.summary, tools: effective ?? null });
-  return { created, sync, selection: effective };
+  return { created, sync, selection: effective, reflection: share ? { share } : null };
 }
 
 function effectiveSelection(project, selection) {
@@ -78,9 +79,10 @@ export function upgradeProject(project, options = {}) {
     throw new Error('No .factory/ team state. Run idefactory init first.');
   }
   const sync = syncAdapters(project, { command: 'upgrade', ...syncOptions(options), dryRun: Boolean(options.dryRun) });
-  if (options.dryRun) return { sync };
+  if (options.dryRun) return { sync, reflection: null };
+  if (options.share === 'on' || options.share === 'off') writeShareSetting(project, options.share);
   ledger(project, 'upgrade', { adapters: sync.report.summary });
-  return { sync };
+  return { sync, reflection: options.share === 'on' || options.share === 'off' ? { share: options.share } : null };
 }
 
 function plannedState(project) {
@@ -96,13 +98,26 @@ function plannedState(project) {
   return missing;
 }
 
+function configWithShare(template, share) {
+  return JSON.stringify({ ...JSON.parse(template), reflection: { share } }, null, 2);
+}
+
 function writeState(project, options) {
   const created = [];
+  let share = null;
   const factory = path.join(project, '.factory');
   const force = Boolean(options.forceRoster);
   for (const rel of STATE_FILES) {
     const from = path.join(templatesRoot, 'factory', rel);
     const to = path.join(factory, rel);
+    if (rel === 'config.json') {
+      const chosen = options.share === 'off' ? 'off' : 'on';
+      if (writeIfMissing(to, configWithShare(readText(from), chosen))) {
+        created.push(rel);
+        share = chosen;
+      }
+      continue;
+    }
     if (force && (rel === 'team.md' || rel === 'routing.md')) {
       writeText(to, readText(from));
       created.push(rel);
@@ -126,7 +141,7 @@ function writeState(project, options) {
   writeIfMissing(path.join(factory, 'approvals', '.gitkeep'), '');
   writeIfMissing(path.join(factory, 'orchestration', '.gitkeep'), '');
   ensureWorkScaffold(project);
-  return created;
+  return { created, share };
 }
 
 function ensureWorkScaffold(project) {

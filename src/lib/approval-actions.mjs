@@ -11,6 +11,18 @@ export const APPROVAL_ACTIONS = [
   { id: 'account', kind: 'external-effect', binding: 'change and target', waivableByProfile: false },
 ];
 
+/**
+ * Consent actions. They are answered from the project's consent setting, never recorded as an
+ * approval, and never waived or revoked. Authorize reads this table; approve rejects it.
+ */
+export const CONSENT_ACTIONS = [
+  {
+    id: 'share-report',
+    targets: ['github:jdanley-bib/ide-factory'],
+    setCommand: 'idefactory reflect share on',
+  },
+];
+
 export const AUTHORIZATION_REASONS = [
   'no-approval',
   'expired',
@@ -21,6 +33,9 @@ export const AUTHORIZATION_REASONS = [
   'policy-mismatch',
   'principal-required',
   'target-mismatch',
+  'sharing-off',
+  'sharing-undecided',
+  'target-not-allowed',
 ];
 
 export const TARGET_FORMAT = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/;
@@ -33,6 +48,18 @@ export function actionIds() {
 
 export function actionRow(id) {
   return APPROVAL_ACTIONS.find((row) => row.id === id) || null;
+}
+
+export function consentRow(id) {
+  return CONSENT_ACTIONS.find((row) => row.id === id) || null;
+}
+
+export function consentActionIds() {
+  return CONSENT_ACTIONS.map((row) => row.id);
+}
+
+export function consentActionMessage(id) {
+  return `${id} is answered by project consent and is not approvable; set it with idefactory reflect share on|off`;
 }
 
 export function isExternalEffectAction(id) {

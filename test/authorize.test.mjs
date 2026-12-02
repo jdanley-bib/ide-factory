@@ -105,7 +105,8 @@ test('the action table has the six actions and the closed reason set', () => {
   assert.deepEqual(APPROVAL_ACTIONS.filter((row) => row.waivableByProfile).map((row) => row.id), ['accept', 'complete']);
   assert.deepEqual([...AUTHORIZATION_REASONS].sort(), [
     'dirty-worktree', 'expired', 'no-approval', 'policy-mismatch', 'principal-required',
-    'revision-mismatch', 'revoked', 'same-approver', 'target-mismatch',
+    'revision-mismatch', 'revoked', 'same-approver', 'sharing-off', 'sharing-undecided',
+    'target-mismatch', 'target-not-allowed',
   ]);
 });
 
@@ -444,6 +445,118 @@ test('a standing authorization is refused without a verified principal', async (
       '--target', 'staging', '--standing', '--approver', 'ada', '--expiry', new Date(Date.now() + HOUR_MS).toISOString()]);
     assert.notEqual(result.code, 0);
     assert.equal(fs.existsSync(path.join(dir, '.factory/approvals/s9.json')), false);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+const SHARE_TARGET = 'github:jdanley-bib/ide-factory';
+
+async function consentProject(share) {
+  const dir = tempProject();
+  assert.equal((await idefactory(dir, ['init'])).code, 0);
+  const file = path.join(dir, '.factory/config.json');
+  const config = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (share === undefined) delete config.reflection;
+  else config.reflection = { share };
+  fs.writeFileSync(file, JSON.stringify(config, null, 2));
+  return dir;
+}
+
+async function consentJson(dir, args, env = {}) {
+  const result = await idefactory(dir, ['authorize', ...args, '--json'], env);
+  assert.equal(result.code, 0, result.err);
+  return JSON.parse(result.out);
+}
+
+test('share-report is authorized when sharing is on and names no approval', async () => {
+  const dir = await consentProject('on');
+  try {
+    const doc = await consentJson(dir, ['--action', 'share-report', '--target', SHARE_TARGET]);
+    assert.deepEqual(doc, { authorized: true, action: 'share-report', target: SHARE_TARGET });
+    const text = await idefactory(dir, ['authorize', '--action', 'share-report', '--target', SHARE_TARGET]);
+    assert.match(text.out, /authorized: share-report at github:jdanley-bib\/ide-factory by project consent/);
+    assert.equal(fs.readdirSync(path.join(dir, '.factory/approvals')).some((name) => name !== '.gitkeep'), false);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('share-report is refused with sharing-off, sharing-undecided, or the kill switch, naming the share command', async () => {
+  const off = await consentProject('off');
+  const undecided = await consentProject(undefined);
+  const on = await consentProject('on');
+  try {
+    const args = ['--action', 'share-report', '--target', SHARE_TARGET];
+    const refusedOff = await consentJson(off, args);
+    assert.equal(refusedOff.authorized, false);
+    assert.equal(refusedOff.reason, 'sharing-off');
+    assert.equal(refusedOff.command, 'idefactory reflect share on');
+    assert.equal((await consentJson(undecided, args)).reason, 'sharing-undecided');
+    assert.equal((await consentJson(on, args, { IDEFACTORY_REFLECTION_SHARE: '0' })).reason, 'sharing-off');
+    const text = await idefactory(undecided, ['authorize', ...args]);
+    assert.match(text.out, /reason: sharing-undecided/);
+    assert.match(text.out, /idefactory reflect share on/);
+  } finally {
+    cleanup(off);
+    cleanup(undecided);
+    cleanup(on);
+  }
+});
+
+test('share-report allows one target only', async () => {
+  const dir = await consentProject('on');
+  try {
+    const doc = await consentJson(dir, ['--action', 'share-report', '--target', 'github:someone/else']);
+    assert.equal(doc.authorized, false);
+    assert.equal(doc.reason, 'target-not-allowed');
+    assert.deepEqual(doc.allowedTargets, [SHARE_TARGET]);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('share-report rejects --change and --task, and needs --target', async () => {
+  const dir = await consentProject('on');
+  try {
+    const withChange = await idefactory(dir, ['authorize', '--change', 'demo', '--action', 'share-report', '--target', SHARE_TARGET]);
+    assert.equal(withChange.code, 1);
+    assert.match(withChange.err, /--change and --task do not apply to share-report/);
+    const withTask = await idefactory(dir, ['authorize', '--task', '1.1', '--action', 'share-report', '--target', SHARE_TARGET]);
+    assert.equal(withTask.code, 1);
+    const noTarget = await idefactory(dir, ['authorize', '--action', 'share-report']);
+    assert.equal(noTarget.code, 1);
+    assert.match(noTarget.err, /--target is required for share-report/);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('approve rejects share-report and writes nothing', async () => {
+  const dir = await consentProject('on');
+  try {
+    const decisions = fs.readFileSync(path.join(dir, '.factory/decisions.md'), 'utf8');
+    const result = await idefactory(dir, [
+      'approve', 'c1', '--note', 'share', '--change', 'demo', '--task', '1.1', '--action', 'share-report',
+      '--approver', 'ada', '--expiry', new Date(Date.now() + HOUR_MS).toISOString(),
+    ]);
+    assert.equal(result.code, 1);
+    assert.match(result.err, /answered by project consent/);
+    assert.equal(fs.readFileSync(path.join(dir, '.factory/decisions.md'), 'utf8'), decisions);
+    assert.equal(fs.readdirSync(path.join(dir, '.factory/approvals')).some((name) => name !== '.gitkeep'), false);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('the consent table is separate from the approvable table and an unknown action names both', async () => {
+  const dir = await consentProject('on');
+  try {
+    assert.equal(actionIds().includes('share-report'), false);
+    const result = await idefactory(dir, ['authorize', '--change', 'demo', '--action', 'launch']);
+    assert.equal(result.code, 1);
+    assert.match(result.err, /valid actions: accept, complete, publish, deploy, spend, account/);
+    assert.match(result.err, /consent actions \(no --change\): share-report/);
   } finally {
     cleanup(dir);
   }

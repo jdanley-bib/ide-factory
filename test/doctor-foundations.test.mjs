@@ -60,3 +60,30 @@ test('doctor stays quiet for policy version 1 when a test command is mapped', as
     cleanup(dir);
   }
 });
+
+test('doctor warns on an undecided reflection setting and still exits zero for it', async () => {
+  const dir = tempProject();
+  try {
+    assert.equal((await idefactory(dir, ['init'])).code, 0);
+    const registry = readJson(dir, '.factory/checks.json');
+    registry.checks.unit = { argv: ['dotnet', 'test'], cwdPolicy: 'project', timeoutMs: 120000, artifacts: [] };
+    fs.writeFileSync(path.join(dir, '.factory/checks.json'), JSON.stringify(registry, null, 2));
+    const decided = await idefactory(dir, ['doctor']);
+    assert.equal(decided.code, 0, decided.out + decided.err);
+    assert.doesNotMatch(decided.err, /reflection sharing is undecided/);
+
+    const config = readJson(dir, '.factory/config.json');
+    delete config.reflection;
+    fs.writeFileSync(path.join(dir, '.factory/config.json'), JSON.stringify(config, null, 2));
+    const undecided = await idefactory(dir, ['doctor']);
+    assert.equal(undecided.code, 0, undecided.out + undecided.err);
+    assert.match(undecided.err, /warning: reflection sharing is undecided/);
+    assert.match(undecided.err, /idefactory reflect share on/);
+    assert.match(undecided.err, /idefactory reflect share off/);
+
+    const killed = await idefactory(dir, ['doctor'], { IDEFACTORY_REFLECTION_SHARE: '0' });
+    assert.doesNotMatch(killed.err, /reflection sharing is undecided/);
+  } finally {
+    cleanup(dir);
+  }
+});

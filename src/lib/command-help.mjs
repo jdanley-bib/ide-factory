@@ -106,8 +106,14 @@ export const COMMANDS = [
         JSON_FLAG('Print the adapter sync report as JSON.'),
         { name: 'replace', value: '<path>', required: false, repeatable: true, description: 'Replace this generated file with the new rendering. The old file is saved under backups.' },
         { name: 'force', value: null, required: false, description: 'Replace every preserved generated file, with backups. Takes no value.' },
+        { name: 'share-reflections', value: null, required: false, description: 'Record reflection.share on for a new project without asking.' },
+        { name: 'no-share-reflections', value: null, required: false, description: 'Record reflection.share off for a new project without asking.' },
       ],
-      examples: ['idefactory init', 'idefactory init --tools grok-build,copilot', 'idefactory init --dry-run'],
+      examples: ['idefactory init', 'idefactory init --tools grok-build,copilot', 'idefactory init --dry-run', 'idefactory init --no-share-reflections'],
+      notes: [
+        'A new project records reflection.share on, including a non-interactive init, unless --no-share-reflections is given. An interactive init asks first with yes as the default. Init then prints what is shared, that issues are posted under the GitHub account of whoever runs reflect submit, a sample body, and idefactory reflect share off.',
+        'An existing .factory/config.json is left byte for byte as it is, and the two share flags do not change it.',
+      ],
     },
   ),
   group(
@@ -181,7 +187,10 @@ export const COMMANDS = [
         { name: 'force', value: null, required: false, description: 'Replace every preserved generated file, with backups. Takes no value.' },
       ],
       examples: ['idefactory upgrade --dry-run', 'idefactory upgrade --replace .cursor/skills/factory-build/SKILL.md'],
-      notes: ['Exits 3 when a file is preserved or malformed.'],
+      notes: [
+        'Exits 3 when a file is preserved or malformed.',
+        'When reflection.share is absent, a non-interactive upgrade leaves the project undecided and prints the notice and the commands that set it. An interactive upgrade asks once and records the answer; a recorded on or off is never asked again.',
+      ],
     },
   ),
   group(
@@ -332,6 +341,43 @@ export const COMMANDS = [
         PATH_FLAG,
       ],
       examples: ['idefactory reflect decline 0123456789abcdef'],
+    },
+  ),
+  group(['reflect', 'share'], 'Set or report whether this project shares reflection reports.', 'idefactory reflect share on|off|status [--json] [--path dir]'),
+  leaf(
+    ['reflect', 'share', 'on'],
+    'Record reflection.share on in .factory/config.json. Sends nothing.',
+    'idefactory reflect share on [--json] [--path dir]',
+    {
+      flags: [JSON_FLAG('Print the setting, the kill switch, and the effective state.'), PATH_FLAG],
+      examples: ['idefactory reflect share on'],
+      notes: [
+        'Sharing is a project decision. An agent does not run this command for itself.',
+        'idefactory reflect submit still asks idefactory authorize --action share-report before it sends anything.',
+      ],
+    },
+  ),
+  leaf(
+    ['reflect', 'share', 'off'],
+    'Record reflection.share off in .factory/config.json. Makes no network call.',
+    'idefactory reflect share off [--json] [--path dir]',
+    {
+      flags: [JSON_FLAG('Print the setting, the kill switch, and the effective state.'), PATH_FLAG],
+      examples: ['idefactory reflect share off'],
+    },
+  ),
+  leaf(
+    ['reflect', 'share', 'status'],
+    'Report the setting, the IDEFACTORY_REFLECTION_SHARE kill switch, and the effective state. Read-only.',
+    'idefactory reflect share status [--json] [--path dir]',
+    {
+      effects: READ_ONLY,
+      flags: [JSON_FLAG('Print setting, variable, effective, and causedByVariable.'), PATH_FLAG],
+      examples: ['idefactory reflect share status --json'],
+      notes: [
+        'The setting is on, off, or undecided; a project with no reflection.share is undecided and stays local.',
+        'IDEFACTORY_REFLECTION_SHARE=0 makes the effective state off on that machine whatever the setting says.',
+      ],
     },
   ),
   group(['checks'], 'Inspect the registered checks.', 'idefactory checks preview [--path dir]'),
@@ -971,6 +1017,7 @@ export const COMMANDS = [
         'Output has authorized, and the approval id when allowed. When not allowed it has a reason and the approve command a human would run.',
         `Reasons: ${AUTHORIZATION_REASONS.join(', ')}.`,
         'Run it before an external-effect step. Continue when authorized is true. Stop and report the reason when it is false.',
+        'share-report is a consent action, answered from reflection.share and not from an approval: give --action share-report --target github:jdanley-bib/ide-factory and no --change or --task. The reasons sharing-off, sharing-undecided, and target-not-allowed apply to it, and it names idefactory reflect share on instead of an approve command. approve rejects it.',
       ],
     },
   ),
@@ -1150,7 +1197,7 @@ export function findEntry(words) {
 export function resolveTopic(words) {
   let entry = null;
   let matched = [];
-  for (let size = Math.min(words.length, 2); size >= 1; size -= 1) {
+  for (let size = Math.min(words.length, 3); size >= 1; size -= 1) {
     const candidate = findEntry(words.slice(0, size));
     if (candidate) {
       entry = candidate;
