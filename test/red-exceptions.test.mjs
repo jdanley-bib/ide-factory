@@ -1738,6 +1738,7 @@ test('verify run --red after an invalid-red waiver appends one later red and kee
       }, null, 2)}\n`,
     );
     const digestBefore = redDigest(getAttempt(dir, attempt.id));
+    await new Promise((resolve) => setTimeout(resolve, 5));
     const rerun = await idefactory(dir, ['verify', 'run', attempt.id, '--check', 'unit', '--red']);
     assert.equal(rerun.code, 0, rerun.err + rerun.out);
     assert.equal(fs.existsSync(marker), true);
