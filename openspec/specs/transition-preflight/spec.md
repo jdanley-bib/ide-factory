@@ -90,7 +90,7 @@ The recovery SHALL stop and report when the attempt state is not the one the age
 - **AND** the recovery stops without recording a second verdict
 
 #### Scenario: Another gate applies
-- **WHEN** the preflight reports a stale check, a missing red, a halt, or a retry cap
+- **WHEN** the preflight reports a stale check, a halt, or a retry cap
 - **THEN** the recovery does not run the transition
 
 #### Scenario: Human gate unaffected

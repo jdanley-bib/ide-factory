@@ -176,17 +176,6 @@ Text that the CLI prints for an agent or a person to run, including the work pac
 - **WHEN** setup reports a flag that needs a value
 - **THEN** its hint names `--argv-file` and not an inline JSON command
 
-### Requirement: Requirements help
-Help SHALL document `idefactory requirements`, its `--json` form, its read-only effect, and the meaning of each field. The attempt lifecycle help SHALL state that the gate into `verifying` requires red for every test kind in the resolved requirement set.
-
-#### Scenario: Requirements help
-- **WHEN** the user runs `idefactory help requirements`
-- **THEN** the output says the command is read-only and names the check sources, the red kinds, the human decisions, and the problems
-
-#### Scenario: Lifecycle names the full set
-- **WHEN** the user runs `idefactory help attempt transition`
-- **THEN** the precondition for `verifying` refers to the resolved requirement set
-
 ### Requirement: Authorization help
 Help SHALL document `idefactory authorize` and `idefactory revoke`, state that `authorize` is read-only and never performs the action, and list the closed set of `reason` values. The global usage text SHALL stay unchanged, and both commands SHALL be reachable through `help <command>` and `help --json`.
 
@@ -237,7 +226,7 @@ Help for `run`, `next`, `complete`, `attempt transition`, and `sync-tasks` SHALL
 
 #### Scenario: Run help names the cap
 - **WHEN** the user runs `idefactory help run`
-- **THEN** the output describes `--new-run`, `run.maxNewRuns`, and that `vacuous-red` clears when resolved
+- **THEN** the output describes `--new-run`, `run.maxNewRuns`, and that `vacuous-red` clears on the next run
 
 #### Scenario: Global text unchanged
 - **WHEN** the user runs `idefactory help`
@@ -279,3 +268,19 @@ Help for each gated command SHALL state its authority level and enforcement labe
 #### Scenario: Global text unchanged
 - **WHEN** the user runs `idefactory help`
 - **THEN** the output is the existing global usage text
+
+### Requirement: Requirements help marks red optional
+Help SHALL document `idefactory requirements`, its `--json` form, its read-only effect, and the meaning of each field, and SHALL describe `redKinds` as the kinds for which a red may optionally be recorded. The text output SHALL label that line as optional. The attempt lifecycle help SHALL NOT list a red among the preconditions for `verifying` or `awaiting-review`.
+
+#### Scenario: Requirements help
+- **WHEN** the user runs `idefactory help requirements`
+- **THEN** the output says the command is read-only and names the check sources, the red kinds as optional, the human decisions, and the problems
+
+#### Scenario: Requirements text output
+- **WHEN** the user runs `idefactory requirements <change> <task>`
+- **THEN** the text has no `Red required for` line
+- **AND** it labels the red kinds as ones a red may be recorded for
+
+#### Scenario: Lifecycle names no red
+- **WHEN** the user runs `idefactory help attempt transition`
+- **THEN** the preconditions for `verifying` and `awaiting-review` name no red, exception, or method

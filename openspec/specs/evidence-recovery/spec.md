@@ -82,13 +82,14 @@ A reopen and the amendment it allows SHALL NOT waive a passing attestation at th
 - **WHEN** a lockout names the reviewer who would record the new verdict
 - **THEN** that reviewer cannot record it
 
-### Requirement: Reopens are visible and discoverable
-Status, the reviewer packet, and the pull request verdict comment SHALL show each reopen with its time, identity, purpose, kinds, and reason, and the prior verdict. The error for a missing red at completion on an accepted attempt SHALL name `idefactory attempt reopen`.
+### Requirement: Reopens are visible
+Status, the reviewer packet, and the pull request verdict comment SHALL show each reopen with its time, identity, purpose, kinds, and reason, and the prior verdict.
 
 #### Scenario: Reviewer sees the reopen
 - **WHEN** a reviewer packet is rendered for a reopened attempt
 - **THEN** it shows the reopen reason and kinds and the earlier verdict and reviewer
 
-#### Scenario: Completion names the recovery
-- **WHEN** completion fails on an accepted attempt because a red is missing
-- **THEN** the error names `idefactory attempt reopen`
+#### Scenario: Completion does not fail for a missing red
+- **WHEN** completion is requested on an accepted attempt that has no red, exception, or method
+- **THEN** the completion does not fail for the missing red
+- **AND** its error, if any, does not name `idefactory attempt reopen`
