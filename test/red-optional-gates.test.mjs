@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { getAttempt } from '../src/lib/attempt.mjs';
+import { getWorkItem } from '../src/lib/work.mjs';
 import { cleanup, idefactory, tempProject } from './helpers.mjs';
 import { commitAll, git, nodeCheck, writeJson } from './factory-project.mjs';
 
@@ -131,6 +132,48 @@ test('a missing check still refuses the handoff as checks-unmet and names the ch
     assert.match(doc.message, /awaiting-review requires passing check evidence for: unit/);
     assert.equal(getAttempt(dir, attemptId).state, 'verifying');
     assert.ok(git(dir, ['rev-parse', 'HEAD']));
+  } finally {
+    cleanup(dir);
+  }
+});
+
+async function acceptedCodeAttempt(dir) {
+  await seed(dir, { tasks: taskBlock({ checks: ['unit'] }), kinds: ['unit'] });
+  const attemptId = await startAttempt(dir);
+  const moved = await transition(dir, attemptId, 'verifying');
+  assert.equal(moved.code, 0, moved.err + moved.out);
+  const ran = await idefactory(dir, ['verify', 'run', attemptId, '--check', 'unit']);
+  assert.equal(ran.code, 0, ran.err + ran.out);
+  const handoff = await transition(dir, attemptId, 'awaiting-review');
+  assert.equal(handoff.code, 0, handoff.err + handoff.out);
+  const accepted = await transition(dir, attemptId, 'accepted', ['--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict: 'ACCEPT' })]);
+  assert.equal(accepted.code, 0, accepted.err + accepted.out);
+  commitAll(dir);
+  return attemptId;
+}
+
+test('an accepted code attempt with passing checks and no red completes', async () => {
+  const dir = tempProject();
+  try {
+    const attemptId = await acceptedCodeAttempt(dir);
+    const done = await idefactory(dir, ['complete', 'demo', '1.1', '--attempt', attemptId]);
+    assert.equal(done.code, 0, done.err + done.out);
+    assert.equal(getWorkItem(dir, 'demo', '1.1').status, 'done');
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('an accepted attempt whose check went stale names the check and stays unfinished', async () => {
+  const dir = tempProject();
+  try {
+    const attemptId = await acceptedCodeAttempt(dir);
+    fs.writeFileSync(path.join(dir, 'src-note.txt'), 'changed after acceptance\n');
+    commitAll(dir);
+    const done = await idefactory(dir, ['complete', 'demo', '1.1', '--attempt', attemptId]);
+    assert.notEqual(done.code, 0, done.out);
+    assert.match(done.err, /changed since the record: src-note\.txt/);
+    assert.notEqual(getWorkItem(dir, 'demo', '1.1').status, 'done');
   } finally {
     cleanup(dir);
   }
