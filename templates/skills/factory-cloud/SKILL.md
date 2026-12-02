@@ -20,7 +20,7 @@ Azure DevOps is reached only through this agent's own Azure DevOps MCP connectio
 - A reading step is yours: call the MCP read, save the result to a file, and pass the file to `idefactory`.
 - A writing step is the CLI's. `idefactory` prints a **plan**: numbered MCP operations, each a tool name and a full argument object, and a plan id. You call each operation exactly as printed, in order, with the arguments unchanged. Then you run `idefactory mcp ack <planId>`. The CLI records the result only at ack.
 - If an operation fails, follow "When an operation fails" below. Repeat an operation only with the arguments printed in the plan, and never call a different tool to get the same effect.
-- Ids that a create operation returns go into the ack: `--result '{"workItemId": <id>}'` for a story, `--result '{"pullRequestId": <id>}'` for a pull request.
+- Ids that a create operation returns go into a file outside the project that holds one JSON object, and the ack names it: `--result-file <path>`, with `{"workItemId": <id>}` in the file for a story and `{"pullRequestId": <id>}` for a pull request. Do not pass the object inline with `--result`.
 
 Write every file you hand the CLI (story snapshot, thread list, result file) in the operating system temporary directory, not inside the project, and remove it afterward. An untracked file inside the project makes the worktree dirty and blocks verification and completion.
 

@@ -404,7 +404,7 @@ Method:
 - Prefer common scaffolds and libraries over hand-rolled toolchains (for example npm create vite@latest for a SPA).
 - Write a failing test before production code only for the kinds listed under Red required for. A human-authorized red exception satisfies a kind in place of a red.
 - If a failing test cannot specify the change and the task class was inferred, record a no-red method with idefactory method propose before editing (docs-or-text, configuration, behavior-preserving, mechanical, or exploratory). The reviewer must accept it.
-- Record evidence on the attempt via idefactory attempt transition. Pass JSON evidence with --evidence-file <path> to a temporary file outside the project, or --evidence <json> inline, never both.
+- Record evidence on the attempt via idefactory attempt transition. Pass JSON evidence with --evidence-file <path>, a file outside the project such as one in the system temporary directory.
 - Print the resolved requirement set with idefactory requirements ${item.change} ${item.id}.
 - Run verification profile checks before claiming done.
 - Review is a different role: reviewer. The implementer does not approve their own work.

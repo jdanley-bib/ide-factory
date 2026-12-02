@@ -238,7 +238,7 @@ Records written before this release carry no reuse fingerprint, so they are stal
 
 `idefactory attempt transition <attemptId> <state>` takes its evidence JSON from one of two flags. Give only one.
 
-- `--evidence <json>` takes inline JSON.
+- `--evidence <json>` takes inline JSON. It is discouraged: a shell can remove the quotation marks. Prefer `--evidence-file`.
 - `--evidence-file <path>` takes the path of a file that holds a JSON object. It never takes inline JSON. A relative path resolves from the current directory. The file is read as UTF-8, and a UTF-8 byte-order mark or a UTF-16LE file with a byte-order mark is also accepted. The CLI does not modify or delete the file.
 
 Every flag that names a JSON file reads it the same way: `--evidence-file`, `--result-file` (`mcp ack`), `--argv-file` (`setup`), `--decisions-file` (`sync-tasks`), `--snapshot` (`board claim`), `--threads-file` (`pr capture`), and `--file` (`verify import`). Each accepts UTF-8, UTF-8 with a byte-order mark, and UTF-16LE with a byte-order mark, which are what Windows PowerShell 5.1 writes with `-Encoding UTF8` and with `>`. A relative path resolves from the current directory, and the CLI never modifies or deletes the file. The inline flags `--evidence`, `--result`, and `--argv-json` still work, but a shell can remove their quotation marks, so prefer the file form.

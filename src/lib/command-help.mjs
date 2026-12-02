@@ -558,16 +558,17 @@ export const COMMANDS = [
         { name: 'state', required: true, description: 'Target state. See the lifecycle below.' },
       ],
       flags: [
-        { name: 'evidence', value: '<json>', required: false, description: 'Inline JSON object of evidence. Windows PowerShell 5.1 can mangle quotes; prefer --evidence-file.' },
+        { name: 'evidence', value: '<json>', required: false, description: 'Inline JSON object of evidence. Discouraged: a shell can remove its quotation marks, as Windows PowerShell 5.1 does. Prefer --evidence-file. Give only one of --evidence and --evidence-file.' },
         { name: 'evidence-file', value: '<path>', required: false, description: 'Path to a file holding the JSON evidence object. Give only one of --evidence and --evidence-file.' },
         JSON_FLAG('A failure prints {ok: false, message, blocked} with a blocked-state report and exits non-zero as before. Success prints the attempt as usual.'),
         PATH_FLAG,
       ],
       examples: [
         'idefactory attempt transition <attemptId> implementing --evidence-file evidence.json',
-        'idefactory attempt transition <attemptId> accepted --evidence "{\\"reviewerId\\":\\"reviewer-1\\"}"',
+        'idefactory attempt transition <attemptId> accepted --evidence-file reviewer.json',
       ],
       notes: [
+        'The evidence file holds one JSON object, for example {"reviewerId":"reviewer-1"}. Write it outside the project, such as in the system temporary directory.',
         'Check results (red, verification, security) cannot be supplied. Use idefactory verify run.',
         `Identities (implementerId, reviewerId, securityReviewerId): ${IDENTITY_FORMAT_TEXT}.`,
         'idefactory attempt preflight evaluates the same transition and evidence without changing anything. Run it before repeating a transition that was refused for its evidence.',
@@ -585,7 +586,7 @@ export const COMMANDS = [
         { name: 'state', required: true, description: 'Target state, as for attempt transition.' },
       ],
       flags: [
-        { name: 'evidence', value: '<json>', required: false, description: 'Inline JSON object of evidence. Windows PowerShell 5.1 can mangle quotes; prefer --evidence-file.' },
+        { name: 'evidence', value: '<json>', required: false, description: 'Inline JSON object of evidence. Discouraged: a shell can remove its quotation marks, as Windows PowerShell 5.1 does. Prefer --evidence-file. Give only one of --evidence and --evidence-file.' },
         { name: 'evidence-file', value: '<path>', required: false, description: 'Path to a file holding the JSON evidence object, outside the project. Give only one of --evidence and --evidence-file.' },
         JSON_FLAG('Print one object: schemaVersion, ok, attemptId, attemptState, targetState, halted, lockoutActive, and, when ok is false, message and the blocked-state report.'),
         PATH_FLAG,
@@ -974,7 +975,7 @@ export const COMMANDS = [
     {
       arguments: [{ name: 'planId', required: true, description: 'Plan id printed with the plan.' }],
       flags: [
-        { name: 'result', value: '<json>', required: false, description: 'Result of the MCP call as JSON. Not with --result-file.' },
+        { name: 'result', value: '<json>', required: false, description: 'Result of the MCP call as inline JSON. Discouraged: a shell can remove its quotation marks, as Windows PowerShell 5.1 does. Prefer --result-file. Not with --result-file.' },
         { name: 'result-file', value: '<path>', required: false, description: 'File holding the result JSON. Not with --result.' },
         PATH_FLAG,
       ],
