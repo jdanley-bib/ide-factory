@@ -1132,9 +1132,10 @@ export const COMMANDS = [
       flags: [
         { name: 'detect', value: null, required: false, description: 'Report what setup would detect and write nothing.' },
         { name: 'governance', value: 'lightweight|strict', required: false, description: 'Governance mode to record.' },
-        { name: 'map', value: '<kind>', required: false, repeatable: true, description: 'Check kind to register. Follow it with --argv parts.' },
+        { name: 'map', value: '<kind>', required: false, repeatable: true, description: 'Check kind to register. Follow it with --argv parts or one --argv-file.' },
         { name: 'argv', value: '<part>', required: false, repeatable: true, description: 'One argument of the command for the preceding --map. Repeat for each part. To pass a part that begins with "--", use the equals form: --argv=--filter.' },
-        { name: 'argv-json', value: '<json-array>', required: false, description: 'The whole command for the preceding --map as one JSON array of strings, stored exactly as given. Use it for parts with spaces, pipes, quotes, or a leading "--".' },
+        { name: 'argv-file', value: '<path>', required: false, description: 'Path to a file that holds the whole command for the preceding --map as one JSON array of strings, stored exactly as given. Use it for parts with spaces, pipes, quotes, or a leading "--". The file can be UTF-8 or the UTF-16LE that Windows PowerShell writes. Not with --argv or --argv-json for the same --map.' },
+        { name: 'argv-json', value: '<json-array>', required: false, description: 'The same JSON array given inline. Discouraged: a shell can remove its quotation marks, as Windows PowerShell 5.1 does. Prefer --argv-file. Not with --argv or --argv-file for the same --map.' },
         { name: 'no-test', value: null, required: false, description: 'Record that the project has no test command.' },
         { name: 'verifier-argv', value: '<part>', required: false, repeatable: true, description: 'One argument of the principal verifier command. Repeat for each part.' },
         PATH_FLAG,
@@ -1142,12 +1143,13 @@ export const COMMANDS = [
       examples: [
         'idefactory setup --detect',
         'idefactory setup --governance lightweight --map test --argv npm --argv test',
-        `idefactory setup --governance lightweight --map unit --argv-json '["dotnet","test","--filter","Category=Unit | Category=Integration"]'`,
+        'idefactory setup --governance lightweight --map unit --argv-file argv.json',
         'idefactory setup --governance lightweight --map unit --argv dotnet --argv test --argv=--filter --argv "Category=Unit"',
       ],
       notes: [
         'Setup stores each argv exactly as given and runs it without a shell. A flag that needs a value fails instead of storing a placeholder.',
         'An argv of one element that contains whitespace is refused as a shell string. Later elements may contain whitespace, pipes, and quotes.',
+        'An argv file holds one JSON array, for example ["dotnet","test","--filter","Category=Unit | Category=Integration"]. Write it outside the project, such as in the system temporary directory.',
       ],
       effectsDetail: 'read-only with --detect',
     },
