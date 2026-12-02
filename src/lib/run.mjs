@@ -45,6 +45,7 @@ import { configureBoard, configureForge } from './integration-config.mjs';
 import { claimBoard, commentBoard, publishBoard, reportBoard, transitionBoard } from './board.mjs';
 import { ackPlan, formatPlan, pendingPlans, recordOperation } from './mcp-plan.mjs';
 import { BlockedError } from './blocked-error.mjs';
+import { readJsonFile } from './json-input-file.mjs';
 import { TOOL_IDS, resolveSelection } from './tools.mjs';
 import { TOOLS_USAGE, changeSelection, toolsStatus } from './tool-command.mjs';
 
@@ -850,7 +851,7 @@ function handleMcp(project, parsed, out) {
     }
     let result = {};
     try {
-      if (typeof file === 'string') result = JSON.parse(fs.readFileSync(path.resolve(file), 'utf8'));
+      if (typeof file === 'string') result = readJsonFile(file);
       else if (typeof inline === 'string') result = JSON.parse(inline);
     } catch (error) {
       throw new Error(`Invalid ack result: ${error.message}`);

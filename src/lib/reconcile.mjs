@@ -17,6 +17,7 @@ import {
 } from './reconcile-diff.mjs';
 import { classifyTask, defaultAcceptanceCriteria } from './classify.mjs';
 import { attemptsRoot } from './attempt.mjs';
+import { readJsonFile } from './json-input-file.mjs';
 import {
   isHeld,
   listWorkItems,
@@ -217,10 +218,10 @@ export function renderPlanText(plan) {
   return lines.join('\n');
 }
 
-function readDecisions(file) {
+export function readDecisions(file) {
   let doc;
   try {
-    doc = JSON.parse(fs.readFileSync(file, 'utf8'));
+    doc = readJsonFile(file);
   } catch (error) {
     throw new Error(`--decisions-file could not be read as JSON: ${error.message}`);
   }

@@ -558,16 +558,17 @@ export const COMMANDS = [
         { name: 'state', required: true, description: 'Target state. See the lifecycle below.' },
       ],
       flags: [
-        { name: 'evidence', value: '<json>', required: false, description: 'Inline JSON object of evidence. Windows PowerShell 5.1 can mangle quotes; prefer --evidence-file.' },
+        { name: 'evidence', value: '<json>', required: false, description: 'Inline JSON object of evidence. Discouraged: a shell can remove its quotation marks, as Windows PowerShell 5.1 does. Prefer --evidence-file. Give only one of --evidence and --evidence-file.' },
         { name: 'evidence-file', value: '<path>', required: false, description: 'Path to a file holding the JSON evidence object. Give only one of --evidence and --evidence-file.' },
         JSON_FLAG('A failure prints {ok: false, message, blocked} with a blocked-state report and exits non-zero as before. Success prints the attempt as usual.'),
         PATH_FLAG,
       ],
       examples: [
         'idefactory attempt transition <attemptId> implementing --evidence-file evidence.json',
-        'idefactory attempt transition <attemptId> accepted --evidence "{\\"reviewerId\\":\\"reviewer-1\\"}"',
+        'idefactory attempt transition <attemptId> accepted --evidence-file reviewer.json',
       ],
       notes: [
+        'The evidence file holds one JSON object, for example {"reviewerId":"reviewer-1"}. Write it outside the project, such as in the system temporary directory.',
         'Check results (red, verification, security) cannot be supplied. Use idefactory verify run.',
         `Identities (implementerId, reviewerId, securityReviewerId): ${IDENTITY_FORMAT_TEXT}.`,
         'idefactory attempt preflight evaluates the same transition and evidence without changing anything. Run it before repeating a transition that was refused for its evidence.',
@@ -585,7 +586,7 @@ export const COMMANDS = [
         { name: 'state', required: true, description: 'Target state, as for attempt transition.' },
       ],
       flags: [
-        { name: 'evidence', value: '<json>', required: false, description: 'Inline JSON object of evidence. Windows PowerShell 5.1 can mangle quotes; prefer --evidence-file.' },
+        { name: 'evidence', value: '<json>', required: false, description: 'Inline JSON object of evidence. Discouraged: a shell can remove its quotation marks, as Windows PowerShell 5.1 does. Prefer --evidence-file. Give only one of --evidence and --evidence-file.' },
         { name: 'evidence-file', value: '<path>', required: false, description: 'Path to a file holding the JSON evidence object, outside the project. Give only one of --evidence and --evidence-file.' },
         JSON_FLAG('Print one object: schemaVersion, ok, attemptId, attemptState, targetState, halted, lockoutActive, and, when ok is false, message and the blocked-state report.'),
         PATH_FLAG,
@@ -974,7 +975,7 @@ export const COMMANDS = [
     {
       arguments: [{ name: 'planId', required: true, description: 'Plan id printed with the plan.' }],
       flags: [
-        { name: 'result', value: '<json>', required: false, description: 'Result of the MCP call as JSON. Not with --result-file.' },
+        { name: 'result', value: '<json>', required: false, description: 'Result of the MCP call as inline JSON. Discouraged: a shell can remove its quotation marks, as Windows PowerShell 5.1 does. Prefer --result-file. Not with --result-file.' },
         { name: 'result-file', value: '<path>', required: false, description: 'File holding the result JSON. Not with --result.' },
         PATH_FLAG,
       ],
@@ -1132,9 +1133,10 @@ export const COMMANDS = [
       flags: [
         { name: 'detect', value: null, required: false, description: 'Report what setup would detect and write nothing.' },
         { name: 'governance', value: 'lightweight|strict', required: false, description: 'Governance mode to record.' },
-        { name: 'map', value: '<kind>', required: false, repeatable: true, description: 'Check kind to register. Follow it with --argv parts.' },
+        { name: 'map', value: '<kind>', required: false, repeatable: true, description: 'Check kind to register. Follow it with --argv parts or one --argv-file.' },
         { name: 'argv', value: '<part>', required: false, repeatable: true, description: 'One argument of the command for the preceding --map. Repeat for each part. To pass a part that begins with "--", use the equals form: --argv=--filter.' },
-        { name: 'argv-json', value: '<json-array>', required: false, description: 'The whole command for the preceding --map as one JSON array of strings, stored exactly as given. Use it for parts with spaces, pipes, quotes, or a leading "--".' },
+        { name: 'argv-file', value: '<path>', required: false, description: 'Path to a file that holds the whole command for the preceding --map as one JSON array of strings, stored exactly as given. Use it for parts with spaces, pipes, quotes, or a leading "--". The file can be UTF-8 or the UTF-16LE that Windows PowerShell writes. Not with --argv or --argv-json for the same --map.' },
+        { name: 'argv-json', value: '<json-array>', required: false, description: 'The same JSON array given inline. Discouraged: a shell can remove its quotation marks, as Windows PowerShell 5.1 does. Prefer --argv-file. Not with --argv or --argv-file for the same --map.' },
         { name: 'no-test', value: null, required: false, description: 'Record that the project has no test command.' },
         { name: 'verifier-argv', value: '<part>', required: false, repeatable: true, description: 'One argument of the principal verifier command. Repeat for each part.' },
         PATH_FLAG,
@@ -1142,12 +1144,13 @@ export const COMMANDS = [
       examples: [
         'idefactory setup --detect',
         'idefactory setup --governance lightweight --map test --argv npm --argv test',
-        `idefactory setup --governance lightweight --map unit --argv-json '["dotnet","test","--filter","Category=Unit | Category=Integration"]'`,
+        'idefactory setup --governance lightweight --map unit --argv-file argv.json',
         'idefactory setup --governance lightweight --map unit --argv dotnet --argv test --argv=--filter --argv "Category=Unit"',
       ],
       notes: [
         'Setup stores each argv exactly as given and runs it without a shell. A flag that needs a value fails instead of storing a placeholder.',
         'An argv of one element that contains whitespace is refused as a shell string. Later elements may contain whitespace, pipes, and quotes.',
+        'An argv file holds one JSON array, for example ["dotnet","test","--filter","Category=Unit | Category=Integration"]. Write it outside the project, such as in the system temporary directory.',
       ],
       effectsDetail: 'read-only with --detect',
     },

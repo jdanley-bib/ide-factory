@@ -24,10 +24,10 @@ idefactory doctor
 idefactory setup --governance lightweight --map unit --argv dotnet --argv test
 idefactory setup --governance strict --map unit --argv npm --argv test --verifier-argv node --verifier-argv scripts/verify-principal.mjs
 idefactory setup --governance lightweight --no-test
-idefactory setup --governance lightweight --map unit --argv-json '["dotnet","test","--filter","Category=Unit | Category=Integration"]'
+idefactory setup --governance lightweight --map unit --argv-file argv.json
 ```
 
-`--argv-json` takes the whole command as one JSON array and stores it exactly, which is the safe form for a part that begins with `--` or holds spaces, pipes, or quotes; `--argv=--filter` is the equals form for one such part. Only a command given as a single element that contains whitespace is refused as a shell string. `idefactory checks preview` and `idefactory status` print each registered argv as a JSON array. A flag that needs a value fails rather than storing a placeholder.
+`--argv-file` names a file that holds the whole command as one JSON array, for example `["dotnet","test","--filter","Category=Unit | Category=Integration"]`, and stores it exactly. It is the safe form for a part that begins with `--` or holds spaces, pipes, or quotes, and it avoids shell quoting; write the file outside the project, such as in the system temporary directory. `--argv-json` takes the same array inline, but a shell can remove its quotation marks, so prefer the file. `--argv=--filter` is the equals form for one such part. Give one of `--argv`, `--argv-file`, or `--argv-json` for each `--map`. Only a command given as a single element that contains whitespace is refused as a shell string. `idefactory checks preview` and `idefactory status` print each registered argv as a JSON array. A flag that needs a value fails rather than storing a placeholder.
 
 `--governance strict` stores policy version 2 and the `--verifier-argv` command. Strict setup writes nothing when that argv is missing. `--no-test` records that the project has no test command. `init` and `upgrade` do not ask these questions; they print the gap and leave an existing registry in place. `idefactory setup --detect` prints proposed commands and writes nothing.
 
@@ -238,8 +238,10 @@ Records written before this release carry no reuse fingerprint, so they are stal
 
 `idefactory attempt transition <attemptId> <state>` takes its evidence JSON from one of two flags. Give only one.
 
-- `--evidence <json>` takes inline JSON.
+- `--evidence <json>` takes inline JSON. It is discouraged: a shell can remove the quotation marks. Prefer `--evidence-file`.
 - `--evidence-file <path>` takes the path of a file that holds a JSON object. It never takes inline JSON. A relative path resolves from the current directory. The file is read as UTF-8, and a UTF-8 byte-order mark or a UTF-16LE file with a byte-order mark is also accepted. The CLI does not modify or delete the file.
+
+Every flag that names a JSON file reads it the same way: `--evidence-file`, `--result-file` (`mcp ack`), `--argv-file` (`setup`), `--decisions-file` (`sync-tasks`), `--snapshot` (`board claim`), `--threads-file` (`pr capture`), and `--file` (`verify import`). Each accepts UTF-8, UTF-8 with a byte-order mark, and UTF-16LE with a byte-order mark, which are what Windows PowerShell 5.1 writes with `-Encoding UTF8` and with `>`. A relative path resolves from the current directory, and the CLI never modifies or deletes the file. The inline flags `--evidence`, `--result`, and `--argv-json` still work, but a shell can remove their quotation marks, so prefer the file form.
 
 Evidence may contain only these keys. The review text goes in the top-level `notes` key, not nested under `review`:
 

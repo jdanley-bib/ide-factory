@@ -8,6 +8,7 @@ import { readBoardConfig } from './integration-config.mjs';
 import { halted, readText, writeText } from './layout.mjs';
 import { createPlan, mcpOrgName } from './mcp-plan.mjs';
 import { readPullRequestRecord } from './pull-request.mjs';
+import { readJsonFile } from './json-input-file.mjs';
 import { latestRunSession } from './run-session.mjs';
 import { listWorkItems } from './work.mjs';
 
@@ -468,7 +469,7 @@ function storyTags(fields) {
 export function readWorkItemSnapshot(file) {
   let raw;
   try {
-    raw = JSON.parse(readText(file));
+    raw = readJsonFile(file);
   } catch (error) {
     throw new Error(`cannot read work item snapshot ${file}: ${error.message}`);
   }

@@ -1,12 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { evidenceInputError } from './blocked-error.mjs';
+import { decodeJsonBytes } from './json-input-file.mjs';
 import { worktreeDirtyPath } from './verification-evidence.mjs';
 
 export const TRANSITION_USAGE = 'Usage: idefactory attempt transition <attemptId> <state> [--evidence json | --evidence-file path]';
-
-const UTF8_BOM = Buffer.from([0xef, 0xbb, 0xbf]);
-const UTF16LE_BOM = Buffer.from([0xff, 0xfe]);
 
 /**
  * Resolve attempt transition evidence from `--evidence <json>` or
@@ -71,7 +69,7 @@ function readEvidenceFile(file, cwd, project) {
     throw evidenceInputError(`cannot read evidence file ${file}: ${error.message}`);
   }
 
-  const text = decode(bytes);
+  const text = decodeJsonBytes(bytes);
   if (text.trim().length === 0) throw evidenceInputError(`evidence file is empty: ${file}`);
 
   let value;
@@ -84,14 +82,4 @@ function readEvidenceFile(file, cwd, project) {
     throw evidenceInputError(`evidence file ${file} must hold a JSON object`);
   }
   return value;
-}
-
-function decode(bytes) {
-  if (bytes.subarray(0, UTF8_BOM.length).equals(UTF8_BOM)) {
-    return bytes.subarray(UTF8_BOM.length).toString('utf8');
-  }
-  if (bytes.subarray(0, UTF16LE_BOM.length).equals(UTF16LE_BOM)) {
-    return bytes.subarray(UTF16LE_BOM.length).toString('utf16le');
-  }
-  return bytes.toString('utf8');
 }
