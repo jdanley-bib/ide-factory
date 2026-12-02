@@ -3,7 +3,7 @@
   "tool": "0.2.0",
   "files": {
     ".agents/skills/factory-build/SKILL.md": {
-      "digest": "00527c0a1dccf64b386cbe8dca6db9c41e8efa28a90922bffdea61aa66831a4f"
+      "digest": "24fc06fd6052f873f1a97d0b1faba213805a75d28e5b641e68369778e9e4ba41"
     },
     ".agents/skills/factory-cloud/SKILL.md": {
       "digest": "5d85a1ff16abce4ee7072c91d7e8c9b1f49ed9a24d4865c698fccb745a9a2045"
@@ -66,7 +66,7 @@
       "digest": "c9be810c358414a1aba11bb56a0b1f94f348aea0930634fcb72f41b7a82ad2d0"
     },
     ".claude/skills/factory-build/SKILL.md": {
-      "digest": "00527c0a1dccf64b386cbe8dca6db9c41e8efa28a90922bffdea61aa66831a4f"
+      "digest": "24fc06fd6052f873f1a97d0b1faba213805a75d28e5b641e68369778e9e4ba41"
     },
     ".claude/skills/factory-cloud/SKILL.md": {
       "digest": "5d85a1ff16abce4ee7072c91d7e8c9b1f49ed9a24d4865c698fccb745a9a2045"
@@ -111,7 +111,7 @@
       "digest": "a2314a80326aeaab30de84bd40da5d747b4c38a62dabebb265194a26acb14d7d"
     },
     ".cline/skills/factory-build/SKILL.md": {
-      "digest": "00527c0a1dccf64b386cbe8dca6db9c41e8efa28a90922bffdea61aa66831a4f"
+      "digest": "24fc06fd6052f873f1a97d0b1faba213805a75d28e5b641e68369778e9e4ba41"
     },
     ".cline/skills/factory-cloud/SKILL.md": {
       "digest": "5d85a1ff16abce4ee7072c91d7e8c9b1f49ed9a24d4865c698fccb745a9a2045"
@@ -198,7 +198,7 @@
       "digest": "a853acdcea6c6887d922f0239409f1b6fdd0f998c38ed746d10bb687b27fb7e1"
     },
     ".cursor/skills/factory-build/SKILL.md": {
-      "digest": "00527c0a1dccf64b386cbe8dca6db9c41e8efa28a90922bffdea61aa66831a4f"
+      "digest": "24fc06fd6052f873f1a97d0b1faba213805a75d28e5b641e68369778e9e4ba41"
     },
     ".cursor/skills/factory-cloud/SKILL.md": {
       "digest": "5d85a1ff16abce4ee7072c91d7e8c9b1f49ed9a24d4865c698fccb745a9a2045"
@@ -267,7 +267,7 @@
       "digest": "f79bcaa6c90b43aec9c28f221bfbf4ba344868ae6ab71bcfba03a4bef3b2a0b6"
     },
     ".github/skills/factory-build/SKILL.md": {
-      "digest": "00527c0a1dccf64b386cbe8dca6db9c41e8efa28a90922bffdea61aa66831a4f"
+      "digest": "24fc06fd6052f873f1a97d0b1faba213805a75d28e5b641e68369778e9e4ba41"
     },
     ".github/skills/factory-cloud/SKILL.md": {
       "digest": "5d85a1ff16abce4ee7072c91d7e8c9b1f49ed9a24d4865c698fccb745a9a2045"
