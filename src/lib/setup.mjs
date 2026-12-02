@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
+import { readJsonFile } from './json-input-file.mjs';
 import { readText, writeText } from './layout.mjs';
 import { readPolicyVersion } from './principal.mjs';
 import { validateCheckRegistry } from './verification-evidence.mjs';
@@ -137,7 +138,7 @@ function isShellString(argv) {
 }
 
 function structuredHint(flag) {
-  return `setup --${flag} needs a value. To pass an element that begins with "--", use --${flag}=<element> or --argv-json '["cmd","--flag"]'.`;
+  return `setup --${flag} needs a value. To pass an element that begins with "--", use --${flag}=<element>, or put the whole argv in a JSON array in a file and pass --argv-file <path>. --argv-json takes the same array inline, but a shell can remove its quotation marks.`;
 }
 
 function requireValue(token) {
@@ -145,18 +146,32 @@ function requireValue(token) {
   return token.value;
 }
 
+function assertArgvArray(parsed, describe, shown) {
+  if (!Array.isArray(parsed) || parsed.length === 0
+    || !parsed.every((part) => typeof part === 'string' && part.length > 0)) {
+    throw new Error(`${describe} must be a non-empty JSON array of non-empty strings${shown === undefined ? '' : `: ${shown}`}`);
+  }
+  return parsed;
+}
+
 function parseArgvJson(value) {
   let parsed;
   try {
     parsed = JSON.parse(value);
   } catch {
-    throw new Error(`setup --argv-json is not valid JSON: ${value}`);
+    throw new Error(`setup --argv-json is not valid JSON: ${value}. Put the array in a file and pass --argv-file <path> to avoid shell quoting.`);
   }
-  if (!Array.isArray(parsed) || parsed.length === 0
-    || !parsed.every((part) => typeof part === 'string' && part.length > 0)) {
-    throw new Error(`setup --argv-json must be a non-empty JSON array of non-empty strings: ${value}`);
+  return assertArgvArray(parsed, 'setup --argv-json', value);
+}
+
+function parseArgvFile(file) {
+  let parsed;
+  try {
+    parsed = readJsonFile(file);
+  } catch (error) {
+    throw new Error(`setup --argv-file ${file} could not be read as JSON: ${error.message}`);
   }
-  return parsed;
+  return assertArgvArray(parsed, `setup --argv-file ${file}`);
 }
 
 /**
@@ -168,19 +183,30 @@ export function mapsFromSequence(sequence) {
   const maps = [];
   let current = null;
   const verifierArgv = [];
+  const combine = (flag) => {
+    throw new Error(`setup ${flag} cannot be combined with --${current.source} for the same --map`);
+  };
   for (const token of sequence) {
     if (token.key === 'map') {
-      current = { kind: requireValue(token), argv: [], fromJson: false };
+      current = { kind: requireValue(token), argv: [], source: null };
       maps.push(current);
     } else if (token.key === 'argv') {
       if (!current) throw new Error('setup --argv requires a preceding --map <kind>');
-      if (current.fromJson) throw new Error('setup --argv cannot follow --argv-json for the same --map');
+      if (current.source === 'argv-json') throw new Error('setup --argv cannot follow --argv-json for the same --map');
+      if (current.source === 'argv-file') combine('--argv');
+      current.source = 'argv';
       current.argv.push(requireValue(token));
     } else if (token.key === 'argv-json') {
       if (!current) throw new Error('setup --argv-json requires a preceding --map <kind>');
-      if (current.argv.length > 0) throw new Error('setup --argv-json cannot be combined with --argv for the same --map');
+      if (current.source === 'argv') throw new Error('setup --argv-json cannot be combined with --argv for the same --map');
+      if (current.source) combine('--argv-json');
+      current.source = 'argv-json';
       current.argv = parseArgvJson(requireValue(token));
-      current.fromJson = true;
+    } else if (token.key === 'argv-file') {
+      if (!current) throw new Error('setup --argv-file requires a preceding --map <kind>');
+      if (current.source) combine('--argv-file');
+      current.source = 'argv-file';
+      current.argv = parseArgvFile(requireValue(token));
     } else if (token.key === 'verifier-argv') {
       verifierArgv.push(requireValue(token));
     }

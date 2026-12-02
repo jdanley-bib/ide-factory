@@ -15,6 +15,7 @@ import {
   spawnFailureDetail,
 } from './red-evidence.mjs';
 import { laterRedFor, readBoundException } from './red-exceptions.mjs';
+import { readJsonFile } from './json-input-file.mjs';
 import { closeLatestRunSession, latestRunSession } from './run-session.mjs';
 import { halted, writeText } from './layout.mjs';
 
@@ -386,13 +387,7 @@ export async function verifyImport(project, attemptId, options = {}) {
     throw new Error('importKeys missing from check registry');
   }
 
-  if (!fs.existsSync(filePath)) {
-    throw new Error(`attestation file not found: ${filePath}`);
-  }
-  const attestation = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-  if (!attestation || typeof attestation !== 'object' || Array.isArray(attestation)) {
-    throw new Error('attestation must be an object');
-  }
+  const attestation = readAttestationFile(filePath);
 
   const keyId = attestation.keyId;
   if (!keyId || typeof keyId !== 'string') {
@@ -861,4 +856,15 @@ function validateArtifactPath(kind, artifact, projectRoot) {
   }
 
   return artifact;
+}
+
+export function readAttestationFile(filePath) {
+  if (!fs.existsSync(filePath)) {
+    throw new Error(`attestation file not found: ${filePath}`);
+  }
+  const attestation = readJsonFile(filePath);
+  if (!attestation || typeof attestation !== 'object' || Array.isArray(attestation)) {
+    throw new Error('attestation must be an object');
+  }
+  return attestation;
 }

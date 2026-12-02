@@ -371,7 +371,9 @@ export function formatPlan(plan) {
       : 'no read-back';
     lines.push(`   repeat: ${facts.repeat}; ${read}`);
   });
-  lines.push(`After every operation succeeds, run: idefactory mcp ack ${plan.id}${(plan.effects.bind || []).length ? ` --result '{"${plan.effects.bind[0].result}": <id>}'` : ''}`);
+  const bound = (plan.effects.bind || []).length > 0;
+  lines.push(`After every operation succeeds, run: idefactory mcp ack ${plan.id}${bound ? ' --result-file <file>' : ''}`);
+  if (bound) lines.push(`The file holds the created id as JSON: {"${plan.effects.bind[0].result}": <id>}`);
   lines.push(`If an operation fails, decide and record it first: idefactory mcp record ${plan.id} --operation <n> --outcome failed --cause <code> --decision <code>`);
   return lines.join('\n');
 }
