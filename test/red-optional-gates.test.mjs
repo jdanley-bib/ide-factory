@@ -194,3 +194,26 @@ test('the implementing run request asks for scenarios, validating tests, and ver
     cleanup(dir);
   }
 });
+
+test('status, verify status, and requirements text print no missing red for an attempt with none recorded', async () => {
+  const dir = tempProject();
+  try {
+    await seed(dir, { taskType: 'code', checks: ['unit'] });
+    const attemptId = await startAttempt(dir);
+    const verifyText = await idefactory(dir, ['verify', 'status', attemptId]);
+    assert.equal(verifyText.code, 0, verifyText.err + verifyText.out);
+    assert.doesNotMatch(verifyText.out, /red unit: missing/);
+    const status = await idefactory(dir, ['status']);
+    assert.equal(status.code, 0, status.err + status.out);
+    assert.doesNotMatch(status.out, /red unit=missing/);
+    assert.doesNotMatch(status.out, /Red required for/);
+    const requirements = await idefactory(dir, ['requirements', 'demo', '1.1']);
+    assert.equal(requirements.code, 0, requirements.err + requirements.out);
+    assert.doesNotMatch(requirements.out, /Red required for/);
+    assert.match(requirements.out, /Red may be recorded for: unit/);
+    const json = JSON.parse((await idefactory(dir, ['requirements', 'demo', '1.1', '--json'])).out);
+    assert.deepEqual(json.redKinds, ['unit']);
+  } finally {
+    cleanup(dir);
+  }
+});

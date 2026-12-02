@@ -383,7 +383,7 @@ test('requirements prints one JSON document and writes nothing', async () => {
     const text = await idefactory(dir, ['requirements', 'demo', '1.1']);
     assert.equal(text.code, 0);
     assert.match(text.out, /contract \(profile\)/);
-    assert.match(text.out, /Red required for: contract, unit/);
+    assert.match(text.out, /Red may be recorded for: contract, unit/);
     assert.equal(digestOf(dir), before);
 
     const missing = await idefactory(dir, ['requirements', 'demo', '9.9']);

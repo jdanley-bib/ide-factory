@@ -40,7 +40,9 @@ export function renderVerifyStatusText(status) {
   for (const entry of status.checks) {
     lines.push(`  ${entry.kind}: ${entry.state}${entry.reason ? ` - ${entry.reason}` : ''}`);
   }
-  for (const entry of status.reds || []) lines.push(`  red ${entry.kind}: ${entry.state}`);
+  for (const entry of status.reds || []) {
+    if (entry.state !== 'missing') lines.push(`  red ${entry.kind}: ${entry.state}`);
+  }
   lines.push(`allValid: ${status.allValid}`);
   return `${lines.join('\n')}\n`;
 }
