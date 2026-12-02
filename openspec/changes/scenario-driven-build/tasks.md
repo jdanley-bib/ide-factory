@@ -23,6 +23,6 @@
 
 ## 4. Tests and checks
 
-- [ ] 4.1 Add `test/red-not-required-text.test.mjs` that renders the packet, the implementing run request, `requirements` text, and `status` text and reads every shipped template, and asserts none states a red requirement (`Red required for`, `failing test before production code`, `propose a no-red method` as an instruction) while the red command names remain. Verify it fails on the unchanged code and passes after tasks 1 to 3.
-- [ ] 4.2 Run `npm test` and update every test that asserts a red gate to the new behavior, or delete it when the requirement is removed, keeping the tests of the red commands, records, methods, exceptions, invalidations, and reopen. Verify with `npm test` passing, and list in the commit message each deleted test file.
-- [ ] 4.3 Run `npm run secretlint` and `npx openspec validate scenario-driven-build --strict`. Verify both pass.
+- [x] 4.1 Add `test/red-not-required-text.test.mjs` that renders the packet, the implementing run request, `requirements` text, and `status` text and reads every shipped template, and asserts none states a red requirement (`Red required for`, `failing test before production code`, `propose a no-red method` as an instruction) while the red command names remain. Verify it fails on the unchanged code and passes after tasks 1 to 3.
+- [x] 4.2 Run `npm test` and update every test that asserts a red gate to the new behavior, or delete it when the requirement is removed, keeping the tests of the red commands, records, methods, exceptions, invalidations, and reopen. Verify with `npm test` passing, and list in the commit message each deleted test file.
+- [x] 4.3 Run `npm run secretlint` and `npx openspec validate scenario-driven-build --strict`. Verify both pass.
