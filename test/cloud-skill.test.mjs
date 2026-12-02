@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { cleanup, idefactory, tempProject } from './helpers.mjs';
+import { SKILL_DIRS } from '../src/lib/adapters.mjs';
+import { cleanup, idefactory, repoRoot, tempProject } from './helpers.mjs';
 
 function read(dir, rel) {
   return fs.readFileSync(path.join(dir, rel), 'utf8');
@@ -30,6 +31,9 @@ test('init installs factory-cloud with the claim, resume-only --new-run, and nev
       assert.match(text, /idefactory mcp ack <planId>/, rel);
       assert.match(text, /--snapshot <file>/, rel);
       assert.match(text, /No Azure DevOps token is on this machine/, rel);
+      assert.match(text, /this agent's own Azure DevOps MCP connection, the one the automation that started this run gave it/, rel);
+      assert.doesNotMatch(text, /only through Cursor's Azure DevOps MCP connection/, rel);
+      assert.doesNotMatch(text, /Cursor/, rel);
       assert.doesNotMatch(text, /ADO_TOKEN/, rel);
       assert.match(text, /operating system temporary directory, not inside the project/, rel);
       assert.match(text, /Never call these with `autoComplete`, `mergeStrategy`, `bypassReason`, `deleteSourceBranch`, `vote`, `status`, `reviewerIds`, or `isDraft`\./, rel);
@@ -62,6 +66,21 @@ test('init installs factory-cloud with the claim, resume-only --new-run, and nev
     }
   } finally {
     cleanup(dir);
+  }
+});
+
+test('every shipped copy of factory-cloud drops the Cursor-only sentence and keeps the operation rules', () => {
+  const copies = [
+    'templates/skills/factory-cloud/SKILL.md',
+    ...SKILL_DIRS.map((root) => `${root}/factory-cloud/SKILL.md`),
+  ];
+  for (const rel of copies) {
+    const text = read(repoRoot, rel);
+    assert.doesNotMatch(text, /only through Cursor's Azure DevOps MCP connection/, rel);
+    assert.doesNotMatch(text, /Cursor/, rel);
+    assert.match(text, /idefactory board claim <change> --work-item <id>/, rel);
+    assert.match(text, /idefactory mcp ack <planId>/, rel);
+    assert.match(text, /The agent never merges\./, rel);
   }
 });
 

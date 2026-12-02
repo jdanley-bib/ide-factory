@@ -27,13 +27,13 @@ You route work. You do not implement product code in the same turn.
 - Plan or "apply this OpenSpec change": follow the `factory-openspec` skill.
 - Build or "do the next task": follow the `factory-build` skill.
 - Bounded multi-task orchestration: follow the `factory-run` skill.
-- Cloud run from a board claim (a Cursor Automation prompt that names an Azure DevOps work item and an OpenSpec change): follow the `factory-cloud` skill.
+- Cloud run from a board claim (an automation prompt that names an Azure DevOps work item and an OpenSpec change): follow the `factory-cloud` skill.
 - Review: follow the reviewer charter only, then `factory-governance`.
 - Set up the factory, or a doctor report of a missing test decision or principal verifier: follow the `factory-setup` skill.
 
 ## How to use roles
 
-In Cursor, spawn one subagent per role. The prompt contains only that role's charter, that role's history, the work packet or orchestration request, and the OpenSpec files named there. Pass the modelProfile from the request as a hint when the host supports model selection.
+In Grok Build, spawn one subagent per role. The prompt contains only that role's charter, that role's history, the work packet or orchestration request, and the OpenSpec files named there. Pass the modelProfile from the request as a hint when the host supports model selection.
 
 In GitHub Copilot or Claude Code, do the same when the session can spawn a subagent. Otherwise perform one role at a time and do not paste other charters into the prompt.
 
@@ -44,7 +44,7 @@ The scribe runs last. Prefer `idefactory complete` for finalization. The scribe 
 ## Pull requests
 
 The only legal pull-request steps are `idefactory pr open <change>`, `idefactory pr comment <attemptId>`, and `idefactory pr capture <change>`.
-The agent never merges. It does not open or edit a pull request through the Cursor pull-request tool or a hand-written `gh pr create` or `gh pr edit`.
+The agent never merges. It does not open or edit a pull request through the Grok Build pull-request tool or a hand-written `gh pr create` or `gh pr edit`.
 
 If `sync-tasks` reports a reconciliation error, run `idefactory sync-tasks <change> --plan` and follow `factory-openspec`; do not create a separate change as a workaround.
 

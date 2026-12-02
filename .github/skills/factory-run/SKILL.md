@@ -37,7 +37,7 @@ Optional: `--max-tasks N`, `--max-agent-steps N`, and other run flags the human 
    - `2` — needs an agent step. Read the orchestration request JSON.
 
 4. For exit `2`:
-   - Spawn **one** IDE subagent for the request role (Cursor Task tool when available).
+   - Spawn **one** IDE subagent for the request role (Grok Build Task tool when available).
    - Prompt contains only that role's charter, history, the request, and named OpenSpec files.
    - Use `modelProfile` as a host hint when supported; never call a model HTTP API.
    - After the subagent returns, record evidence with `idefactory attempt transition`.
@@ -80,7 +80,7 @@ The cap is `run.maxNewRuns` (default 3) session files per change. Past it, or af
 ## Pull requests
 
 The only legal pull-request steps are `idefactory pr open <change>`, `idefactory pr comment <attemptId>`, and `idefactory pr capture <change>`.
-The agent never merges. It does not open or edit a pull request through the Cursor pull-request tool or a hand-written `gh pr create` or `gh pr edit`.
+The agent never merges. It does not open or edit a pull request through the Grok Build pull-request tool or a hand-written `gh pr create` or `gh pr edit`.
 
 Held items (deferred or dropped by a reconciliation) are never selected by `run`. When `run` reports no ready work and names a held item, run `idefactory sync-tasks <change> --plan` instead of editing the queue by hand.
 

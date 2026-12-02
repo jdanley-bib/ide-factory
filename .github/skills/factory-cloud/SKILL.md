@@ -1,10 +1,10 @@
 ---
 name: factory-cloud
 description: >
-  Carry one OpenSpec change through the factory from a cloud agent that a
-  Cursor Automation began after a human moved its Azure DevOps story to the
-  ready state. Use when the Automation prompt names a work item and a change,
-  or asks for a board claim. The IDE session model does the work.
+  Carry one OpenSpec change through the factory from a cloud agent that an
+  automation began after a human moved its Azure DevOps story to the ready
+  state. Use when the automation prompt names a work item and a change, or
+  asks for a board claim. The IDE session model does the work.
 ---
 
 # Factory cloud run
@@ -15,7 +15,7 @@ A human moved the change's story to the ready state. That move is the human's re
 
 ## How Azure DevOps is reached
 
-Azure DevOps is reached only through Cursor's Azure DevOps MCP connection. No Azure DevOps token is on this machine, and none is needed.
+Azure DevOps is reached only through this agent's own Azure DevOps MCP connection, the one the automation that started this run gave it. No Azure DevOps token is on this machine, and none is needed.
 
 - A reading step is yours: call the MCP read, save the result to a file, and pass the file to `idefactory`.
 - A writing step is the CLI's. `idefactory` prints a **plan**: numbered MCP operations, each a tool name and a full argument object, and a plan id. You call each operation exactly as printed, in order, with the arguments unchanged. Then you run `idefactory mcp ack <planId>`. The CLI records the result only at ack.
@@ -58,7 +58,7 @@ A 409 or a revision error on the first operation of a claim means another run cl
 ## Before anything else
 
 - Read `.factory/team.md`, `.factory/routing.md`, `.factory/governance.md`, and the latest entries in `.factory/decisions.md`.
-- The Automation payload names `workItemId`, `revision`, and `change`. Work on that change only.
+- The automation payload names `workItemId`, `revision`, and `change`. Work on that change only.
 - If `HALT` exists, run the claim anyway. It reports `halted` and plans a move to blocked. Apply that plan, then stop.
 
 ## 1. Claim
@@ -135,7 +135,7 @@ Write to the story only through plans from `idefactory board claim`, `idefactory
 ## Pull requests
 
 The only legal pull-request steps are `idefactory pr open <change>`, `idefactory pr comment <attemptId>`, and `idefactory pr capture <change>`.
-The agent never merges. It does not open or edit a pull request through the Cursor pull-request tool or a hand-written `gh pr create`, `gh pr edit`, `az repos pr create`, or an MCP call that is not in a plan.
+The agent never merges. It does not open or edit a pull request through the Grok Build pull-request tool or a hand-written `gh pr create`, `gh pr edit`, `az repos pr create`, or an MCP call that is not in a plan.
 
 ## Never
 

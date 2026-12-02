@@ -20,7 +20,7 @@ import {
 } from './mcp-progress.mjs';
 
 /**
- * Plans for writes the agent applies through Cursor's Azure DevOps MCP
+ * Plans for writes the agent applies through the agent's Azure DevOps MCP
  * connection. The CLI never contacts Azure DevOps for these. It saves what it
  * wants done and what it will record, prints it, and records the result when
  * the agent acknowledges the plan.
