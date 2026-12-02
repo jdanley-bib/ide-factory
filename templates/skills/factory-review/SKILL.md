@@ -10,7 +10,7 @@ Follow the `factory-coordinator` skill, then the reviewer charter and the `facto
 
 The IDE session model does the work. No model launcher is run. Read only the reviewer charter. You are a different role from the implementer.
 
-Accept only when the attempt's recorded evidence satisfies the work item, as the review step of the `factory-build` skill describes: every required verification check is `valid` in `idefactory verify status <attemptId>`, each test kind has a recorded failing red or a valid red exception that a human authorized, and a `no-red` method has a recorded `ACCEPT` review.
+Accept only when the attempt's recorded evidence satisfies the work item, as the review step of the `factory-build` skill describes: every required verification check is `valid` in `idefactory verify status <attemptId>`, each scenario in the packet's Scenarios section is satisfied by the diff and validated by a test, and a stored `no-red` method has a recorded `ACCEPT` review. A missing red is not a reason to reject.
 
 Before you record the verdict, check the evidence with `idefactory attempt preflight <attemptId> accepted --evidence-file <path>` (or `rejected`). It changes nothing and reports what the transition would refuse, so a refused transition does not cost a step.
 
@@ -26,7 +26,7 @@ Run `idefactory help <command>` for a command's usage, flags, and examples. `ide
 
 When the human asks you to run, or to run the full pipeline, for a change, that request covers `sync-tasks`, `run`, `verify`, and `complete` for that change, with the attempt, red, and method records they involve. Do not ask again before each of them. The cover ends when the run stops and does not extend to another change.
 
-These still wait for a separate human request: `approve` (the human's own record; never run it for yourself), `ci scaffold`, archive, and spec sync. Pass `--new-run` only after a budget stop or `retry-cap`, and only while the change is under `run.maxNewRuns`. `vacuous-red` and `unchanged-state` clear once their condition is resolved, so run again without `--new-run`.
+These still wait for a separate human request: `approve` (the human's own record; never run it for yourself), `ci scaffold`, archive, and spec sync. Pass `--new-run` only after a budget stop or `retry-cap`, and only while the change is under `run.maxNewRuns`. `vacuous-red` clears on the next run, and `unchanged-state` clears once its condition is resolved, so run again without `--new-run`.
 
 The cover does not waive a true profile human gate, an active lockout, `HALT`, a run budget stop, or independent review.
 

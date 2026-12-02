@@ -230,7 +230,7 @@ test('a late proposal, an explicit class, and a lightweight item are refused', a
   }
 });
 
-test('a method satisfies only its covered kinds at the gate into verifying', async () => {
+test('the gate into verifying needs no red or method, and a covered method leaves the other kind to its check', async () => {
   const dir = tempProject();
   try {
     await seed(dir, {
@@ -242,16 +242,12 @@ test('a method satisfies only its covered kinds at the gate into verifying', asy
     const attemptId = await startAttempt(dir);
     assert.equal((await propose(dir, attemptId)).code, 0);
 
-    const refused = await idefactory(dir, ['attempt', 'transition', attemptId, 'verifying', '--evidence', '{}']);
-    assert.notEqual(refused.code, 0);
-    assert.match(refused.err, /verifying requires a recorded failing CLI red for: integration/);
-    assert.doesNotMatch(refused.err, /unit/);
-
-    const red = await idefactory(dir, ['verify', 'run', attemptId, '--check', 'integration', '--red']);
-    assert.equal(red.code, 0, red.err + red.out);
     const verifying = await idefactory(dir, ['attempt', 'transition', attemptId, 'verifying', '--evidence', '{}']);
     assert.equal(verifying.code, 0, verifying.err);
     assert.equal(getAttempt(dir, attemptId).evidence.reds?.unit, undefined);
+    const refused = await idefactory(dir, ['attempt', 'transition', attemptId, 'awaiting-review', '--evidence', '{}']);
+    assert.notEqual(refused.code, 0);
+    assert.match(refused.err, /integration/);
   } finally {
     cleanup(dir);
   }
@@ -264,11 +260,11 @@ test('the run request asks for verifying once a method covers the only test kind
     commitAll(dir);
     const attemptId = await startAttempt(dir);
     const before = await idefactory(dir, ['run', '--change', 'demo', '--max-tasks', '1']);
-    assert.match(before.out, /method propose/);
+    assert.doesNotMatch(before.out, /method propose/);
     assert.equal((await propose(dir, attemptId)).code, 0);
     const after = await idefactory(dir, ['run', '--change', 'demo', '--max-tasks', '1', '--new-run']);
     assert.match(after.out, /"nextState": "verifying"/);
-    assert.match(after.out, /covered by the recorded no-red method/);
+    assert.match(after.out, /Method no-red for unit on attempt .*method review pending/);
     assert.match(after.out, /Red method:/);
     assert.doesNotMatch(after.out, /exception/i);
   } finally {
@@ -362,7 +358,7 @@ test('completion repeats the method review check against an attempt edited to sk
   }
 });
 
-test('a rejected method makes the next attempt red-first and refuses a new proposal', async () => {
+test('a rejected method does not make the next attempt red-first and refuses a new proposal', async () => {
   const dir = tempProject();
   try {
     await seed(dir);
@@ -380,9 +376,8 @@ test('a rejected method makes the next attempt red-first and refuses a new propo
     assert.notEqual(second, first);
     assert.equal(readBoundMethod(dir, getAttempt(dir, second)), null);
     await assertRefused(dir, second, () => propose(dir, second), /was rejected on attempt/);
-    const early = await idefactory(dir, ['attempt', 'transition', second, 'verifying', '--evidence', '{}']);
-    assert.notEqual(early.code, 0);
-    assert.match(early.err, /verifying requires a recorded failing CLI red for: unit/);
+    const verifying = await idefactory(dir, ['attempt', 'transition', second, 'verifying', '--evidence', '{}']);
+    assert.equal(verifying.code, 0, verifying.err);
   } finally {
     cleanup(dir);
   }
@@ -397,7 +392,8 @@ test('the packet, reviewer packet, status, and show state the method and never c
     assert.equal((await propose(dir, attemptId)).code, 0);
     const item = getWorkItem(dir, 'demo', '1.1');
     const engineer = renderWorkPacket(dir, item, 'engineer');
-    assert.match(engineer, /^Red required for: none$/m);
+    assert.doesNotMatch(engineer, /Red required for/);
+    assert.match(engineer, /Red evidence is optional/);
     assert.match(engineer, /Method no-red for unit/);
     assert.match(engineer, /reason class configuration/);
     assert.match(engineer, /only a config value changes/);

@@ -11,6 +11,7 @@ import {
   buildBlockedReport,
   codeForStopReason,
   nextLine,
+  resolveClearedRecords,
 } from '../src/lib/blocked-states.mjs';
 import { renderWorkPacket } from '../src/lib/queue.mjs';
 import { standingDecisions } from '../src/lib/standing-decisions.mjs';
@@ -349,7 +350,7 @@ test('a lockout stop is recorded and resolved by the lockout resolution', async 
   }
 });
 
-test('complete --json reports a missing red with the reopen option and keeps the text and exit code', async () => {
+test('complete needs no red: a passing accepted code attempt completes, and a stored red-missing record resolves as red-not-required', async () => {
   const dir = tempProject();
   try {
     await seed(dir, { taskType: 'code', humanGate: false });
@@ -363,19 +364,27 @@ test('complete --json reports a missing red with the reopen option and keeps the
     });
     ok(await idefactory(dir, ['verify', 'run', id, '--check', 'unit']));
     commitAll(dir);
-    const plain = await idefactory(dir, ['complete', 'demo', '1.1', '--attempt', id]);
-    assert.notEqual(plain.code, 0);
-    assert.match(plain.err, /requires a recorded failing CLI red or red exception for: unit/);
-    assert.equal(plain.out, '');
-
     const json = await idefactory(dir, ['complete', 'demo', '1.1', '--attempt', id, '--json']);
-    assert.equal(json.code, plain.code);
-    const doc = JSON.parse(json.out);
-    assert.equal(doc.ok, false);
-    assert.equal(doc.blocked.invariant.code, 'red-missing');
-    assert.equal(doc.blocked.actor, 'independent-agent');
-    assert.match(doc.blocked.recovery.options.find((entry) => entry.id === 'reopen-attempt').command, /attempt reopen/);
-    assert.equal(doc.message, plain.err.trim());
+    assert.equal(json.code, 0, json.err + json.out);
+    assert.equal(getWorkItem(dir, 'demo', '1.1').status, 'done');
+
+    writeJson(dir, '.factory/blocked/demo--1.1.json', {
+      schemaVersion: 1,
+      change: 'demo',
+      task: '1.1',
+      attemptId: id,
+      attemptState: 'accepted',
+      invariant: { code: 'red-missing', message: 'old' },
+      actor: 'independent-agent',
+      retry: 'only-after-change',
+      recovery: { supported: false, options: [] },
+      status: 'open',
+      recordedAt: new Date().toISOString(),
+    });
+    assert.equal(resolveClearedRecords(dir, 'demo').length, 1);
+    const record = readRecord(dir);
+    assert.equal(record.status, 'resolved');
+    assert.deepEqual(record.resolvedBy, { kind: 'red-not-required', id: null });
   } finally {
     cleanup(dir);
   }

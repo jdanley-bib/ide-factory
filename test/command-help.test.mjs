@@ -449,7 +449,6 @@ async function seedAttemptAt(dir, state) {
 
 const PRECONDITION_DRIVERS = [
   { target: 'red-confirmed', from: 'implementing', phrase: /red-confirmed requires stored evidence\.red/ },
-  { target: 'verifying', from: 'implementing', phrase: /verifying requires a recorded failing CLI red for/ },
   { target: 'awaiting-review', from: 'verifying', phrase: /awaiting-review requires passing check evidence for/ },
   { target: 'accepted', from: 'awaiting-review', phrase: /accepted requires evidence\.reviewerId/ },
   { target: 'rejected', from: 'awaiting-review', phrase: /rejected requires evidence\.reviewerId/ },

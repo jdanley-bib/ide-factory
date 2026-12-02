@@ -17,7 +17,7 @@ export function renderRequirementsText(doc) {
     ...(doc.checks.length
       ? doc.checks.map((entry) => `- ${entry.kind} (${entry.sources.join(', ')})`)
       : ['- none']),
-    `Red required for: ${doc.redKinds.join(', ') || 'none'}`,
+    `Red may be recorded for: ${doc.redKinds.join(', ') || 'none'}`,
     'Human decisions:',
     ...doc.humanDecisions.map((entry) => {
       const state = !entry.required ? 'not required' : entry.satisfiable ? 'required' : 'required, cannot be satisfied';

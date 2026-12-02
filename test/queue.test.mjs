@@ -180,7 +180,7 @@ test('next prints one engineer packet and HALT blocks next and sync', async () =
     assert.match(packet.out, /\.factory\/agents\/engineer\/charter\.md/);
     assert.doesNotMatch(packet.out, /\.factory\/agents\/lead\/charter\.md/);
     assert.doesNotMatch(packet.out, /\.factory\/agents\/reviewer\/charter\.md/);
-    assert.match(packet.out, /failing test/i);
+    assert.match(packet.out, /validating tests/i);
     assert.match(packet.out, /verification/i);
     assert.match(packet.out, /different role/i);
     assert.match(packet.out, /Prefer common scaffolds|create vite/i);
@@ -444,7 +444,7 @@ function redRequirementTasks() {
   ].join('\n');
 }
 
-test('the packet states the task class and which checks need a red', async () => {
+test('the packet states the task class and carries no red requirement for any role', async () => {
   const dir = tempProject();
   try {
     assert.equal((await idefactory(dir, ['init'])).code, 0);
@@ -453,29 +453,30 @@ test('the packet states the task class and which checks need a red', async () =>
     const packet = (id, role = 'engineer') => renderWorkPacket(dir, getWorkItem(dir, 'demo', id), role);
 
     assert.match(packet('1.1'), /^Task class: code$/m);
-    assert.match(packet('1.1'), /^Red required for: unit$/m);
     assert.match(packet('1.2'), /^Task class: lightweight$/m);
-    assert.match(packet('1.2'), /^Red required for: none$/m);
     assert.match(packet('1.3'), /^Task class: code$/m);
-    assert.match(packet('1.3'), /^Red required for: none$/m);
-    for (const role of ['reviewer', 'security-reviewer']) {
-      assert.match(packet('1.1', role), /^Red required for: unit$/m, role);
+    for (const id of ['1.1', '1.2', '1.3']) {
+      for (const role of ['engineer', 'reviewer', 'security-reviewer']) {
+        assert.doesNotMatch(packet(id, role), /^Red required for/m, `${id} ${role}`);
+      }
     }
   } finally {
     cleanup(dir);
   }
 });
 
-test('the implementer method line makes the failing test conditional', async () => {
+test('the implementer method line makes red optional and carries no failing-test-first wording', async () => {
   const dir = tempProject();
   try {
     assert.equal((await idefactory(dir, ['init'])).code, 0);
     writeDemoTasks(dir, redRequirementTasks());
     assert.equal((await idefactory(dir, ['sync-tasks', 'demo'])).code, 0);
     const packet = renderWorkPacket(dir, getWorkItem(dir, 'demo', '1.1'), 'engineer');
-    assert.doesNotMatch(packet, /Write a failing test before production code when the profile includes unit or equivalent checks/);
-    assert.match(packet, /Red required for/);
-    assert.match(packet, /Write a failing test before production code only for the kinds listed under Red required for/);
+    assert.doesNotMatch(packet, /failing test before/i);
+    assert.doesNotMatch(packet, /only for the kinds listed under/);
+    assert.doesNotMatch(packet, /Red required for/);
+    assert.match(packet, /validating tests/);
+    assert.match(packet, /Red evidence is optional/);
   } finally {
     cleanup(dir);
   }

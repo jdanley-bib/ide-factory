@@ -282,41 +282,18 @@ test('uncommitted exception files stay run-state but product changes do not', ()
   }
 });
 
-test('verifying accepts a valid exception and rejects a kind with neither red nor exception', async () => {
+test('verifying needs neither a red nor an exception for a code kind', async () => {
   const dir = tempProject();
   try {
     const started = await seedAttempt(dir);
     await toImplementing(dir, started.id);
     await recordPass(dir, started.id);
 
-    const refused = await transition(dir, started.id, 'verifying');
-    assert.notEqual(refused.code, 0);
-    assert.match(refused.err, /verifying requires a recorded failing CLI red for: unit/);
-    assert.equal(getAttempt(dir, started.id).state, 'implementing');
-
-    bindRedException(dir, started.id, exceptionRecord(getAttempt(dir, started.id)));
     const ok = await transition(dir, started.id, 'verifying');
     assert.equal(ok.code, 0, ok.err);
     const stored = getAttempt(dir, started.id);
     assert.equal(stored.state, 'verifying');
     assert.equal(stored.evidence.reds ?? null, null);
-  } finally {
-    cleanup(dir);
-  }
-});
-
-test('verifying rejects an altered exception', async () => {
-  const dir = tempProject();
-  try {
-    const started = await seedAttempt(dir);
-    await toImplementing(dir, started.id);
-    await recordPass(dir, started.id);
-    bindRedException(dir, started.id, exceptionRecord(getAttempt(dir, started.id)));
-    const file = exceptionFilePath(dir, 'exc-1');
-    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('test exception', 'edited'));
-    const refused = await transition(dir, started.id, 'verifying');
-    assert.notEqual(refused.code, 0);
-    assert.equal(getAttempt(dir, started.id).state, 'implementing');
   } finally {
     cleanup(dir);
   }
@@ -384,23 +361,7 @@ test('complete accepts a valid exception in place of a CLI red', async () => {
   }
 });
 
-test('complete fails when the only red is an altered exception', async () => {
-  const dir = tempProject();
-  try {
-    const started = await seedAttempt(dir);
-    await acceptWithException(dir, started.id);
-    const file = exceptionFilePath(dir, 'exc-1');
-    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('test exception', 'edited'));
-    const done = await idefactory(dir, ['complete', 'demo', '1.1', '--attempt', started.id]);
-    assert.notEqual(done.code, 0);
-    assert.match(done.err, /complete requires a recorded failing CLI red or red exception for: unit/);
-    assert.notEqual(getAttempt(dir, started.id).state, 'finalized');
-  } finally {
-    cleanup(dir);
-  }
-});
-
-test('complete still rejects a code attempt with neither a red nor an exception', async () => {
+test('complete needs no red and no exception once the accepted checks pass', async () => {
   const dir = tempProject();
   try {
     const started = await seedAttempt(dir);
@@ -410,8 +371,8 @@ test('complete still rejects a code attempt with neither a red nor an exception'
     delete stored.evidence.redExceptions;
     fs.writeFileSync(file, `${JSON.stringify(stored, null, 2)}\n`);
     const done = await idefactory(dir, ['complete', 'demo', '1.1', '--attempt', started.id]);
-    assert.notEqual(done.code, 0);
-    assert.match(done.err, /complete requires a recorded failing CLI red/);
+    assert.equal(done.code, 0, done.err + done.out);
+    assert.equal(getAttempt(dir, started.id).state, 'finalized');
   } finally {
     cleanup(dir);
   }
@@ -1156,14 +1117,14 @@ function parseRequest(out) {
   return JSON.parse(match[1]);
 }
 
-test('run asks for verifying when every required kind has a red or an exception', async () => {
+test('run asks for verifying with no red needed, and an exception does not change the request', async () => {
   const dir = tempProject();
   try {
     const started = await seedAttempt(dir);
     await toImplementing(dir, started.id);
     const redRequest = await idefactory(dir, ['run', '--change', 'demo', '--max-tasks', '1']);
     assert.equal(redRequest.code, 2, redRequest.err + redRequest.out);
-    assert.equal(parseRequest(redRequest.out).nextState, 'red-confirmed');
+    assert.equal(parseRequest(redRequest.out).nextState, 'verifying');
 
     bindRedException(dir, started.id, exceptionRecord(getAttempt(dir, started.id)));
     const proceed = await idefactory(dir, ['run', '--change', 'demo', '--max-tasks', '1', '--new-run']);
@@ -1177,7 +1138,7 @@ test('run asks for verifying when every required kind has a red or an exception'
   }
 });
 
-test('run keeps the red request when one required kind is still missing', async () => {
+test('run asks for verifying when a required kind has no red, with or without an exception', async () => {
   const dir = tempProject();
   try {
     const started = await seedAttempt(dir, ['unit', 'integration']);
@@ -1185,13 +1146,13 @@ test('run keeps the red request when one required kind is still missing', async 
     bindRedException(dir, started.id, exceptionRecord(getAttempt(dir, started.id)));
     const result = await idefactory(dir, ['run', '--change', 'demo', '--max-tasks', '1']);
     assert.equal(result.code, 2, result.err + result.out);
-    assert.equal(parseRequest(result.out).nextState, 'red-confirmed');
+    assert.equal(parseRequest(result.out).nextState, 'verifying');
   } finally {
     cleanup(dir);
   }
 });
 
-test('a closed vacuous-red session reopens on the next run after a waiver, without --new-run', async () => {
+test('a closed vacuous-red session reopens on the next run with no red needed, without --new-run', async () => {
   const dir = tempProject();
   try {
     const started = await seedAttempt(dir);
@@ -1221,13 +1182,13 @@ test('a closed vacuous-red session reopens on the next run after a waiver, witho
     assert.equal(parseRequest(reopened.out).nextState, 'verifying');
     const session = JSON.parse(fs.readFileSync(runFile, 'utf8'));
     assert.equal(session.status, 'open');
-    assert.deepEqual(session.clearedStops.map((entry) => [entry.stopReason, entry.resolution]), [['vacuous-red', 'exception']]);
+    assert.deepEqual(session.clearedStops.map((entry) => [entry.stopReason, entry.resolution]), [['vacuous-red', 'red-not-required']]);
   } finally {
     cleanup(dir);
   }
 });
 
-test('a vacuous-red stop clears one kind by waiver and stays closed while a second kind is unresolved', async () => {
+test('a vacuous-red stop never holds, whatever kinds or exceptions it names', async () => {
   const dir = tempProject();
   try {
     const started = await seedAttempt(dir);
@@ -1244,17 +1205,17 @@ test('a vacuous-red stop clears one kind by waiver and stays closed while a seco
     assert.deepEqual(evaluateConditionStop(dir, {
       stopReason: 'vacuous-red',
       stopContext: { attemptId: attempt.id, kinds: ['unit'] },
-    }), { holds: false, resolution: 'exception' });
+    }), { holds: false, resolution: 'red-not-required' });
     assert.deepEqual(evaluateConditionStop(dir, {
       stopReason: 'vacuous-red',
       stopContext: { attemptId: attempt.id, kinds: ['unit', 'integration'] },
-    }), { holds: true, unresolved: ['integration'] });
+    }), { holds: false, resolution: 'red-not-required' });
   } finally {
     cleanup(dir);
   }
 });
 
-test('a vacuous-red stop clears when a genuine failing red is recorded after the vacuous result', async () => {
+test('a vacuous-red stop clears as red-not-required, and a later genuine red changes nothing', async () => {
   const dir = tempProject();
   try {
     const started = await seedAttempt(dir);
@@ -1264,19 +1225,19 @@ test('a vacuous-red stop clears when a genuine failing red is recorded after the
     const vacuous = await idefactory(dir, ['verify', 'run', started.id, '--check', 'unit', '--red']);
     assert.notEqual(vacuous.code, 0);
     const stopped = { stopReason: 'vacuous-red', stopContext: { attemptId: started.id, kinds: ['unit'] } };
-    assert.deepEqual(evaluateConditionStop(dir, stopped), { holds: true, unresolved: ['unit'] });
+    assert.deepEqual(evaluateConditionStop(dir, stopped), { holds: false, resolution: 'red-not-required' });
 
     writeRegistry(dir, 1);
     ensureCleanGitCommit(dir);
     const red = await idefactory(dir, ['verify', 'run', started.id, '--check', 'unit', '--red']);
     assert.equal(red.code, 0, red.err + red.out);
-    assert.deepEqual(evaluateConditionStop(dir, stopped), { holds: false, resolution: 'state-changed' });
+    assert.deepEqual(evaluateConditionStop(dir, stopped), { holds: false, resolution: 'red-not-required' });
   } finally {
     cleanup(dir);
   }
 });
 
-test('a withdrawn red does not clear a vacuous-red stop by itself', async () => {
+test('a withdrawn red leaves a vacuous-red stop resolved as red-not-required', async () => {
   const dir = tempProject();
   try {
     const attempt = await postHocRed(dir);
@@ -1288,13 +1249,13 @@ test('a withdrawn red does not clear a vacuous-red stop by itself', async () => 
     assert.deepEqual(evaluateConditionStop(dir, {
       stopReason: 'vacuous-red',
       stopContext: { attemptId: attempt.id, kinds: ['unit'] },
-    }), { holds: true, unresolved: ['unit'] });
+    }), { holds: false, resolution: 'red-not-required' });
   } finally {
     cleanup(dir);
   }
 });
 
-test('a reuse exception clears a vacuous-red stop for its kind', async () => {
+test('a vacuous-red stop clears as red-not-required with or without a reuse exception', async () => {
   const dir = tempProject();
   try {
     const source = await rejectedSource(dir);
@@ -1309,7 +1270,7 @@ test('a reuse exception clears a vacuous-red stop for its kind', async () => {
     assert.deepEqual(evaluateConditionStop(dir, {
       stopReason: 'vacuous-red',
       stopContext: { attemptId: target.id, kinds: ['unit'] },
-    }), { holds: false, resolution: 'exception' });
+    }), { holds: false, resolution: 'red-not-required' });
   } finally {
     cleanup(dir);
   }
@@ -1459,23 +1420,22 @@ test('the verdict comment names the exception when the attempt has one', async (
   }
 });
 
-test('every shipped copy of the build skills documents the red exception commands', () => {
+test('every shipped copy of the build skill documents the red exception commands and the waiver warning', () => {
   for (const dir of ['templates', '.cursor', '.claude', '.cline', '.github', '.agents']) {
-    for (const name of ['factory-build', 'factory-tdd', 'factory-verify']) {
-      const skill = fs.readFileSync(path.join(repoRoot, dir, 'skills', name, 'SKILL.md'), 'utf8');
-      const label = `${dir}/${name}`;
-      assert.match(skill, /idefactory red reuse/, label);
-      assert.match(skill, /idefactory red waive/, label);
-      assert.match(skill, /already-satisfied/, label);
-      assert.match(skill, /red invalidate/, label);
-      if (skill.includes('idefactory red waive')) {
-        assert.ok(skill.indexOf('already-satisfied') < skill.indexOf('idefactory red waive'), label);
-      }
-      assert.ok(skill.includes(WAIVER_WARNING_SENTENCE), `${label} warning sentence`);
-      assert.match(skill, /--acknowledge-not-stuck/, label);
-      assert.match(skill, /only after the human acknowledges/i, label);
-      assert.match(skill, /vacuous-red/, label);
-    }
+    const label = `${dir}/factory-build`;
+    const skill = fs.readFileSync(path.join(repoRoot, dir, 'skills', 'factory-build', 'SKILL.md'), 'utf8');
+    assert.match(skill, /idefactory red reuse/, label);
+    assert.match(skill, /idefactory red waive/, label);
+    assert.match(skill, /already-satisfied/, label);
+    assert.match(skill, /red invalidate/, label);
+    assert.ok(skill.includes(WAIVER_WARNING_SENTENCE), `${label} warning sentence`);
+    assert.match(skill, /--acknowledge-not-stuck/, label);
+    assert.match(skill, /only after the human acknowledges/i, label);
+    assert.match(skill, /vacuous-red/, label);
+  }
+  for (const name of ['factory-tdd', 'factory-verify']) {
+    const skill = fs.readFileSync(path.join(repoRoot, 'templates', 'skills', name, 'SKILL.md'), 'utf8');
+    assert.match(skill, /vacuous-red/, name);
   }
 });
 
@@ -1521,7 +1481,7 @@ async function finishThroughReview(dir, attemptId) {
   return stored;
 }
 
-test('issue 27: a verification-only retry completes through red reuse with no new red', async () => {
+test('issue 27: a verification-only retry completes through red reuse with no new red, and a vacuous red adds no gate', async () => {
   const dir = tempProject();
   try {
     const source = await rejectedSource(dir);
@@ -1529,8 +1489,6 @@ test('issue 27: a verification-only retry completes through red reuse with no ne
     const vacuous = await idefactory(dir, ['verify', 'run', target.id, '--check', 'unit', '--red']);
     assert.notEqual(vacuous.code, 0);
     assert.match(vacuous.err, /vacuous-red/);
-    const blocked = await transition(dir, target.id, 'verifying');
-    assert.notEqual(blocked.code, 0);
 
     const sourceBefore = fileBytes(attemptPath(dir, source.id));
     const reused = await idefactory(dir, [
@@ -1699,7 +1657,7 @@ test('a bare --invalid-red with no reason is refused and names the flag', async 
   }
 });
 
-test('an edited red no longer matches the invalid-red waiver digest', async () => {
+test('an edited red no longer matches the invalid-red waiver digest, and verifying needs no red', async () => {
   const dir = tempProject();
   try {
     const attempt = await postHocRed(dir);
@@ -1709,9 +1667,8 @@ test('an edited red no longer matches the invalid-red waiver digest', async () =
     edited.evidence.reds.unit.exitCode = 2;
     fs.writeFileSync(file, `${JSON.stringify(edited, null, 2)}\n`);
     assert.equal(redSatisfaction(dir, getAttempt(dir, attempt.id), 'unit'), 'missing');
-    const blocked = await transition(dir, attempt.id, 'verifying');
-    assert.notEqual(blocked.code, 0);
-    assert.match(blocked.err, /verifying requires a recorded failing CLI red for: unit/);
+    const verifying = await transition(dir, attempt.id, 'verifying');
+    assert.equal(verifying.code, 0, verifying.err);
   } finally {
     cleanup(dir);
   }
@@ -1848,8 +1805,6 @@ test('end to end: a recorded post-hoc red is invalidated, the transition uses th
 test('shipped red guidance names --invalid-red and the limits of a waiver', () => {
   const copies = [
     'templates/skills/factory-build/SKILL.md',
-    'templates/skills/factory-tdd/SKILL.md',
-    'templates/skills/factory-verify/SKILL.md',
     'templates/factory/governance.md',
     'README.md',
     ...['.agents', '.claude', '.cline', '.cursor', '.github'].map((dir) => `${dir}/skills/factory-build/SKILL.md`),

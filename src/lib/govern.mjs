@@ -182,8 +182,11 @@ function openAttemptRedLines(project, change) {
     if (item.status !== 'in_progress' || !item.attemptId) continue;
     const attempt = getAttempt(project, item.attemptId);
     if (!attempt) continue;
-    const reds = redStates(project, attempt, item).map((entry) => `${entry.kind}=${entry.state}`).join(', ');
-    lines.push(`- ${attempt.id} ${item.change}/${item.id} (${attempt.state}): red ${reds || 'none required'}`);
+    const reds = redStates(project, attempt, item)
+      .filter((entry) => entry.state !== 'missing')
+      .map((entry) => `${entry.kind}=${entry.state}`)
+      .join(', ');
+    lines.push(`- ${attempt.id} ${item.change}/${item.id} (${attempt.state})${reds ? `: red ${reds}` : ''}`);
   }
   return lines;
 }

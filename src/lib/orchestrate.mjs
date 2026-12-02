@@ -31,12 +31,12 @@ import {
   writeRunSession,
 } from './run-session.mjs';
 import { evaluateConditionStop } from './run-stop.mjs';
-import { classifyCheckOutcome, isFailingRed, isRequiredTestKind, redForKind, retryKey } from './red-evidence.mjs';
-import { describeException, listAttemptExceptions, redSatisfaction } from './red-exceptions.mjs';
+import { classifyCheckOutcome, isRequiredTestKind, retryKey } from './red-evidence.mjs';
+import { describeException, listAttemptExceptions } from './red-exceptions.mjs';
 import { describeReopens } from './attempt-reopen.mjs';
-import { describeAttemptMethod, describeCoverage, describeMethod, methodCoveredKinds } from './red-method.mjs';
+import { describeAttemptMethod, describeCoverage, describeMethod } from './red-method.mjs';
 import { humanGateAllows } from './risk-gates.mjs';
-import { describeProblems, missingChecks, redKindsFor, resolveRequirements } from './required-checks.mjs';
+import { describeProblems, missingChecks, resolveRequirements } from './required-checks.mjs';
 import {
   gitSnapshot,
   registrySetDigest,
@@ -164,7 +164,7 @@ function runFactoryCore(project, env, {
   if (session.status === 'closed' && (STICKY_STOP_REASONS.has(session.stopReason) || CONDITION_STOP_REASONS.has(session.stopReason))) {
     return {
       code: EXIT_OK,
-      text: `Run stopped (${session.stopReason}) for ${change}.\n${unresolvedRedText(project, session)}`,
+      text: `Run stopped (${session.stopReason}) for ${change}.\n`,
       stopReason: session.stopReason,
       request: null,
     };
@@ -518,12 +518,6 @@ function lowBudgetAdvisory(project, change, maxAgentSteps) {
   return `advisory: agent-step budget ${maxAgentSteps} is low for ${pending} pending tasks (suggest at least ${4 * pending})\n`;
 }
 
-function unresolvedRedText(project, session) {
-  if (session.stopReason !== 'vacuous-red') return '';
-  const { unresolved = [] } = evaluateConditionStop(project, session);
-  return unresolved.length > 0 ? `Unresolved red kinds: ${unresolved.join(', ')}.\n` : '';
-}
-
 function persistCompleteBeforeRequest(project, session, fingerprint) {
   return writeRunSession(project, {
     ...session,
@@ -551,18 +545,6 @@ function closeRunSession(project, session, stopReason, extra = {}) {
   return written;
 }
 
-function alreadySatisfiedHint(attempt) {
-  const kinds = [...new Set((attempt?.evidence?.redFailures || [])
-    .filter((entry) => entry.classification === 'vacuous-red')
-    .map((entry) => entry.kind))]
-    .filter((kind) => !isFailingRed(redForKind(attempt, kind)));
-  if (kinds.length === 0) return '';
-  const kindFlags = kinds.map((kind) => `--kind ${kind}`).join(' ');
-  return ` A red run reported vacuous-red for ${kinds.join(', ')}. If the behavior already exists, record an already-satisfied method: `
-    + `idefactory method propose ${attempt.id} --choice no-red --reason already-satisfied --rationale "<text>" --implementer <id> ${kindFlags} --test-path <path>. `
-    + 'Cite the tests that cover the behavior; the diff may change only those tests.';
-}
-
 function stageForState(state, item, { project, attempt } = {}) {
   const roles = item.factory?.roles || ['engineer', 'reviewer', 'scribe'];
   const implementer = item.factory?.route === 'quick'
@@ -576,44 +558,14 @@ function stageForState(state, item, { project, attempt } = {}) {
         needsAgent: true,
         role: implementer,
         nextState: 'implementing',
-        message: 'Begin implementation. Record implementerId, then transition to implementing / red-confirmed.',
+        message: 'Begin implementation. Record implementerId, then transition to implementing.',
       };
     case 'implementing':
-      if (item.factory?.taskType === 'lightweight') {
-        return {
-          needsAgent: true,
-          role: implementer,
-          nextState: 'verifying',
-          message: 'Lightweight item. Implement and run verification. A failing test is not required.',
-        };
-      }
-      if (redKindsFor(project, item).length === 0) {
-        return {
-          needsAgent: true,
-          role: implementer,
-          nextState: 'verifying',
-          message: 'No check of this item needs a failing test. Implement, run the verification profile checks, and move to verifying. A failing test is not required.',
-        };
-      }
-      if (project && attempt && redRequirementMet(project, attempt, item)) {
-        return {
-          needsAgent: true,
-          role: implementer,
-          nextState: 'verifying',
-          message: methodCoveredKinds(project, attempt).length > 0
-            ? 'Every required test kind has a failing red or is covered by the recorded no-red method. Implement until green, run verification profile checks, and move to verifying.'
-            : 'Every required test kind has a red or a human-authorized red exception. Implement until green, run verification profile checks, and move to verifying.',
-        };
-      }
       return {
         needsAgent: true,
         role: implementer,
-        nextState: 'red-confirmed',
-        message: 'Write a failing test and report red evidence with idefactory verify run --red.'
-          + (item.factory?.taskTypeSource === 'inferred'
-            ? ' If a failing test cannot specify the change, record a no-red method with idefactory method propose before editing.'
-            : '')
-          + alreadySatisfiedHint(attempt),
+        nextState: 'verifying',
+        message: 'Implement the scenarios in the work packet, add or update tests that validate them, run the verification profile checks, and move to verifying. Red evidence is optional.',
       };
     case 'red-confirmed':
       return {
@@ -671,12 +623,6 @@ function stageForState(state, item, { project, attempt } = {}) {
     default:
       return { needsAgent: false };
   }
-}
-
-function redRequirementMet(project, attempt, item) {
-  const kinds = redKindsFor(project, item);
-  if (kinds.length === 0) return false;
-  return kinds.every((kind) => redSatisfaction(project, attempt, kind) !== 'missing');
 }
 
 function primaryRole(item) {

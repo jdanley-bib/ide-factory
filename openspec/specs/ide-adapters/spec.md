@@ -100,28 +100,6 @@ The installed factory-setup skill SHALL tell the human which test command it pro
 - **WHEN** the human confirms or corrects the test command and names the governance mode
 - **THEN** the skill runs `idefactory setup` with those values as flags
 
-### Requirement: Verify skills name the verification command
-The installed factory-build, factory-tdd, and factory-verify skills SHALL name `idefactory verify run`, including `--red` for a failing test on a `code` item. They SHALL tell the session to stop when the result is `vacuous-red` or `infrastructure-failure`. They SHALL NOT instruct the session to send a pass boolean, a red object, or a verification object on an attempt transition. They SHALL name `idefactory red reuse` and `idefactory red waive` as human-authorized options after a stop, SHALL tell the session to warn the human to prefer reuse and to wait until the system is stuck before a waiver, and SHALL tell the session to run waive with `--acknowledge-not-stuck` only after the human acknowledges that warning.
-
-#### Scenario: Verify skill does not invent a payload
-- **WHEN** the installed factory-verify skill is read
-- **THEN** it names `idefactory verify run`
-- **AND** it does not instruct the session to attach a pass boolean to an attempt transition
-
-#### Scenario: Build skill stops on vacuous red
-- **WHEN** the installed factory-build skill is read
-- **THEN** it tells the session to stop on `vacuous-red` and on `infrastructure-failure`
-
-#### Scenario: Build skill names the exceptions
-- **WHEN** the installed factory-build skill is read
-- **THEN** it names `idefactory red reuse` and `idefactory red waive`
-- **AND** it tells the session to ask the human before running either
-
-#### Scenario: Skill warns before an unstuck waiver
-- **WHEN** the installed factory-build skill is read
-- **THEN** it tells the session to warn that a waiver before the system is stuck is discouraged
-- **AND** it tells the session to pass `--acknowledge-not-stuck` only after the human acknowledges the warning
-
 ### Requirement: Skills pass transition evidence by file
 The installed factory-build and factory-run skills SHALL tell the session to record attempt transition evidence with `--evidence-file`, naming a file in the operating system temporary directory and not inside the project, and to remove that file after the command whether it succeeds or fails. They SHALL say that `--evidence` accepts inline JSON, that `--evidence-file` accepts only a path, and that only one may be given.
 
@@ -138,22 +116,6 @@ The installed factory-build and factory-run skills SHALL tell the session to rec
 #### Scenario: Every shipped copy
 - **WHEN** the factory skills in `templates/skills` and each shipped IDE skill directory are read
 - **THEN** each copy carries the same evidence-file guidance
-
-### Requirement: Adapters carry the conditional review wording
-Every generated factory-review command, in the Cursor, Claude Code, GitHub Copilot, and Cline adapters, and every shipped copy of the factory-build skill SHALL carry the same conditional review and red wording as the source templates. None SHALL tell the reviewer to accept only if a failing test was written first, or say acceptance requires red evidence without conditions.
-
-#### Scenario: Generated review commands
-- **WHEN** init finishes in a new project
-- **THEN** the review command in each of the four adapters names the lightweight and no-test-check cases and the red exception
-- **AND** none contains the unconditional failing-test wording
-
-#### Scenario: Shipped build skill copies
-- **WHEN** the factory-build skill in `templates/skills` and in each shipped IDE skill directory is read
-- **THEN** each carries the same conditional review wording
-
-#### Scenario: Upgrade restores the conditional wording
-- **WHEN** a generated review command holds the old unconditional wording and upgrade runs
-- **THEN** it holds the conditional wording again
 
 ### Requirement: Skills point to CLI help
 The installed `factory-build`, `factory-run`, `factory-verify`, `factory-tdd`, and `factory-governance` skills SHALL tell the session to run `idefactory help <command>` for usage and the evidence schema of a factory command, and not to read the CLI implementation to learn them. Every installed copy of each skill SHALL carry the same wording.
@@ -301,14 +263,7 @@ Every occurrence of "ask the human", "only the human", "only a human", or "wait 
 #### Scenario: Vacuous red is not human-only
 - **WHEN** the shipped `factory-tdd`, `factory-verify`, and `factory-build` skills are read
 - **THEN** none tells the agent to ask the human first on `vacuous-red`
-- **AND** each names the method proposal before any waiver
-
-### Requirement: Red-stop guidance order
-The shipped `factory-tdd`, `factory-verify`, and `factory-build` skills SHALL tell the agent, on `vacuous-red`, to propose `already-satisfied` when the attempt changed only tests, to run `red invalidate` when a stored red is not genuine, and to use `red reuse` or `red waive` with an identity other than the implementer's only when neither fits.
-
-#### Scenario: Order in the build skill
-- **WHEN** the factory-build skill is read
-- **THEN** `already-satisfied` appears before `red invalidate`, and both before `red waive`
+- **AND** each says a `vacuous-red` result from an optional red run needs no recovery
 
 ### Requirement: Copilot commands are skills
 For GitHub Copilot, the factory SHALL NOT generate `.github/prompts/factory-*.prompt.md`. The skills `factory-status`, `factory-plan`, and `factory-review` SHALL exist in the shared skill set and SHALL direct the session to `factory-coordinator`, `factory-openspec`, and the reviewer charter. The existing `factory-build`, `factory-run`, `factory-full`, and `factory-setup` skills SHALL serve as those four commands.
@@ -363,3 +318,52 @@ Installed factory guidance SHALL tell the agent to run `idefactory reflect run` 
 #### Scenario: Every copy carries the wording
 - **WHEN** the skill copies in each skill directory in use are compared with the template
 - **THEN** each carries the same reflection guidance
+
+### Requirement: Verify skills name the verification command and the optional red
+The installed factory-build, factory-tdd, and factory-verify skills SHALL name `idefactory verify run` and SHALL describe `--red` as optional evidence. They SHALL tell the session to stop on `infrastructure-failure` and to continue on `vacuous-red`. They SHALL NOT instruct the session to send a pass boolean, a red object, or a verification object on an attempt transition.
+
+#### Scenario: Verify skill does not invent a payload
+- **WHEN** the installed factory-verify skill is read
+- **THEN** it names `idefactory verify run`
+- **AND** it does not instruct the session to attach a pass boolean to an attempt transition
+
+#### Scenario: Build skill continues on vacuous red
+- **WHEN** the installed factory-build skill is read
+- **THEN** it tells the session that a `vacuous-red` result from an optional red run means the behavior already exists and that work continues
+
+#### Scenario: Build skill stops on infrastructure failure
+- **WHEN** the installed factory-build skill is read
+- **THEN** it tells the session to stop on `infrastructure-failure`
+
+#### Scenario: Red is described as optional
+- **WHEN** the installed factory-build, factory-tdd, and factory-verify skills are read
+- **THEN** each describes `--red` as optional and none requires it before production code
+
+### Requirement: Skills keep the red exception warnings
+The installed factory-build skill SHALL name `idefactory red reuse` and `idefactory red waive` as human-authorized options for anyone who records red evidence. It SHALL tell the session to warn the human that a waiver before the system is stuck is discouraged, and to pass `--acknowledge-not-stuck` only after the human acknowledges that warning.
+
+#### Scenario: Build skill names the exceptions
+- **WHEN** the installed factory-build skill is read
+- **THEN** it names `idefactory red reuse` and `idefactory red waive`
+- **AND** it tells the session to ask the human before running either
+
+#### Scenario: Skill warns before an unstuck waiver
+- **WHEN** the installed factory-build skill is read
+- **THEN** it tells the session to warn that a waiver before the system is stuck is discouraged
+- **AND** it tells the session to pass `--acknowledge-not-stuck` only after the human acknowledges the warning
+
+### Requirement: Adapters carry the scenario review wording
+Every generated factory-review command, in the Cursor, Claude Code, GitHub Copilot, and Cline adapters, and every shipped copy of the factory-build skill SHALL carry the same scenario review wording as the source templates. None SHALL tell the reviewer to accept only if a failing test was written first, or say acceptance requires red evidence.
+
+#### Scenario: Generated review commands
+- **WHEN** init finishes in a new project
+- **THEN** the review command in each of the four adapters tells the reviewer to check each packet scenario against the diff and its tests
+- **AND** none contains failing-test-first wording
+
+#### Scenario: Shipped build skill copies
+- **WHEN** the factory-build skill in `templates/skills` and in each shipped IDE skill directory is read
+- **THEN** each carries the same scenario review wording
+
+#### Scenario: Upgrade restores the scenario wording
+- **WHEN** a generated review command holds the earlier conditional red wording and upgrade runs
+- **THEN** it holds the scenario wording

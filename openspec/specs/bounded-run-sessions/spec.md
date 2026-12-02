@@ -210,7 +210,7 @@ A closed session whose stop reason is `vacuous-red`, `unchanged-state`, `host-us
 - **THEN** the run prints no orchestration request and persists the same stop reason
 
 ### Requirement: Vacuous-red stops name what they wait for
-A `vacuous-red` stop SHALL record the attempt id and the red kinds whose latest red outcome was vacuous. The stop SHALL clear when every recorded kind has a method proposal, a waiver or reuse exception, a valid red invalidation, or a genuine red recorded on that attempt after the vacuous result, or when the work item's current attempt is a different attempt.
+A `vacuous-red` stop SHALL record the attempt id and the red kinds whose latest red outcome was vacuous. The stop SHALL NOT hold: red is not required, so the next run SHALL reopen the session with resolution `red-not-required`, for a stop recorded before or after this change.
 
 #### Scenario: Method resolves the stop
 - **WHEN** a method proposal covering the recorded kind is stored after the vacuous result
@@ -218,11 +218,16 @@ A `vacuous-red` stop SHALL record the attempt id and the red kinds whose latest 
 
 #### Scenario: One of two kinds resolved
 - **WHEN** two kinds were vacuous and only one has a resolution
-- **THEN** the stop still holds and the run names the unresolved kind
+- **THEN** the next run reopens the session with resolution `red-not-required`
 
 #### Scenario: Older session without context
-- **WHEN** the closed session has no recorded context and the current attempt has a method or exception record dated after the stop
+- **WHEN** the closed session has no recorded context and nothing is recorded after the stop
 - **THEN** the next run reopens the session
+
+#### Scenario: Unresolved vacuous red
+- **WHEN** a `vacuous-red` stop has recorded kinds and no method, exception, invalidation, or genuine red
+- **THEN** the next run reopens the session with resolution `red-not-required`
+- **AND** the run prints an orchestration request for the attempt
 
 ### Requirement: New runs are bounded
 Passing `--new-run` after a stop for `max-agent-steps`, `max-tasks`, `wall-clock`, `max-failures`, or `retry-cap` SHALL open a new session only while the number of session files for the change is at most the configured `run.maxNewRuns`. The default SHALL be 3, the valid range 1 to 20, and any other value SHALL use 3.

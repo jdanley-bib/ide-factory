@@ -1046,29 +1046,30 @@ test('implementing request for a code item with no test kind routes to verifying
     const request = requestJson(result.out);
     assert.equal(request.state, 'implementing');
     assert.equal(request.nextState, 'verifying');
-    assert.match(result.out, /A failing test is not required/);
+    assert.match(result.out, /Implement the scenarios in the work packet, add or update tests that validate them/);
     assert.doesNotMatch(result.out, /Write a failing test/);
   } finally {
     cleanup(dir);
   }
 });
 
-test('implementing request for a code item with a test kind still asks for a red', async () => {
+test('implementing request for a code item with a test kind routes to verifying and treats red as optional', async () => {
   const dir = tempProject();
   try {
     await implementingAttempt(dir, ['unit', 'build']);
     const result = await idefactory(dir, ['run', '--change', 'demo', '--max-tasks', '1']);
     assert.equal(result.code, 2, result.err + result.out);
     const request = requestJson(result.out);
-    assert.equal(request.nextState, 'red-confirmed');
-    assert.match(result.out, /Write a failing test and report red evidence with idefactory verify run --red/);
-    assert.doesNotMatch(result.out, /already-satisfied/);
+    assert.equal(request.nextState, 'verifying');
+    assert.match(result.out, /Red evidence is optional/);
+    assert.doesNotMatch(result.out, /Write a failing test/);
+    assert.doesNotMatch(result.out, /method propose/);
   } finally {
     cleanup(dir);
   }
 });
 
-test('an explicit-class item with a vacuous red gets the already-satisfied method in its next request', async () => {
+test('a vacuous optional red does not add a method step to the next implementing request', async () => {
   const dir = tempProject();
   try {
     await seedChange(dir, [
@@ -1093,10 +1094,9 @@ test('an explicit-class item with a vacuous red gets the already-satisfied metho
     assert.match(red.err, /vacuous-red/);
     const result = await idefactory(dir, ['run', '--change', 'demo', '--new-run', '--max-tasks', '1']);
     assert.equal(result.code, 2, result.err + result.out);
-    assert.equal(requestJson(result.out).nextState, 'red-confirmed');
-    assert.match(result.out, /A red run reported vacuous-red for unit\. If the behavior already exists/);
-    assert.match(result.out, new RegExp(`method propose ${attemptId} .*--reason already-satisfied .*--kind unit --test-path <path>`));
-    assert.doesNotMatch(result.out, /If a failing test cannot specify the change/);
+    assert.equal(requestJson(result.out).nextState, 'verifying');
+    assert.doesNotMatch(result.out, /method propose/);
+    assert.doesNotMatch(result.out, /Write a failing test/);
   } finally {
     cleanup(dir);
   }

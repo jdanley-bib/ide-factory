@@ -109,18 +109,16 @@ test('check states carry through unpassed entries', async () => {
   }
 });
 
-test('classifyHandoffRefusal orders red-missing, checks-unmet, then evidence-stale', () => {
+test('classifyHandoffRefusal orders checks-unmet before evidence-stale', () => {
   const stale = { kind: 'unit', state: 'stale', reason: 'r' };
   const missing = { kind: 'lint', state: 'missing', reason: 'r' };
   const failed = { kind: 'lint', state: 'failed', reason: 'r' };
   const untrusted = { kind: 'lint', state: 'untrusted', reason: 'r' };
-  assert.equal(classifyHandoffRefusal({ unpassed: [stale], missingReds: ['unit'] }), 'red-missing');
-  assert.equal(classifyHandoffRefusal({ unpassed: [], missingReds: ['unit'] }), 'red-missing');
-  assert.equal(classifyHandoffRefusal({ unpassed: [stale, missing], missingReds: [] }), 'checks-unmet');
-  assert.equal(classifyHandoffRefusal({ unpassed: [failed], missingReds: [] }), 'checks-unmet');
-  assert.equal(classifyHandoffRefusal({ unpassed: [untrusted], missingReds: [] }), 'checks-unmet');
-  assert.equal(classifyHandoffRefusal({ unpassed: [stale], missingReds: [] }), 'evidence-stale');
-  assert.equal(classifyHandoffRefusal({ unpassed: [], missingReds: [] }), null);
+  assert.equal(classifyHandoffRefusal({ unpassed: [stale, missing] }), 'checks-unmet');
+  assert.equal(classifyHandoffRefusal({ unpassed: [failed] }), 'checks-unmet');
+  assert.equal(classifyHandoffRefusal({ unpassed: [untrusted] }), 'checks-unmet');
+  assert.equal(classifyHandoffRefusal({ unpassed: [stale] }), 'evidence-stale');
+  assert.equal(classifyHandoffRefusal({ unpassed: [] }), null);
 });
 
 test('the new rows have the stated retry classes', () => {

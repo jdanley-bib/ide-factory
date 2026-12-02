@@ -5,13 +5,6 @@ Lets the implementing agent choose, before implementation, whether a code item's
 
 ## Requirements
 
-### Requirement: Method defaults to red-first
-Each attempt SHALL have the method `red-first` unless a `no-red` method is recorded for it. An attempt with no method record SHALL be judged exactly as it was before methods existed.
-
-#### Scenario: No record
-- **WHEN** a `code` attempt has no method record and requires `unit`
-- **THEN** the transition into `verifying` needs a stored failing red or a valid exception for `unit`
-
 ### Requirement: Agent proposes a no-red method
 `idefactory method propose` SHALL record a `no-red` method on an attempt of a `code` item when the attempt has not entered `red-confirmed` or `verifying`. The record SHALL name the covered check kinds, one reason class, a rationale, the proposer, the source revision, and the count of changed files at that moment. It SHALL be immutable once written.
 
@@ -76,21 +69,6 @@ The reviewer SHALL record a method review with `idefactory method review`, givin
 - **THEN** the attempt cannot be accepted
 - **AND** the next attempt for the item starts with the `red-first` method
 
-### Requirement: Method satisfies red only for covered kinds
-A recorded `no-red` method SHALL satisfy the red requirement for exactly its covered kinds. It SHALL NOT satisfy any other kind, SHALL NOT waive passing verification, distinct review, lockouts, or human gates, and SHALL NOT be described as a red that ran or as an exception.
-
-#### Scenario: Covered kind
-- **WHEN** a method covers `unit` and the attempt requires `unit` and `integration`, with a stored failing red for `integration`
-- **THEN** the transition into `verifying` is accepted
-
-#### Scenario: Uncovered kind
-- **WHEN** a method covers `unit` and the attempt also requires `integration` with no red or exception
-- **THEN** the transition into `verifying` is refused naming `integration`
-
-#### Scenario: Verification still required
-- **WHEN** a method covers `unit` and no passing `unit` record exists at the current clean HEAD
-- **THEN** completion fails naming `unit`
-
 ### Requirement: Method is visible
 The work packet, the run request, the reviewer packet, status, and the pull request verdict comment SHALL state the method, its reason class, its rationale, its covered kinds, and its review verdict. They SHALL NOT say that a red ran or that an exception exists for a covered kind.
 
@@ -98,18 +76,6 @@ The work packet, the run request, the reviewer packet, status, and the pull requ
 - **WHEN** a reviewer packet is rendered for an attempt with a `no-red` method
 - **THEN** it shows the reason class, rationale, covered kinds, source revision, and changed-file count at proposal
 - **AND** it says the reviewer must record a method review
-
-### Requirement: Guidance explains the choice
-The shipped build, test-first, and verify skills, the engineer and reviewer charters, and the review command SHALL say that `red-first` is the default, name the six reason classes, tell the implementer to propose `no-red` only when a failing test cannot specify the change, tell the implementer to propose `already-satisfied` when a red run reports `vacuous-red` for tests that cover behavior that already exists, and tell the reviewer to reject a method whose reason class does not fit the diff.
-
-#### Scenario: Build skill
-- **WHEN** the factory-build skill is read
-- **THEN** it names `idefactory method propose` and the six reason classes
-- **AND** it states that an explicit task class is not overridden by the judgment-based classes
-
-#### Scenario: Vacuous red guidance
-- **WHEN** the factory-build or factory-tdd skill is read
-- **THEN** it says a `vacuous-red` result is answered with an `already-satisfied` proposal, not by asking a human
 
 ### Requirement: Already-satisfied needs observed passes
 An `already-satisfied` proposal SHALL be accepted only when each covered kind has, on the attempt, at least one `vacuous-red` failure entry recorded by a CLI red run whose command digest equals the digest of the check's current registered command. The method record SHALL store, per kind, the latest such entry's log digest, command digest, source revision, and time. The proposal SHALL NOT accept an observed pass supplied by the caller.
@@ -201,3 +167,25 @@ The reviewer packet, status, and the pull request verdict comment SHALL, for an 
 - **WHEN** a reviewer packet is rendered for an `already-satisfied` attempt
 - **THEN** it shows the per-kind log digests, the cited paths, and the changed-path count
 - **AND** it says the reviewer must confirm the tests cover the acceptance criteria
+
+### Requirement: An attempt needs no method
+An attempt SHALL need no method record. A `no-red` method SHALL exist only when it is proposed with `idefactory method propose`. An attempt with no method record SHALL be judged on its check evidence alone.
+
+#### Scenario: No record
+- **WHEN** a `code` attempt has no method record and requires `unit`
+- **THEN** the transition into `verifying` is accepted
+
+#### Scenario: Optional proposal
+- **WHEN** an engineer proposes a `no-red` method on an attempt
+- **THEN** the proposal is validated and recorded under the existing rules
+
+### Requirement: A method satisfies no gate
+A recorded `no-red` method SHALL NOT be needed for any transition, SHALL NOT waive passing verification, distinct review, lockouts, or human gates, and SHALL NOT be described as a red that ran or as an exception.
+
+#### Scenario: Verification still required
+- **WHEN** a method covers `unit` and no passing `unit` record exists at the current clean HEAD
+- **THEN** completion fails naming `unit`
+
+#### Scenario: Method is not described as a red
+- **WHEN** status or a reviewer packet shows an attempt with a method
+- **THEN** it does not say a red ran or that an exception exists for a covered kind

@@ -22,7 +22,7 @@ The agent never merges. It does not open or edit a pull request through the Grok
 
 When the human asks you to run, or to run the full pipeline, for a change, that request covers `sync-tasks`, `run`, `verify`, and `complete` for that change, with the attempt, red, and method records they involve. Do not ask again before each of them. The cover ends when the run stops and does not extend to another change.
 
-These still wait for a separate human request: `approve` (the human's own record; never run it for yourself), `ci scaffold`, archive, and spec sync. Pass `--new-run` only after a budget stop or `retry-cap`, and only while the change is under `run.maxNewRuns`. `vacuous-red` and `unchanged-state` clear once their condition is resolved, so run again without `--new-run`.
+These still wait for a separate human request: `approve` (the human's own record; never run it for yourself), `ci scaffold`, archive, and spec sync. Pass `--new-run` only after a budget stop or `retry-cap`, and only while the change is under `run.maxNewRuns`. `vacuous-red` clears on the next run, and `unchanged-state` clears once its condition is resolved, so run again without `--new-run`.
 
 The cover does not waive a true profile human gate, an active lockout, `HALT`, a run budget stop, or independent review.
 
@@ -128,7 +128,7 @@ The lead assigns a later attempt; the same session does not quietly continue as 
 
 ## Reopen an accepted attempt
 
-When a required red is missing on an `accepted` attempt, `idefactory attempt reopen <attemptId> --kind <kind> --for method|exception --by <id> --reason "text"` returns it to `awaiting-review` for those kinds. The identity must differ from the implementer, and under governance policy version 2 it must be a verified principal. It is allowed twice at most and never after finalization starts. The earlier verdict stays in the review history and does not count, so a reviewer, who is not locked out, must accept again. Reopen does not waive passing verification, review, lockouts, or human gates.
+When an `accepted` attempt needs a reviewed method or exception for a named kind, `idefactory attempt reopen <attemptId> --kind <kind> --for method|exception --by <id> --reason "text"` returns it to `awaiting-review` for those kinds. The identity must differ from the implementer, and under governance policy version 2 it must be a verified principal. It is allowed twice at most and never after finalization starts. The earlier verdict stays in the review history and does not count, so a reviewer, who is not locked out, must accept again. Reopen does not waive passing verification, review, lockouts, or human gates.
 
 ## Halt
 

@@ -75,7 +75,7 @@ Read `decision`, `next`, and `plan`:
 - `start` or `resume`: continue with step 2 using exactly the `next` command.
 - `skip`, `duplicate`, `not-ready`, or `halted`: stop after the plan, if any. Do not run the factory.
 
-Pass `--new-run` only when the claim decision is `resume`. Never add it on your own after a budget stop, `vacuous-red`, or `retry-cap`.
+Pass `--new-run` only when the claim decision is `resume`. Never add it on your own after a budget stop or `retry-cap`.
 
 ## 2. Branch
 

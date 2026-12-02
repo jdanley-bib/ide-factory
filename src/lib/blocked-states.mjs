@@ -184,7 +184,7 @@ export const BLOCKED_TABLE = {
   },
   'red-missing': {
     retry: 'only-after-change',
-    message: 'A required failing test, method, or red exception is missing.',
+    message: 'Retired: a red is optional evidence, so no gate reports a missing red. A stored record still reads.',
     options: [
       option('propose-method', ['method', 'propose'], PROPOSE_METHOD_COMMAND, PROPOSAL_AVAILABILITY, true, methodProposable),
       option('reopen-attempt', ['attempt', 'reopen'], 'idefactory attempt reopen {attemptId} --kind <kind> --for method|exception --by <id> --reason "<text>"', 'an accepted attempt that is not finalizing, and an identity other than the implementer', true, attemptIs('accepted')),
@@ -597,6 +597,7 @@ function latestLockoutResolution(project) {
 
 function resolutionFor(project, record, item, attempt) {
   const code = record.invariant?.code;
+  if (code === 'red-missing') return { kind: 'red-not-required', id: null };
   if (code === 'reviewer-lockout') {
     return hasActiveLockout(project) ? null : { kind: 'lockout-resolution', id: latestLockoutResolution(project) };
   }
@@ -632,7 +633,7 @@ const EVIDENCE_CODES = new Set(['evidence-stale', 'checks-unmet']);
 function evidenceIsValid(project, attemptId) {
   try {
     const status = verifyStatus(project, attemptId);
-    return status.allValid && status.reds.every((entry) => entry.state !== 'missing');
+    return status.allValid;
   } catch {
     return false;
   }

@@ -14,20 +14,20 @@ Gives the IDE one role-scoped packet for the next factory work item and requires
 - **AND** it does not include other agents' charters as required reading
 
 ### Requirement: Method and review
-The work packet and factory skills SHALL require a failing test before production code only when the work item's task class is `code`, its verification profile includes a test check, and the attempt has no recorded `no-red` method covering that check kind. A `lightweight` item SHALL NOT require a failing test. For a `code` item the skills SHALL name `idefactory verify run --check <kind> --red` for the failing test and `idefactory verify run --check <kind>` for the passing run. The skills SHALL NOT tell the session to attach a pass boolean to an attempt transition. Verification evidence SHALL still be produced by the verification command before review, and review SHALL still be a role other than the implementer.
+The work packet and factory skills SHALL tell the engineer to write the code that satisfies the packet's scenarios and to add or update tests that validate them in the same attempt, and SHALL NOT require a failing test before production code. They SHALL name `idefactory verify run --check <kind>` for the passing run and SHALL describe `--red` as optional evidence. They SHALL NOT tell the session to attach a pass boolean to an attempt transition. Verification evidence SHALL still be produced by the verification command before review, and review SHALL still be a role other than the implementer.
 
 #### Scenario: Build skill
 - **WHEN** the factory-build skill is read for a `code` work item whose profile includes a test check
-- **THEN** it requires `idefactory verify run` with `--red` before production code, a later passing `idefactory verify run`, and a different role for review
+- **THEN** it tells the engineer to write code and validating tests together, to run `idefactory verify run` for the passing run, and to use a different role for review
+- **AND** it does not require `--red` or a failing test before production code
 
 #### Scenario: Build skill for a lightweight item
 - **WHEN** the factory-build skill is read for a `lightweight` work item
 - **THEN** it does not require a failing test before production code
 
 #### Scenario: Packet with a recorded method
-- **WHEN** a packet is rendered for a `code` attempt whose `no-red` method covers `unit`
-- **THEN** it does not require a failing test for `unit`
-- **AND** it states the method and that a method review is required
+- **WHEN** a packet is rendered for an attempt that has a `no-red` method
+- **THEN** it states the method and that a method review is required before acceptance
 
 ### Requirement: No autonomous loop
 The CLI SHALL NOT launch an IDE agent, a model process, or a continuous build loop. Human-started orchestration SHALL return one role-scoped request only when the persisted session still has remaining budget and the work state changed since the previous request.
@@ -58,33 +58,6 @@ When a file named `HALT` exists in the project root, next, sync-tasks, run, atte
 - **WHEN** `HALT` exists and run executes
 - **THEN** the command exits with an error and does not emit an agent request
 
-### Requirement: Attempt lifecycle
-Each started work item SHALL have a persisted attempt whose state transitions reject illegal stage changes. Review notes are accepted from the reviewer. Red, verification, and security check records SHALL be retained only when the verification command wrote them. A `code` attempt SHALL NOT enter `verifying` until each required test kind has a stored failing red record, a valid red exception from the red-evidence-exceptions capability, or a recorded `no-red` method from the red-method capability that covers it. A `lightweight` attempt MAY enter `verifying` from `implementing` with no red record.
-
-#### Scenario: Illegal transition
-- **WHEN** an attempt transition skips from assigned directly to accepted
-- **THEN** the command exits with an illegal-transition error
-
-#### Scenario: Caller-supplied check result
-- **WHEN** an attempt transition includes a caller-supplied red, verification, or security result
-- **THEN** the transition is rejected and the attempt does not store that result
-
-#### Scenario: Code attempt needs every test kind
-- **WHEN** a `code` attempt requires `unit` and `integration` and only `unit` has a stored failing red record
-- **THEN** the transition into `verifying` is rejected
-
-#### Scenario: Exception satisfies one kind
-- **WHEN** a `code` attempt requires `unit` and `integration`, has a stored failing red record for `unit`, and has a valid red exception for `integration`
-- **THEN** the transition into `verifying` is accepted
-
-#### Scenario: Method satisfies one kind
-- **WHEN** a `code` attempt requires `unit` and `integration`, has a stored failing red record for `unit`, and has a recorded `no-red` method covering `integration`
-- **THEN** the transition into `verifying` is accepted
-
-#### Scenario: Lightweight attempt skips red
-- **WHEN** a `lightweight` attempt transitions from `implementing` to `verifying` with no red record
-- **THEN** the transition is accepted
-
 ### Requirement: Security review stage
 Run SHALL request the security-reviewer role before the reviewer when a work item's `securityProfile` is `security-sensitive` or when its checks include a security-patterned check (for example threat-review, sast, secret, or audit). Run SHALL NOT treat `verificationProfile` alone as that trigger. For that work, a transition from `verifying` to `awaiting-review` SHALL be rejected and SHALL leave the attempt state unchanged.
 
@@ -107,57 +80,6 @@ Completion SHALL require recorded implementer and reviewer identifiers and SHALL
 #### Scenario: Policy version 2 reviewer is not verified
 - **WHEN** policy version is 2 and the reviewer identifier is not a verified principal subject
 - **THEN** completion fails and the work item remains unfinished
-
-### Requirement: Finalize accepted work
-Complete SHALL require an accepted attempt, or a matching recoverable finalization journal, and, for every required check, a schema-valid passing attestation whose exit code is zero and whose source revision equals the current clean HEAD. A `code` item SHALL also have, for each required test kind, a stored failing CLI red record, a valid red exception from the red-evidence-exceptions capability, or an accepted `no-red` method from the red-method capability that covers it. A `lightweight` item SHALL NOT require a red record.
-
-#### Scenario: Successful completion
-- **WHEN** complete receives an accepted `code` attempt with distinct role identifiers, a schema-valid passing attestation for every required check at the current clean HEAD, a stored failing red record or valid red exception for each required test kind, and a verification profile whose `humanGate` is false
-- **THEN** the matching journal is ready to commit, the OpenSpec checkbox is checked, scribe and identity records are current, the attempt is finalized, and the work item is done
-- **AND** the atomic work-item done update was the final correctness-critical write
-- **AND** the journal includes the durable commit target and frozen `finalizedAt` applied last, not as a pre-commit target
-
-#### Scenario: Missing evidence
-- **WHEN** required verification evidence is absent
-- **THEN** complete fails and does not claim the work item is finalized
-
-#### Scenario: Forged pass boolean
-- **WHEN** an attempt carries a caller-supplied check object whose pass boolean is true and no verification-command attestation
-- **THEN** complete fails and the work item remains unfinished
-
-#### Scenario: Unknown or unmapped check
-- **WHEN** a required check kind is absent from the registry or has no argv mapping
-- **THEN** complete fails and the work item remains unfinished
-
-#### Scenario: Stale source revision
-- **WHEN** a required attestation names a source revision other than the current clean HEAD
-- **THEN** complete fails and the work item remains unfinished
-
-#### Scenario: Lightweight completion without red
-- **WHEN** complete receives an accepted `lightweight` attempt that meets every passing-attestation requirement and has no red record
-- **THEN** the missing red record does not fail completion
-
-#### Scenario: Code completion missing one red kind
-- **WHEN** a `code` item requires `unit` and `integration` and the attempt has a failing red record for `unit` only
-- **THEN** complete fails and the work item remains unfinished
-
-#### Scenario: Code completion with an exception
-- **WHEN** a `code` item requires `unit` and the accepted attempt has a valid reuse exception for `unit` and every other completion requirement
-- **THEN** complete succeeds
-- **AND** the attempt still has no CLI red record for `unit`
-
-#### Scenario: Altered exception at completion
-- **WHEN** the attempt's only red for a required kind is an exception whose file no longer matches its stored digest
-- **THEN** complete fails and the work item remains unfinished
-
-#### Scenario: Code completion with an accepted method
-- **WHEN** a `code` item requires `unit` and the accepted attempt has a `no-red` method covering `unit` with an `ACCEPT` method review and every other completion requirement
-- **THEN** complete succeeds
-- **AND** the attempt still has no CLI red record for `unit`
-
-#### Scenario: Altered method at completion
-- **WHEN** the attempt's only satisfier for a required kind is a method whose file no longer matches its stored digest
-- **THEN** complete fails and the work item remains unfinished
 
 ### Requirement: Journaled completion commit
 Complete SHALL journal deterministic target contents, idempotently apply every pre-commit target, and atomically mark the work item done as the final correctness-critical write. A failure before that commit point SHALL leave the item not done and recoverable by repeating complete.
@@ -346,78 +268,13 @@ The work packet SHALL tell the implementing role to record transition evidence w
 - **WHEN** a work packet is rendered for the engineer role
 - **THEN** it names `idefactory attempt transition` and `--evidence-file`
 
-### Requirement: Review requires what the red gate requires
-The factory-review command and the Review section of the factory-build skill SHALL tell the reviewer to accept only when every required verification check has a passing CLI record on the current clean HEAD and, for a `code` item whose checks include a test kind, each such kind has a recorded failing red or a valid recorded red exception.
-
-#### Scenario: Code item with a test check
-- **WHEN** the review command is read for a `code` work item whose checks include `unit`
-- **THEN** it requires a recorded failing red or a valid red exception for `unit` and a passing CLI record for each required check
-
-#### Scenario: Unconditional wording is gone
-- **WHEN** the review command and the build skill are read
-- **THEN** neither says to accept only if a failing test was written first
-- **AND** neither says acceptance requires red evidence without naming the conditions
-
-### Requirement: Review guidance names the cases that need no red
-The review guidance SHALL say that a `lightweight` item, and a `code` item whose checks include no test kind, need no failing test. It SHALL say that a red exception is not a red that ran, that the reviewer relies on the evidence recorded on the attempt, and that the reviewer does not ask for a new failing test where a valid exception is recorded. It SHALL keep review by a role other than the implementer.
-
-#### Scenario: Lightweight item
-- **WHEN** the review command is read for a `lightweight` work item
-- **THEN** it does not require a failing test
-
-#### Scenario: No test check
-- **WHEN** the review command is read for a `code` item whose checks include no test kind
-- **THEN** it does not require a failing test
-
-#### Scenario: Recorded exception
-- **WHEN** the attempt holds a valid reuse or waiver exception for a required kind
-- **THEN** the guidance tells the reviewer to accept the exception as satisfying that kind
-- **AND** it does not tell the reviewer to treat the exception as a red that ran or to ask for a new failing test
-
-#### Scenario: Independent review remains
-- **WHEN** the review command is read
-- **THEN** it still says the reviewer is a different role from the implementer and that clean-revision verification must pass
-
 ### Requirement: Charters match the review guidance
-The engineer and reviewer charters that init writes for a new project SHALL state the same conditions for a failing test as the review guidance: required only for a `code` item whose checks include a test kind, satisfied by a recorded red or a valid red exception.
+The engineer and reviewer charters that init writes for a new project SHALL state the same conditions as the build and review guidance: the engineer writes code that satisfies the packet's scenarios with validating tests, and the reviewer checks each scenario against the diff and its tests.
 
 #### Scenario: New project charters
 - **WHEN** init runs in a directory with no `.factory/`
-- **THEN** the engineer charter requires a failing test only for a `code` item whose checks include a test kind
-- **AND** the reviewer charter accepts a valid recorded red exception in place of a red
-
-### Requirement: Packet states the red requirement
-The work packet SHALL state the work item's task class, every required check with its source (profile or item), and the check kinds that need red evidence, or that none do. The kinds needing red SHALL be derived from the full required set. A `lightweight` item and a `code` item with no test kind in that set SHALL show none.
-
-#### Scenario: Code item with a test check
-- **WHEN** a packet is rendered for a `code` item whose checks are `unit` and `build`
-- **THEN** it states task class `code` and red required for `unit`
-
-#### Scenario: Lightweight item
-- **WHEN** a packet is rendered for a `lightweight` item whose checks include `unit`
-- **THEN** it states task class `lightweight` and that no red is required
-
-#### Scenario: No test kind
-- **WHEN** a packet is rendered for a `code` item whose checks are `build` and whose profile adds no test kind
-- **THEN** it states task class `code` and that no red is required
-
-#### Scenario: Profile adds a test kind
-- **WHEN** a packet is rendered for a `code` item that lists only `unit` and whose profile also requires `contract`
-- **THEN** it lists `unit` as an item check and `contract` as a profile check
-- **AND** it states red required for `unit` and `contract`
-
-### Requirement: Run request matches the red gate
-An implementing-stage run request for a `code` attempt whose checks include no test kind SHALL say that a failing test is not required and SHALL name `verifying` as the next state. A `code` attempt whose checks include a test kind SHALL still be asked for a red, unless every such kind already has a red or a valid exception.
-
-#### Scenario: Code item with no test kind
-- **WHEN** run reaches the implementing stage for a `code` attempt whose checks are `build`
-- **THEN** the request says a failing test is not required
-- **AND** its next state is `verifying`
-
-#### Scenario: Code item with a test kind
-- **WHEN** run reaches the implementing stage for a `code` attempt whose checks include `unit` and no red or exception is recorded
-- **THEN** the request asks for a failing test recorded with `idefactory verify run --red`
-- **AND** its next state is `red-confirmed`
+- **THEN** the engineer charter tells the engineer to satisfy the scenarios and add validating tests
+- **AND** the reviewer charter tells the reviewer to reject work whose scenarios are unmet or unvalidated
 
 ### Requirement: Required checks are the profile and item checks together
 The required checks for a work item's attempt SHALL be the checks of its `verificationProfile` together with its own `checks`, with duplicates removed. The review handoff and completion SHALL use that same set. A `verificationProfile` that is not defined in `.factory/profiles.json` SHALL refuse the handoff and completion with an error that names it.
@@ -495,16 +352,16 @@ The required checks for a work item's attempt SHALL be the checks of its `verifi
 - **THEN** the transition succeeds and the stored implementer id is unchanged
 
 ### Requirement: One resolved requirement set
-Each work item SHALL have one resolved requirement set made of its required checks with their sources, the kinds that need red evidence, the human decisions it needs, and its dependencies. The packet, reviewer packet, status, run request, the gate into `verifying`, red exceptions, the review handoff, and completion SHALL all use that set.
+Each work item SHALL have one resolved requirement set made of its required checks with their sources, the kinds for which a red may optionally be recorded, the human decisions it needs, and its dependencies. The packet, reviewer packet, status, run request, review handoff, and completion SHALL use the required checks from that set.
 
 #### Scenario: Consumers agree
 - **WHEN** a profile adds `contract` to an item that lists only `unit`
-- **THEN** the packet, the run request, the gate into `verifying`, and completion each require red evidence for `contract`
+- **THEN** the packet, the run request, the review handoff, and completion each require a passing `contract` check
 
 #### Scenario: Print the set
 - **WHEN** the user runs `idefactory requirements <change> <task> --json`
 - **THEN** stdout is one JSON document with `schemaVersion` 1
-- **AND** it lists each required check with its source, each kind needing red, each human decision, and any problems
+- **AND** it lists each required check with its source, `redKinds` as the kinds for which a red may be recorded, each human decision, and any problems
 - **AND** nothing is written
 
 ### Requirement: Requirements are validated before an attempt starts
@@ -524,17 +381,6 @@ An attempt SHALL NOT start while its requirement set has a problem. A problem is
 #### Scenario: Valid set starts normally
 - **WHEN** every required kind is registered and no problem exists
 - **THEN** the attempt starts as before
-
-### Requirement: Unmet requirements are reported together
-The review handoff and completion SHALL name every unmet required check and every missing red in one message, not only the first.
-
-#### Scenario: Two checks missing
-- **WHEN** completion is requested and both `build` and `contract` have no passing record
-- **THEN** the failure names both
-
-#### Scenario: Check and red missing
-- **WHEN** completion is requested and `unit` passes but `build` has no record and `contract` has no red
-- **THEN** the failure names `build` and the missing red for `contract`
 
 ### Requirement: Packets carry standing decisions
 The work packet and the run request for a work item SHALL include a standing-decisions section listing each decision still valid for that item: approvals and standing authorizations with their action, expiry, and approver; red exceptions with kind and reason; and reconciliation decisions. A decision that has expired, been revoked, or no longer matches the current revision SHALL NOT be listed. The section SHALL be omitted when there are none. Listing a decision SHALL NOT authorize anything.
@@ -607,3 +453,78 @@ When next builds no packet and `todo` items that are not held remain, its text S
 #### Scenario: Nothing to do
 - **WHEN** every item is done or held
 - **THEN** `waiting` is empty
+
+### Requirement: Attempt states and transitions
+Each started work item SHALL have a persisted attempt whose state transitions reject illegal stage changes. Review notes are accepted from the reviewer. Red, verification, and security check records SHALL be retained only when the verification command wrote them. An attempt SHALL NOT be refused entry into `verifying` for lacking a red record, a red exception, or a `no-red` method.
+
+#### Scenario: Illegal transition
+- **WHEN** an attempt transition skips from assigned directly to accepted
+- **THEN** the command exits with an illegal-transition error
+
+#### Scenario: Caller-supplied check result
+- **WHEN** an attempt transition includes a caller-supplied red, verification, or security result
+- **THEN** the transition is rejected and the attempt does not store that result
+
+#### Scenario: Code attempt without red
+- **WHEN** a `code` attempt requires `unit` and `integration` and has no red record, exception, or method
+- **THEN** the transition into `verifying` is accepted
+
+#### Scenario: Lightweight attempt without red
+- **WHEN** a `lightweight` attempt transitions from `implementing` to `verifying` with no red record
+- **THEN** the transition is accepted
+
+### Requirement: Complete requires an accepted attempt and passing checks
+Complete SHALL require an accepted attempt, or a matching recoverable finalization journal, and, for every required check, a schema-valid passing attestation whose exit code is zero and whose source revision equals the current clean HEAD. Complete SHALL NOT require a red record, a red exception, or a `no-red` method.
+
+#### Scenario: Successful completion
+- **WHEN** complete receives an accepted `code` attempt with distinct role identifiers, a schema-valid passing attestation for every required check at the current clean HEAD, and a verification profile whose `humanGate` is false
+- **THEN** the matching journal is ready to commit, the OpenSpec checkbox is checked, scribe and identity records are current, the attempt is finalized, and the work item is done
+- **AND** the atomic work-item done update was the final correctness-critical write
+- **AND** the journal includes the durable commit target and frozen `finalizedAt` applied last, not as a pre-commit target
+
+#### Scenario: Missing evidence
+- **WHEN** required verification evidence is absent
+- **THEN** complete fails and does not claim the work item is finalized
+
+#### Scenario: Forged pass boolean
+- **WHEN** an attempt carries a caller-supplied check object whose pass boolean is true and no verification-command attestation
+- **THEN** complete fails and the work item remains unfinished
+
+#### Scenario: Unknown or unmapped check
+- **WHEN** a required check kind is absent from the registry or has no argv mapping
+- **THEN** complete fails and the work item remains unfinished
+
+#### Scenario: Stale source revision
+- **WHEN** a required attestation names a source revision other than the current clean HEAD
+- **THEN** complete fails and the work item remains unfinished
+
+#### Scenario: Completion without red
+- **WHEN** complete receives an accepted `code` or `lightweight` attempt that meets every passing-attestation requirement and has no red record, exception, or method
+- **THEN** the missing red does not fail completion
+
+#### Scenario: Altered method at completion
+- **WHEN** the attempt has a `no-red` method whose file no longer matches its stored digest
+- **THEN** complete fails and the work item remains unfinished
+
+### Requirement: Unmet checks are reported together
+The review handoff and completion SHALL name every unmet required check in one message, not only the first.
+
+#### Scenario: Two checks missing
+- **WHEN** completion is requested and both `build` and `contract` have no passing record
+- **THEN** the failure names both
+
+### Requirement: Packet states the task class and required checks
+The work packet SHALL state the work item's task class and every required check with its source (profile or item), derived from the full required set. It SHALL NOT state a red requirement.
+
+#### Scenario: Code item with a test check
+- **WHEN** a packet is rendered for a `code` item whose checks are `unit` and `build`
+- **THEN** it states task class `code` and lists `unit` and `build` as item checks
+- **AND** it has no `Red required for` line
+
+#### Scenario: Lightweight item
+- **WHEN** a packet is rendered for a `lightweight` item whose checks include `unit`
+- **THEN** it states task class `lightweight`
+
+#### Scenario: Profile adds a test kind
+- **WHEN** a packet is rendered for a `code` item that lists only `unit` and whose profile also requires `contract`
+- **THEN** it lists `unit` as an item check and `contract` as a profile check
