@@ -568,7 +568,7 @@ function handleAttempt(project, parsed, env, out, cwd) {
     if (!attemptId || !state) {
       throw new Error(TRANSITION_USAGE);
     }
-    const evidence = readTransitionEvidence(parsed.flags, { cwd });
+    const evidence = readTransitionEvidence(parsed.flags, { cwd, project });
     let attempt;
     try {
       attempt = transitionAttempt(project, attemptId, state, {
