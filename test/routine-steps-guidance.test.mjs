@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { SKILL_DIRS, digest, manifestPath } from '../src/lib/adapters.mjs';
+import { SUITE_SKILL_DIRS } from './adapter-helpers.mjs';
 import { cleanup, idefactory, repoRoot, tempProject } from './helpers.mjs';
 import { currentRendering, installLegacyRelease } from './adapter-helpers.mjs';
 import { driftedSections, extractSection } from './guidance-sections.mjs';
@@ -58,7 +59,7 @@ test('a freshly installed project carries the same block as the templates', asyn
     const template = extractBlock(read(repoRoot, TEMPLATES[0]));
     const files = [{ name: 'template', text: `${HEADING}\n\n${template}\n` }, ...load(dir, [
       ...RULES,
-      ...SKILL_DIRS.flatMap((skillDir) => BLOCK_SKILLS.map((skill) => `${skillDir}/${skill}/SKILL.md`)),
+      ...SUITE_SKILL_DIRS.flatMap((skillDir) => BLOCK_SKILLS.map((skill) => `${skillDir}/${skill}/SKILL.md`)),
     ])];
     assert.deepEqual(driftedFiles(files), []);
   } finally {

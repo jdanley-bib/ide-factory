@@ -1264,8 +1264,6 @@ test('HALT with an existing session leaves session bytes unchanged and prints no
 });
 
 const FACTORY_RUN_SKILL_COPIES = [
-  '.cursor/skills/factory-run/SKILL.md',
-  '.github/skills/factory-run/SKILL.md',
   '.agents/skills/factory-run/SKILL.md',
   '.claude/skills/factory-run/SKILL.md',
   'templates/skills/factory-run/SKILL.md',

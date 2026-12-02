@@ -1860,7 +1860,7 @@ test('shipped red guidance names --invalid-red and the limits of a waiver', () =
   }
   for (const rel of [
     'templates/skills/factory-build/SKILL.md',
-    '.cursor/skills/factory-build/SKILL.md',
+    '.agents/skills/factory-build/SKILL.md',
     'README.md',
   ]) {
     const text = fs.readFileSync(path.join(repoRoot, rel), 'utf8');

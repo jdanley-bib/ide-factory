@@ -3,7 +3,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import {
-  SKILL_DIRS,
   digest,
   manifestPath,
   readManifest,
@@ -11,7 +10,7 @@ import {
 } from '../src/lib/adapters.mjs';
 import { acquireWriterLease } from '../src/lib/writer-lease.mjs';
 import { cleanup, idefactory, tempProject } from './helpers.mjs';
-import { currentRendering, hashTree, installLegacyRelease } from './adapter-helpers.mjs';
+import { SUITE_SKILL_DIRS, currentRendering, hashTree, installLegacyRelease } from './adapter-helpers.mjs';
 
 const REVIEW = '.cursor/commands/factory-review.md';
 
@@ -48,10 +47,10 @@ test('init prints the per-file report, writes the manifest, and records the summ
     assert.equal(result.code, 0, result.err);
     assert.match(result.out, /init: 0 current, 0 update, \d+ create, 0 modified, 0 preserved/);
     const manifest = readManifest(dir);
-    assert.ok(Object.keys(manifest.files).length > 80);
+    assert.ok(Object.keys(manifest.files).length > 50);
     assert.ok(manifest.files[REVIEW].digest);
     const event = ledgerEvents(dir).find((entry) => entry.event === 'init');
-    assert.ok(event.adapters.create > 80);
+    assert.ok(event.adapters.create > 50);
     assert.equal(event.adapters.preserved, 0);
   } finally {
     cleanup(dir);
@@ -227,7 +226,7 @@ test('--json prints one document with a status and a digest for each generated p
     assert.equal(doc.dryRun, false);
     assert.equal(doc.summary.preserved, 1);
     assert.equal(doc.exitCode, 3);
-    assert.ok(doc.files.length > 80);
+    assert.ok(doc.files.length > 50);
     for (const file of doc.files) {
       assert.equal(typeof file.path, 'string');
       assert.equal(typeof file.status, 'string');
@@ -601,7 +600,6 @@ const SKILL_EDIT = '.claude/skills/factory-build/SKILL.md';
 const COMMAND_LOCATIONS = [
   '.cursor/commands/factory-review.md',
   '.claude/commands/factory-review.md',
-  '.github/prompts/factory-review.prompt.md',
   '.cline/workflows/factory-review.md',
 ];
 
@@ -643,7 +641,7 @@ for (const crlf of [false, true]) {
       for (const rel of COMMAND_LOCATIONS.filter((rel) => rel !== REVIEW)) {
         assert.equal(digest(read(dir, rel)), digest(currentRendering(rel)), rel);
       }
-      for (const skillDir of SKILL_DIRS.filter((d) => `${d}/factory-build/SKILL.md` !== SKILL_EDIT)) {
+      for (const skillDir of SUITE_SKILL_DIRS.filter((d) => `${d}/factory-build/SKILL.md` !== SKILL_EDIT)) {
         const rel = `${skillDir}/factory-build/SKILL.md`;
         assert.equal(digest(read(dir, rel)), digest(currentRendering(rel)), rel);
       }

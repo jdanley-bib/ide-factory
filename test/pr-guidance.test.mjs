@@ -8,7 +8,7 @@ const LEGAL_STEPS = 'The only legal pull-request steps are `idefactory pr open <
 
 const INSTALLED = [
   '.cursor/rules/factory.mdc',
-  '.cursor/skills/factory-run/SKILL.md',
+  '.agents/skills/factory-run/SKILL.md',
 ];
 
 function read(dir, rel) {

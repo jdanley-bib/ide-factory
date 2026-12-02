@@ -12,7 +12,7 @@ test('init installs factory-cloud with the claim, resume-only --new-run, and nev
   const dir = tempProject();
   try {
     assert.equal((await idefactory(dir, ['init'])).code, 0);
-    for (const root of ['.cursor/skills', '.claude/skills', '.github/skills', '.agents/skills', '.cline/skills']) {
+    for (const root of ['.agents/skills', '.claude/skills', '.cline/skills']) {
       const rel = `${root}/factory-cloud/SKILL.md`;
       const text = read(dir, rel);
       assert.match(text, /^---\nname: factory-cloud\n/, rel);
@@ -55,7 +55,7 @@ test('init installs factory-cloud with the claim, resume-only --new-run, and nev
       assert.doesNotMatch(text, /Do not publish, deploy, spend, or create accounts\.$/m, rel);
     }
 
-    const coordinator = read(dir, '.cursor/skills/factory-coordinator/SKILL.md');
+    const coordinator = read(dir, '.agents/skills/factory-coordinator/SKILL.md');
     assert.match(coordinator, /factory-cloud/);
     for (const rel of ['.cursor/rules/factory.mdc', '.cline/rules/factory.md', '.github/agents/factory.agent.md']) {
       assert.match(read(dir, rel), /factory-cloud/, rel);

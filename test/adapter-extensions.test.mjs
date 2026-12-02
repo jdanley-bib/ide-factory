@@ -10,11 +10,10 @@ import {
 } from '../src/lib/adapters.mjs';
 import { cleanup, idefactory, repoRoot, tempProject } from './helpers.mjs';
 
-const SKILL_DIRS = ['.cursor/skills', '.claude/skills', '.github/skills', '.agents/skills', '.cline/skills'];
+const SKILL_DIRS = ['.agents/skills', '.claude/skills', '.cline/skills'];
 const COMMAND_PATHS = (name) => [
   `.cursor/commands/${name}.md`,
   `.claude/commands/${name}.md`,
-  `.github/prompts/${name}.prompt.md`,
   `.cline/workflows/${name}.md`,
 ];
 const RULE_PATHS = ['.cursor/rules/factory.mdc', '.github/agents/factory.agent.md', '.cline/rules/factory.md'];
@@ -80,13 +79,13 @@ test('a skill extension appears in all five skill directories', async () => {
       assert.match(sectionOf(text), /Task-type-aware review: lightweight items need no red\./);
       assert.ok(text.indexOf(START) > text.indexOf('# '), 'after the factory text');
     }
-    assert.ok(!read(dir, '.cursor/skills/factory-run/SKILL.md').includes(START));
+    assert.ok(!read(dir, '.agents/skills/factory-run/SKILL.md').includes(START));
   } finally {
     cleanup(dir);
   }
 });
 
-test('a command extension appears in all four locations before the owned marker', async () => {
+test('a command extension appears in every command location before the owned marker', async () => {
   const dir = tempProject();
   try {
     writeExtension(dir, 'commands/factory-review.md', 'Reviewers also check our style guide.\n');
@@ -176,7 +175,7 @@ test('editing an extension updates every unmodified copy and records new digests
     writeExtension(dir, 'skills/factory-build.md', 'Second version.\n');
     const result = await idefactory(dir, ['upgrade']);
     assert.equal(result.code, 0, result.err + result.out);
-    assert.match(result.out, /5 update/);
+    assert.match(result.out, /3 update/);
     for (const rel of BUILD_SKILLS) {
       assert.match(read(dir, rel), /Second version\./);
       assert.doesNotMatch(read(dir, rel), /First version\./);
@@ -213,10 +212,10 @@ test('removing an extension removes the section from unmodified copies', async (
     for (const rel of COMMAND_PATHS('factory-review')) {
       assert.doesNotMatch(read(dir, rel), /idefactory:extension|Temporary\./);
     }
-    assert.deepEqual(
-      renderAdapters(dir).filter((item) => item.name === 'factory-review').map((item) => item.content),
-      renderAdapters(repoRoot).filter((item) => item.name === 'factory-review').map((item) => item.content),
-    );
+    const reference = new Map(renderAdapters(repoRoot).map((item) => [item.path, item.content]));
+    for (const item of renderAdapters(dir).filter((entry) => entry.name === 'factory-review')) {
+      assert.equal(item.content, reference.get(item.path), item.path);
+    }
   } finally {
     cleanup(dir);
   }
