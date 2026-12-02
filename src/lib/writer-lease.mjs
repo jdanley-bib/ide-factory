@@ -31,6 +31,9 @@ const MUTATING = new Set([
   'upgrade',
   'adapters pin',
   'adapters unpin',
+  'tools add',
+  'tools remove',
+  'tools set',
   'sync-tasks',
   'next',
   'run',
@@ -104,6 +107,10 @@ export function cliCommandKey(cmd, rest = [], flags = {}) {
     if (sub === 'reuse') return 'red reuse';
     if (sub === 'waive') return 'red waive';
     return sub ? `red ${sub}` : 'red';
+  }
+  if (head === 'tools') {
+    const sub = String(rest[0] || '').trim();
+    return sub ? `tools ${sub}` : 'tools';
   }
   if (head === 'method') {
     const sub = String(rest[0] || '').trim();

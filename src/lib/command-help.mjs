@@ -94,6 +94,12 @@ export const COMMANDS = [
     {
       arguments: [PATH_ARG('Project directory to install into. Defaults to the current directory.')],
       flags: [
+        {
+          name: 'tools',
+          value: '<list>',
+          required: false,
+          description: 'Comma-separated tools that will use the factory: grok-build, copilot, claude, cline, or none. Defaults to the detected host tool, else none. Only a new project records it; an existing project keeps its selection.',
+        },
         { name: 'force-roster', value: null, required: false, description: 'Rewrite the roster and role charters from the templates even when they exist.' },
         { name: 'with-openspec', value: null, required: false, description: 'Also set up OpenSpec in the project.' },
         { name: 'dry-run', value: null, required: false, description: 'Report what would change and write nothing.' },
@@ -101,7 +107,65 @@ export const COMMANDS = [
         { name: 'replace', value: '<path>', required: false, repeatable: true, description: 'Replace this generated file with the new rendering. The old file is saved under backups.' },
         { name: 'force', value: null, required: false, description: 'Replace every preserved generated file, with backups. Takes no value.' },
       ],
-      examples: ['idefactory init', 'idefactory init --dry-run'],
+      examples: ['idefactory init', 'idefactory init --tools grok-build,copilot', 'idefactory init --dry-run'],
+    },
+  ),
+  group(
+    ['tools'],
+    'List or change the tools the factory writes adapters for.',
+    'idefactory tools list | add <tool>... | remove <tool>... | set <tool>... | none [--dry-run] [--json] [--path dir]',
+  ),
+  leaf(
+    ['tools', 'list'],
+    'Show the recorded selection, the skill directories in use, and the registry. Read-only.',
+    'idefactory tools list [--json] [--path dir]',
+    {
+      effects: READ_ONLY,
+      flags: [JSON_FLAG('Print the status as JSON.'), PATH_FLAG],
+      examples: ['idefactory tools list', 'idefactory tools list --json'],
+    },
+  ),
+  leaf(
+    ['tools', 'add'],
+    'Add tools to the selection and write their files. Skill directories shared with a kept tool stay.',
+    'idefactory tools add <tool>... [--dry-run] [--json] [--path dir]',
+    {
+      arguments: [{ name: 'tool', required: true, description: 'Tool id or alias (cursor is grok-build).' }],
+      flags: [
+        { name: 'dry-run', value: null, required: false, description: 'Report what would change and write nothing.' },
+        JSON_FLAG('Print the change as JSON.'),
+        PATH_FLAG,
+      ],
+      examples: ['idefactory tools add copilot', 'idefactory tools add grok-build copilot --dry-run'],
+    },
+  ),
+  leaf(
+    ['tools', 'remove'],
+    'Remove tools from the selection and retire their generated files that are unmodified.',
+    'idefactory tools remove <tool>... [--dry-run] [--json] [--path dir]',
+    {
+      arguments: [{ name: 'tool', required: true, description: 'Tool id or alias.' }],
+      flags: [
+        { name: 'dry-run', value: null, required: false, description: 'Report what would change and write nothing.' },
+        JSON_FLAG('Print the change as JSON.'),
+        PATH_FLAG,
+      ],
+      examples: ['idefactory tools remove copilot --dry-run'],
+      notes: ['An edited or pinned file is kept and reported. Factory sections are removed only when unmodified.'],
+    },
+  ),
+  leaf(
+    ['tools', 'set'],
+    'Replace the selection with exactly these tools. Use none for the neutral core.',
+    'idefactory tools set <tool>... | none [--dry-run] [--json] [--path dir]',
+    {
+      arguments: [{ name: 'tool', required: true, description: 'Tool ids or aliases, or none.' }],
+      flags: [
+        { name: 'dry-run', value: null, required: false, description: 'Report what would change and write nothing.' },
+        JSON_FLAG('Print the change as JSON.'),
+        PATH_FLAG,
+      ],
+      examples: ['idefactory tools set grok-build claude', 'idefactory tools set none'],
     },
   ),
   leaf(

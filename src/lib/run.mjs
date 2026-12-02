@@ -9,6 +9,7 @@ import { buildAutonomyReport, renderAutonomyText } from './autonomy.mjs';
 import { authorizeRequest, renderAuthorizeText } from './authorize.mjs';
 import { buildStatusDocument } from './read-model.mjs';
 import { previewChecks } from './checks-preview.mjs';
+import readline from 'node:readline/promises';
 import { formatReport } from './adapter-sync.mjs';
 import { setPins } from './adapters.mjs';
 import { initProject, upgradeProject } from './install.mjs';
@@ -40,6 +41,8 @@ import { configureBoard, configureForge } from './integration-config.mjs';
 import { claimBoard, commentBoard, publishBoard, reportBoard, transitionBoard } from './board.mjs';
 import { ackPlan, formatPlan, pendingPlans, recordOperation } from './mcp-plan.mjs';
 import { BlockedError } from './blocked-error.mjs';
+import { TOOL_IDS, resolveSelection } from './tools.mjs';
+import { TOOLS_USAGE, changeSelection, toolsStatus } from './tool-command.mjs';
 
 const HELP = `idefactory — IDE-native software factory
 
@@ -198,11 +201,14 @@ async function dispatchCommand(cmd, ctx) {
   switch (cmd) {
     case 'init': {
       const dryRun = Boolean(parsed.flags['dry-run']);
-      const { created, sync } = initProject(project, {
+      const existed = fs.existsSync(path.join(project, '.factory', 'team.md'));
+      const selection = await chooseSelection(parsed, env, isTTY, existed);
+      const { created, sync, selection: effective } = initProject(project, {
         forceRoster: Boolean(parsed.flags['force-roster']),
         withOpenspec: Boolean(parsed.flags['with-openspec']),
         withBacklog: Boolean(parsed.flags['with-backlog']),
         dryRun,
+        selection,
         ...adapterOptions(parsed),
         env,
       });
@@ -218,6 +224,7 @@ async function dispatchCommand(cmd, ctx) {
         if (created.length) out(`Created: ${created.join(', ')}`);
         else out('Team state already present. Adapters refreshed.');
       }
+      for (const line of describeSelection(effective, selection, existed)) out(line);
       for (const line of formatReport(sync.report)) out(line);
       if (!dryRun) reportSetupGaps(project, out);
       return sync.report.exitCode;
@@ -235,6 +242,8 @@ async function dispatchCommand(cmd, ctx) {
       if (!dryRun) reportSetupGaps(project, out);
       return sync.report.exitCode;
     }
+    case 'tools':
+      return runTools(project, parsed, out);
     case 'adapters': {
       const mode = parsed.rest[0];
       const paths = parsed.rest.slice(1);
@@ -1098,6 +1107,90 @@ export function parseArgs(argv) {
     } else rest.push(token);
   }
   return { cmd: rest[0], rest: rest.slice(1), flags, sequence };
+}
+
+async function chooseSelection(parsed, env, isTTY, existed) {
+  if (existed) return undefined;
+  const flag = parsed.flags.tools;
+  if (flag === true) throw new Error('--tools needs a value: --tools grok-build,copilot | none');
+  const asks = isTTY && flag === undefined && !(env.IDEFACTORY_TOOLS && env.IDEFACTORY_TOOLS !== '');
+  const answer = asks ? await askTools() : null;
+  return resolveSelection({
+    flag: typeof flag === 'string' ? flag : undefined,
+    env,
+    interactive: asks,
+    ask: () => answer,
+  });
+}
+
+async function askTools() {
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    const answer = await rl.question(`Which AI tools will use the factory? (${TOOL_IDS.join(', ')}; blank for none) `);
+    return answer.split(',');
+  } finally {
+    rl.close();
+  }
+}
+
+function describeSelection(effective, selection, existed) {
+  if (existed) {
+    if (effective === undefined) {
+      return ['Tools: legacy layout (no tool selection recorded). Record one with: idefactory tools set <tool>... | none'];
+    }
+    return [`Tools: ${effective.join(', ') || 'none'} (existing selection kept)`];
+  }
+  if (effective.length === 0) {
+    return [
+      'Tools: none (neutral core). Wrote .agents/skills and the AGENTS.md section only. Add a tool with: idefactory tools add <tool>',
+    ];
+  }
+  return [`Tools: ${effective.join(', ')} (from ${selection.source})`];
+}
+
+function runTools(project, parsed, out) {
+  const action = parsed.rest[0];
+  const json = Boolean(parsed.flags.json);
+  if (action === 'list') {
+    const status = toolsStatus(project);
+    if (json) out(JSON.stringify(status, null, 2));
+    else for (const line of toolsListLines(status)) out(line);
+    return 0;
+  }
+  if (action !== 'add' && action !== 'remove' && action !== 'set') {
+    throw new Error(`Usage:\n${TOOLS_USAGE}`);
+  }
+  const tools = parsed.rest.slice(1).flatMap((word) => String(word).split(',')).map((word) => word.trim()).filter(Boolean);
+  const result = changeSelection(project, { action, tools, dryRun: Boolean(parsed.flags['dry-run']) });
+  if (json) {
+    out(JSON.stringify(result, null, 2));
+    return result.sync.exitCode;
+  }
+  const after = result.after.join(', ') || 'none';
+  out(`Tools: ${result.before ? result.before.join(', ') || 'none' : 'legacy layout'} -> ${after}`);
+  if (result.dryRun) out('Dry run: nothing was written.');
+  for (const note of result.notes) out(`note: ${note}`);
+  for (const file of result.retired.removed) out(`  retired   ${file}`);
+  for (const file of result.retired.sectionRemoved) out(`  section   ${file} (factory section removed)`);
+  for (const kept of result.retired.kept) out(`  kept      ${kept.path}: ${kept.reason}`);
+  for (const note of result.retired.notes) out(`note: ${note}`);
+  for (const line of formatReport(result.sync)) out(line);
+  return result.sync.exitCode;
+}
+
+function toolsListLines(status) {
+  const lines = [];
+  if (status.legacy) lines.push('Selection: none recorded (legacy layout). Record one with: idefactory tools set <tool>... | none');
+  else lines.push(`Selection: ${status.selection.join(', ') || 'none (neutral core)'}`);
+  lines.push(`Skill directories in use: ${status.skillDirs.join(', ')}`);
+  lines.push(`Runtime tool: ${status.runtime.label}${status.runtime.invalid ? ` (invalid IDEFACTORY_TOOL: ${status.runtime.invalid})` : ''}`);
+  lines.push('Registry:');
+  for (const tool of status.tools) {
+    const aliases = tool.aliases.length ? ` (alias ${tool.aliases.join(', ')})` : '';
+    const marker = tool.selected === null ? '' : tool.selected ? ' [selected]' : '';
+    lines.push(`  ${tool.id}${aliases}${marker}`);
+  }
+  return lines;
 }
 
 function adapterOptions(parsed) {

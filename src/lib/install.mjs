@@ -14,6 +14,9 @@ import {
 } from './ci-scaffold.mjs';
 import { syncAdapters } from './adapter-sync.mjs';
 import { runOpenspec } from './openspec-cli.mjs';
+import { readSelection, recordSelectionIfAbsent, toolFor } from './tools.mjs';
+
+const LEGACY_OPENSPEC_TOOLS = 'cursor,github-copilot,claude';
 
 const STATE_FILES = [
   'team.md',
@@ -33,16 +36,25 @@ function syncOptions(options) {
   return { force: Boolean(options.force), replace: options.replace || [] };
 }
 
+/**
+ * Install the factory. `options.selection` is the resolved tool list (`{ tools, source }`) for a
+ * new project. An existing project keeps the selection it recorded; one with none keeps the
+ * legacy layout until `idefactory tools set` records one.
+ */
 export function initProject(project, options = {}) {
   if (options.dryRun) {
-    const sync = syncAdapters(project, { command: 'init', ...syncOptions(options), dryRun: true });
-    return { created: plannedState(project), sync };
+    const effective = effectiveSelection(project, options.selection);
+    const sync = syncAdapters(project, { command: 'init', ...syncOptions(options), dryRun: true, selection: effective });
+    return { created: plannedState(project), sync, selection: effective };
   }
   fs.mkdirSync(project, { recursive: true });
+  const isNew = !fs.existsSync(path.join(project, '.factory', 'team.md'));
   const created = writeState(project, options);
-  const sync = syncAdapters(project, { command: 'init', ...syncOptions(options) });
+  if (isNew && options.selection) recordSelectionIfAbsent(project, options.selection.tools);
+  const effective = readSelection(project);
+  const sync = syncAdapters(project, { command: 'init', ...syncOptions(options), selection: effective });
   ensureWorkScaffold(project);
-  if (options.withOpenspec) ensureOpenspec(project, options.env || process.env);
+  if (options.withOpenspec) ensureOpenspec(project, options.env || process.env, effective);
   if (options.withBacklog) {
     // Deprecated: Backlog.md is no longer required. Kept for one release as a no-op hint.
     created.push('(deprecated --with-backlog ignored; use .factory/work)');
@@ -50,8 +62,15 @@ export function initProject(project, options = {}) {
   if (writeConsumerWorkflowIfAbsent(project).created) {
     created.push(CONSUMER_WORKFLOW_RELATIVE);
   }
-  ledger(project, 'init', { created, adapters: sync.report.summary });
-  return { created, sync };
+  ledger(project, 'init', { created, adapters: sync.report.summary, tools: effective ?? null });
+  return { created, sync, selection: effective };
+}
+
+function effectiveSelection(project, selection) {
+  const recorded = readSelection(project);
+  if (recorded !== undefined) return recorded;
+  if (fs.existsSync(path.join(project, '.factory', 'team.md'))) return undefined;
+  return selection ? selection.tools : undefined;
 }
 
 export function upgradeProject(project, options = {}) {
@@ -117,12 +136,18 @@ function ensureWorkScaffold(project) {
   writeIfMissing(path.join(project, '.factory', 'attempts', '.gitkeep'), '');
 }
 
-function ensureOpenspec(project, env) {
+export function openspecToolsFor(selection) {
+  if (selection === undefined) return LEGACY_OPENSPEC_TOOLS;
+  if (selection.length === 0) return 'none';
+  return selection.map((id) => toolFor(id).openspec).join(',');
+}
+
+function ensureOpenspec(project, env, selection) {
   if (fs.existsSync(path.join(project, 'openspec', 'config.yaml'))) return;
   try {
     runOpenspec(project, [
       'init',
-      '--tools', 'cursor,github-copilot,claude',
+      '--tools', openspecToolsFor(selection),
       '--no-copilot-cloud',
       '--no-animation',
     ], env);
