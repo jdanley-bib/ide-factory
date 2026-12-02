@@ -11,8 +11,6 @@ import {
 } from './finalization-recovery.mjs';
 import { hasActiveLockout } from './govern.mjs';
 import { halted, ledger, readText } from './layout.mjs';
-import { requiredTestKinds } from './red-evidence.mjs';
-import { redSatisfaction } from './red-exceptions.mjs';
 import { assertMethodAccepted } from './red-method.mjs';
 import {
   assertPassingCliSecurityEvidence,
@@ -119,7 +117,6 @@ export function completeWorkItem(project, change, taskId, attemptId, options = {
   const { sourceRevision } = assertChecksPassed(project, attempt, requiredChecks, {
     allowDirtyWorktree: Boolean(resumeJournal),
     expectedSourceRevision: resumeJournal?.sourceRevision,
-    taskType: item.factory?.taskType,
   });
   assertPassingCliSecurityEvidence(project, attempt, item);
 
@@ -199,26 +196,12 @@ function assertChecksPassed(project, attempt, required, options = {}) {
     requireCleanWorktree: !options.allowDirtyWorktree,
   }).map((entry) => entry.reason);
 
-  const taskType = options.taskType === 'lightweight' ? 'lightweight' : 'code';
-  let redFailures = 0;
-  if (taskType === 'code') {
-    for (const kind of requiredTestKinds(required)) {
-      if (redSatisfaction(project, attempt, kind) === 'missing') {
-        const route = attempt.state === 'accepted'
-          ? `; this attempt is accepted, so recover with idefactory attempt reopen ${attempt.id} --kind ${kind} --for method|exception --by <id> --reason "text"`
-          : '';
-        failures.push(`complete requires a recorded failing CLI red or red exception for: ${kind}${route}`);
-        redFailures += 1;
-      }
-    }
-  }
   const unmetContext = { change: attempt.change, task: attempt.taskId, attemptId: attempt.id };
-  const unmetCode = redFailures > 0 && redFailures === failures.length ? 'red-missing' : 'completion-unmet';
-  if (failures.length === 1) throw new BlockedError(failures[0], unmetCode, unmetContext);
+  if (failures.length === 1) throw new BlockedError(failures[0], 'completion-unmet', unmetContext);
   if (failures.length > 1) {
     throw new BlockedError(
       `complete has ${failures.length} unmet requirements:\n${failures.map((line) => `- ${line}`).join('\n')}`,
-      unmetCode,
+      'completion-unmet',
       unmetContext,
     );
   }

@@ -18,14 +18,12 @@ import {
 import { runtimeTool } from './tools.mjs';
 import { describeHold, getWorkItem, isHeld, updateWorkItem } from './work.mjs';
 import { hasAnyFailingRed, retryKey } from './red-evidence.mjs';
-import { redSatisfaction } from './red-exceptions.mjs';
 import { assertMethodAccepted, hasMethodRecord } from './red-method.mjs';
 import { resolveGitBinding } from './verification-evidence.mjs';
 import {
   MISSING_RECORD_PREFIX,
   assertNoRequirementProblems,
   missingCheckReasons,
-  redKindsFor,
 } from './required-checks.mjs';
 
 export const ATTEMPT_STATES = [
@@ -404,16 +402,6 @@ function validateEvidence(project, attempt, nextState, evidence) {
       );
     }
   }
-  if (nextState === 'verifying') {
-    const item = getWorkItem(project, attempt.change, attempt.taskId);
-    const missing = redKindsFor(project, item)
-      .filter((kind) => redSatisfaction(project, attempt, kind) === 'missing');
-    if (missing.length) {
-      throw new Error(
-        `verifying requires a recorded failing CLI red for: ${missing.join(', ')} (or a red exception)`,
-      );
-    }
-  }
   if (nextState === 'awaiting-review' && attempt.state === 'verifying') {
     const item = getWorkItem(project, attempt.change, attempt.taskId);
     if (requiresSecurityStage(item)) {
@@ -428,25 +416,15 @@ function validateEvidence(project, attempt, nextState, evidence) {
   ) {
     const item = getWorkItem(project, attempt.change, attempt.taskId);
     const missing = item ? missingCheckReasons(project, attempt, item) : [];
-    const missingReds = item
-      ? redKindsFor(project, item).filter((kind) => redSatisfaction(project, attempt, kind) === 'missing')
-      : [];
-    if (missing.length || missingReds.length) {
-      const parts = [];
-      if (missing.length) {
-        const named = missing.map((entry) => entry.kind).join(', ');
-        const reasons = missing
-          .filter((entry) => !entry.reason.startsWith(MISSING_RECORD_PREFIX))
-          .map((entry) => `${entry.kind}: ${entry.reason}`);
-        const detail = reasons.length ? ` (${reasons.join('; ')})` : '';
-        parts.push(`awaiting-review requires passing check evidence for: ${named}${detail}`);
-      }
-      if (missingReds.length) {
-        parts.push(`awaiting-review requires a recorded failing CLI red for: ${missingReds.join(', ')} (or a red exception)`);
-      }
+    if (missing.length) {
+      const named = missing.map((entry) => entry.kind).join(', ');
+      const reasons = missing
+        .filter((entry) => !entry.reason.startsWith(MISSING_RECORD_PREFIX))
+        .map((entry) => `${entry.kind}: ${entry.reason}`);
+      const detail = reasons.length ? ` (${reasons.join('; ')})` : '';
       throw new BlockedError(
-        parts.join('; '),
-        classifyHandoffRefusal({ unpassed: missing, missingReds }),
+        `awaiting-review requires passing check evidence for: ${named}${detail}`,
+        classifyHandoffRefusal({ unpassed: missing }),
         { change: attempt.change, task: attempt.taskId, attemptId: attempt.id },
       );
     }
