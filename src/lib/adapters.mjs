@@ -500,6 +500,21 @@ function planFile(project, item, manifest, history) {
   };
 }
 
+/** Command extensions that no selected tool has a command file for. */
+function unusedCommandExtensions(project, renderOptions) {
+  const selection = 'selection' in renderOptions ? renderOptions.selection : readSelection(project);
+  if (layoutFor(selection).commands.length > 0) return [];
+  const unused = [];
+  for (const command of COMMANDS) {
+    if (!extensionSection(project, 'commands', command.name)) continue;
+    unused.push({
+      path: `${EXTENSIONS_DIR}/commands/${command.name}.md`,
+      applies: `${EXTENSIONS_DIR}/skills/${command.name}.md`,
+    });
+  }
+  return unused;
+}
+
 /**
  * Classify every generated file without writing anything.
  * @param {string} project
@@ -530,7 +545,7 @@ export function planAdapters(project, options = {}) {
   };
   for (const key of Object.keys(manifest.files).sort()) consider(key, 'manifest');
   for (const key of Object.keys(history.files).sort()) consider(key, 'history');
-  return { files, orphans, drop, manifest };
+  return { files, orphans, drop, manifest, unusedExtensions: unusedCommandExtensions(project, renderOptions) };
 }
 
 const COUNT_KEYS = ['current', 'updated', 'created', 'modified', 'preserved', 'replaced', 'pinned', 'malformed'];

@@ -54,6 +54,7 @@ function buildReport(plan, staged, run, backups, notes, command, dryRun) {
     notes,
     files,
     orphans,
+    unusedExtensions: plan.unusedExtensions || [],
     exitCode,
   };
 }
@@ -105,6 +106,9 @@ export function formatReport(report) {
   }
   for (const orphan of report.orphans) {
     lines.push(`  ${'orphan'.padEnd(9)} ${orphan.path} (a past release generated this path; left in place)`);
+  }
+  for (const unused of report.unusedExtensions || []) {
+    lines.push(`  ${'unused'.padEnd(9)} ${unused.path} (no selected tool has a command file; the skill extension ${unused.applies} applies instead)`);
   }
   for (const note of report.notes) lines.push(`note: ${note}`);
   if (summary.preserved > 0) {
