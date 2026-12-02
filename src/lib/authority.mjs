@@ -38,6 +38,7 @@ export const AUTHORITY = Object.freeze({
   'do-the-step': gate('agent', 'none', 'do the next packet step', { actor: 'implementing-agent' }),
   'start-new-attempt': gate('agent', 'none', 'start a new attempt on a rejected item', { actor: 'implementing-agent' }),
   'retry-transition': gate('agent', 'none', 'repeat the review handoff after its cause is cleared', { actor: 'implementing-agent' }),
+  'retry-with-evidence-file': gate('agent', 'none', 'repeat a transition with a corrected evidence file', { actor: 'implementing-agent' }),
   'run-verify': gate('agent', 'none', 'run verification checks', { actor: 'implementing-agent' }),
   'propose-method': gate('agent', 'none', 'propose a no-red method', { actor: 'implementing-agent' }),
   'propose-already-satisfied': gate('agent', 'none', 'propose an already-satisfied method from a vacuous red', { actor: 'implementing-agent' }),
@@ -46,6 +47,7 @@ export const AUTHORITY = Object.freeze({
 
   'show-requirements': gate('agent', 'none', 'read the resolved requirement set', { actor: 'tooling' }),
   'verify-status': gate('agent', 'none', 'read verification status', { actor: 'tooling' }),
+  'preflight-transition': gate('agent', 'none', 'check a proposed transition and its evidence without changing anything', { actor: 'tooling' }),
   'check-authorization': gate('agent', 'none', 'read whether an action is authorized', { actor: 'tooling' }),
   'sync-tasks': gate('agent', 'none', 'sync tasks.md into the work queue', { actor: 'tooling' }),
   'plan-reconciliation': gate('agent', 'none', 'plan a task reconciliation without applying it', { actor: 'tooling' }),

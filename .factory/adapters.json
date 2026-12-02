@@ -3,13 +3,13 @@
   "tool": "0.2.0",
   "files": {
     ".agents/skills/factory-build/SKILL.md": {
-      "digest": "46a6224611180e106c931578d1b46a29d0120005f4ce0f858f0464038048c0f9"
+      "digest": "c79c44832d9442ea806c0ec00fc0b802d524925ab393ab417745d8601f3a4923"
     },
     ".agents/skills/factory-cloud/SKILL.md": {
-      "digest": "ef3f292f9ca380ac58a7361be7fedc58f757eee6786f0a6242ef678d08611a29"
+      "digest": "3108be99687fb1015432c62816eaa30062dfad6681bb8d458c43b6b1de022e22"
     },
     ".agents/skills/factory-coordinator/SKILL.md": {
-      "digest": "cd6d60a6680a174a62f4dd08ce13f8bc2135b4add726398debc0e073cfc215ae"
+      "digest": "ef3c0de1bfb0d4db7f31a6b51c4eccbf4d13c17e27a7fa78b2b21a844e584775"
     },
     ".agents/skills/factory-debug/SKILL.md": {
       "digest": "737f6f6b8c06c5d200653c9a57614ae1f66c78bc32f7a6d89fd5b61b0289c78a"
@@ -18,25 +18,25 @@
       "digest": "0719f8ecb60c700fb15cfe9e111b2e72984d2b2cc4016a701acde5419918bee2"
     },
     ".agents/skills/factory-governance/SKILL.md": {
-      "digest": "0452c63ac42c070d6eec21038257d23a58936cc90b46487397ca600d8e69ca62"
+      "digest": "3bb86a52b4f939a350e39815c2f199c8cd9a64f3a96881ad96c3bd970816b8f4"
     },
     ".agents/skills/factory-openspec/SKILL.md": {
-      "digest": "ebee3dc9ca6b73235edb372f7a9032308be6d3b61a7047b76fd15afaedd7645e"
+      "digest": "66d7248f5b421e0678bf5654b633345f402fb2320ee887c2b9733505c12f1b76"
     },
     ".agents/skills/factory-plan/SKILL.md": {
-      "digest": "d2231d714f5799e769173a7eb9adc72a75c98f0f91646e6fcea016b1cc2b1f94"
+      "digest": "b059c16495da1377cf955e043986349100453c37f533410c001d8a0299eb72dd"
     },
     ".agents/skills/factory-review/SKILL.md": {
-      "digest": "1333c11969066b6730d2e9bedf05a2bbb882e746e0dd9e93d37fd12331a3d841"
+      "digest": "97bcb322405251441f6e0246aa725ba3c02eb88a6ffdbcd0a5e7b0ecc4c72b6c"
     },
     ".agents/skills/factory-run/SKILL.md": {
-      "digest": "6732d0a2f6dc1f6cf91f6a1fcae60a4f91cde50b9bb63ce6b0de42e7d01a0d76"
+      "digest": "388642b9bf133d4e00c5ff543f7772ca2924e2a66c8024709cbef024c72875d8"
     },
     ".agents/skills/factory-setup/SKILL.md": {
       "digest": "7e633946a411b0ba9de8ec7624166294931495151d28d3bcea9faa3284ce055c"
     },
     ".agents/skills/factory-status/SKILL.md": {
-      "digest": "9c9790b43371cca35be436cc74a2cbdeb3890bb5c15e4e358acb7091f11d2c69"
+      "digest": "95e675421e0c0a03c8228320873d02580c9d119e10f8418206ba508b1adb15e0"
     },
     ".agents/skills/factory-tdd/SKILL.md": {
       "digest": "fb97cd2ce9c18a33a6bfeefe42e6731595c1c0130c7bfc955aa8230057a514e1"
@@ -66,13 +66,13 @@
       "digest": "c9be810c358414a1aba11bb56a0b1f94f348aea0930634fcb72f41b7a82ad2d0"
     },
     ".claude/skills/factory-build/SKILL.md": {
-      "digest": "46a6224611180e106c931578d1b46a29d0120005f4ce0f858f0464038048c0f9"
+      "digest": "c79c44832d9442ea806c0ec00fc0b802d524925ab393ab417745d8601f3a4923"
     },
     ".claude/skills/factory-cloud/SKILL.md": {
-      "digest": "ef3f292f9ca380ac58a7361be7fedc58f757eee6786f0a6242ef678d08611a29"
+      "digest": "3108be99687fb1015432c62816eaa30062dfad6681bb8d458c43b6b1de022e22"
     },
     ".claude/skills/factory-coordinator/SKILL.md": {
-      "digest": "cd6d60a6680a174a62f4dd08ce13f8bc2135b4add726398debc0e073cfc215ae"
+      "digest": "ef3c0de1bfb0d4db7f31a6b51c4eccbf4d13c17e27a7fa78b2b21a844e584775"
     },
     ".claude/skills/factory-debug/SKILL.md": {
       "digest": "737f6f6b8c06c5d200653c9a57614ae1f66c78bc32f7a6d89fd5b61b0289c78a"
@@ -81,25 +81,25 @@
       "digest": "0719f8ecb60c700fb15cfe9e111b2e72984d2b2cc4016a701acde5419918bee2"
     },
     ".claude/skills/factory-governance/SKILL.md": {
-      "digest": "0452c63ac42c070d6eec21038257d23a58936cc90b46487397ca600d8e69ca62"
+      "digest": "3bb86a52b4f939a350e39815c2f199c8cd9a64f3a96881ad96c3bd970816b8f4"
     },
     ".claude/skills/factory-openspec/SKILL.md": {
-      "digest": "ebee3dc9ca6b73235edb372f7a9032308be6d3b61a7047b76fd15afaedd7645e"
+      "digest": "66d7248f5b421e0678bf5654b633345f402fb2320ee887c2b9733505c12f1b76"
     },
     ".claude/skills/factory-plan/SKILL.md": {
-      "digest": "d2231d714f5799e769173a7eb9adc72a75c98f0f91646e6fcea016b1cc2b1f94"
+      "digest": "b059c16495da1377cf955e043986349100453c37f533410c001d8a0299eb72dd"
     },
     ".claude/skills/factory-review/SKILL.md": {
-      "digest": "1333c11969066b6730d2e9bedf05a2bbb882e746e0dd9e93d37fd12331a3d841"
+      "digest": "97bcb322405251441f6e0246aa725ba3c02eb88a6ffdbcd0a5e7b0ecc4c72b6c"
     },
     ".claude/skills/factory-run/SKILL.md": {
-      "digest": "6732d0a2f6dc1f6cf91f6a1fcae60a4f91cde50b9bb63ce6b0de42e7d01a0d76"
+      "digest": "388642b9bf133d4e00c5ff543f7772ca2924e2a66c8024709cbef024c72875d8"
     },
     ".claude/skills/factory-setup/SKILL.md": {
       "digest": "7e633946a411b0ba9de8ec7624166294931495151d28d3bcea9faa3284ce055c"
     },
     ".claude/skills/factory-status/SKILL.md": {
-      "digest": "9c9790b43371cca35be436cc74a2cbdeb3890bb5c15e4e358acb7091f11d2c69"
+      "digest": "95e675421e0c0a03c8228320873d02580c9d119e10f8418206ba508b1adb15e0"
     },
     ".claude/skills/factory-tdd/SKILL.md": {
       "digest": "fb97cd2ce9c18a33a6bfeefe42e6731595c1c0130c7bfc955aa8230057a514e1"
@@ -108,16 +108,16 @@
       "digest": "7176ff8a1f9c24b6a5ce326c60714a1428f7c19a85c595821e58c52cda290962"
     },
     ".cline/rules/factory.md": {
-      "digest": "9b034bc3eff62a3931173a82036a5b9b0f676eb817b62cdb1d2bb7d954ae3ac5"
+      "digest": "88d7e72924aec92f4ca15dc8351108c3a1498101b55892a5e95aa1f15d257572"
     },
     ".cline/skills/factory-build/SKILL.md": {
-      "digest": "46a6224611180e106c931578d1b46a29d0120005f4ce0f858f0464038048c0f9"
+      "digest": "c79c44832d9442ea806c0ec00fc0b802d524925ab393ab417745d8601f3a4923"
     },
     ".cline/skills/factory-cloud/SKILL.md": {
-      "digest": "ef3f292f9ca380ac58a7361be7fedc58f757eee6786f0a6242ef678d08611a29"
+      "digest": "3108be99687fb1015432c62816eaa30062dfad6681bb8d458c43b6b1de022e22"
     },
     ".cline/skills/factory-coordinator/SKILL.md": {
-      "digest": "cd6d60a6680a174a62f4dd08ce13f8bc2135b4add726398debc0e073cfc215ae"
+      "digest": "ef3c0de1bfb0d4db7f31a6b51c4eccbf4d13c17e27a7fa78b2b21a844e584775"
     },
     ".cline/skills/factory-debug/SKILL.md": {
       "digest": "737f6f6b8c06c5d200653c9a57614ae1f66c78bc32f7a6d89fd5b61b0289c78a"
@@ -126,25 +126,25 @@
       "digest": "0719f8ecb60c700fb15cfe9e111b2e72984d2b2cc4016a701acde5419918bee2"
     },
     ".cline/skills/factory-governance/SKILL.md": {
-      "digest": "0452c63ac42c070d6eec21038257d23a58936cc90b46487397ca600d8e69ca62"
+      "digest": "3bb86a52b4f939a350e39815c2f199c8cd9a64f3a96881ad96c3bd970816b8f4"
     },
     ".cline/skills/factory-openspec/SKILL.md": {
-      "digest": "ebee3dc9ca6b73235edb372f7a9032308be6d3b61a7047b76fd15afaedd7645e"
+      "digest": "66d7248f5b421e0678bf5654b633345f402fb2320ee887c2b9733505c12f1b76"
     },
     ".cline/skills/factory-plan/SKILL.md": {
-      "digest": "d2231d714f5799e769173a7eb9adc72a75c98f0f91646e6fcea016b1cc2b1f94"
+      "digest": "b059c16495da1377cf955e043986349100453c37f533410c001d8a0299eb72dd"
     },
     ".cline/skills/factory-review/SKILL.md": {
-      "digest": "1333c11969066b6730d2e9bedf05a2bbb882e746e0dd9e93d37fd12331a3d841"
+      "digest": "97bcb322405251441f6e0246aa725ba3c02eb88a6ffdbcd0a5e7b0ecc4c72b6c"
     },
     ".cline/skills/factory-run/SKILL.md": {
-      "digest": "6732d0a2f6dc1f6cf91f6a1fcae60a4f91cde50b9bb63ce6b0de42e7d01a0d76"
+      "digest": "388642b9bf133d4e00c5ff543f7772ca2924e2a66c8024709cbef024c72875d8"
     },
     ".cline/skills/factory-setup/SKILL.md": {
       "digest": "7e633946a411b0ba9de8ec7624166294931495151d28d3bcea9faa3284ce055c"
     },
     ".cline/skills/factory-status/SKILL.md": {
-      "digest": "9c9790b43371cca35be436cc74a2cbdeb3890bb5c15e4e358acb7091f11d2c69"
+      "digest": "95e675421e0c0a03c8228320873d02580c9d119e10f8418206ba508b1adb15e0"
     },
     ".cline/skills/factory-tdd/SKILL.md": {
       "digest": "fb97cd2ce9c18a33a6bfeefe42e6731595c1c0130c7bfc955aa8230057a514e1"
@@ -195,16 +195,16 @@
       "digest": "c9be810c358414a1aba11bb56a0b1f94f348aea0930634fcb72f41b7a82ad2d0"
     },
     ".cursor/rules/factory.mdc": {
-      "digest": "82a6f8db95e0edde4e95fcffa7f73c5d1b05ca38216fb4754a2202a2741cec21"
+      "digest": "c4ef1e3554a6815d0a3843d32bfd190ce71ef69d2cd256f77a2a8aeb7dca65ed"
     },
     ".cursor/skills/factory-build/SKILL.md": {
-      "digest": "46a6224611180e106c931578d1b46a29d0120005f4ce0f858f0464038048c0f9"
+      "digest": "c79c44832d9442ea806c0ec00fc0b802d524925ab393ab417745d8601f3a4923"
     },
     ".cursor/skills/factory-cloud/SKILL.md": {
-      "digest": "ef3f292f9ca380ac58a7361be7fedc58f757eee6786f0a6242ef678d08611a29"
+      "digest": "3108be99687fb1015432c62816eaa30062dfad6681bb8d458c43b6b1de022e22"
     },
     ".cursor/skills/factory-coordinator/SKILL.md": {
-      "digest": "cd6d60a6680a174a62f4dd08ce13f8bc2135b4add726398debc0e073cfc215ae"
+      "digest": "ef3c0de1bfb0d4db7f31a6b51c4eccbf4d13c17e27a7fa78b2b21a844e584775"
     },
     ".cursor/skills/factory-debug/SKILL.md": {
       "digest": "737f6f6b8c06c5d200653c9a57614ae1f66c78bc32f7a6d89fd5b61b0289c78a"
@@ -213,25 +213,25 @@
       "digest": "0719f8ecb60c700fb15cfe9e111b2e72984d2b2cc4016a701acde5419918bee2"
     },
     ".cursor/skills/factory-governance/SKILL.md": {
-      "digest": "0452c63ac42c070d6eec21038257d23a58936cc90b46487397ca600d8e69ca62"
+      "digest": "3bb86a52b4f939a350e39815c2f199c8cd9a64f3a96881ad96c3bd970816b8f4"
     },
     ".cursor/skills/factory-openspec/SKILL.md": {
-      "digest": "ebee3dc9ca6b73235edb372f7a9032308be6d3b61a7047b76fd15afaedd7645e"
+      "digest": "66d7248f5b421e0678bf5654b633345f402fb2320ee887c2b9733505c12f1b76"
     },
     ".cursor/skills/factory-plan/SKILL.md": {
-      "digest": "d2231d714f5799e769173a7eb9adc72a75c98f0f91646e6fcea016b1cc2b1f94"
+      "digest": "b059c16495da1377cf955e043986349100453c37f533410c001d8a0299eb72dd"
     },
     ".cursor/skills/factory-review/SKILL.md": {
-      "digest": "1333c11969066b6730d2e9bedf05a2bbb882e746e0dd9e93d37fd12331a3d841"
+      "digest": "97bcb322405251441f6e0246aa725ba3c02eb88a6ffdbcd0a5e7b0ecc4c72b6c"
     },
     ".cursor/skills/factory-run/SKILL.md": {
-      "digest": "6732d0a2f6dc1f6cf91f6a1fcae60a4f91cde50b9bb63ce6b0de42e7d01a0d76"
+      "digest": "388642b9bf133d4e00c5ff543f7772ca2924e2a66c8024709cbef024c72875d8"
     },
     ".cursor/skills/factory-setup/SKILL.md": {
       "digest": "7e633946a411b0ba9de8ec7624166294931495151d28d3bcea9faa3284ce055c"
     },
     ".cursor/skills/factory-status/SKILL.md": {
-      "digest": "9c9790b43371cca35be436cc74a2cbdeb3890bb5c15e4e358acb7091f11d2c69"
+      "digest": "95e675421e0c0a03c8228320873d02580c9d119e10f8418206ba508b1adb15e0"
     },
     ".cursor/skills/factory-tdd/SKILL.md": {
       "digest": "fb97cd2ce9c18a33a6bfeefe42e6731595c1c0130c7bfc955aa8230057a514e1"
@@ -240,7 +240,7 @@
       "digest": "7176ff8a1f9c24b6a5ce326c60714a1428f7c19a85c595821e58c52cda290962"
     },
     ".github/agents/factory.agent.md": {
-      "digest": "81fbca2350e21e773a7d707d1ae732c54bad731d862e84f68365726272ae944a"
+      "digest": "cff2accdfba76aca787c985756fcbaf34c15a8ad99a5811df0b5b8f9da0ed1d9"
     },
     ".github/copilot-instructions.md#section": {
       "digest": "e2a57ab24fd2298c72cabfaa282549d2461878206c6f66da19a729f100e214a4"
@@ -267,13 +267,13 @@
       "digest": "f79bcaa6c90b43aec9c28f221bfbf4ba344868ae6ab71bcfba03a4bef3b2a0b6"
     },
     ".github/skills/factory-build/SKILL.md": {
-      "digest": "46a6224611180e106c931578d1b46a29d0120005f4ce0f858f0464038048c0f9"
+      "digest": "c79c44832d9442ea806c0ec00fc0b802d524925ab393ab417745d8601f3a4923"
     },
     ".github/skills/factory-cloud/SKILL.md": {
-      "digest": "ef3f292f9ca380ac58a7361be7fedc58f757eee6786f0a6242ef678d08611a29"
+      "digest": "3108be99687fb1015432c62816eaa30062dfad6681bb8d458c43b6b1de022e22"
     },
     ".github/skills/factory-coordinator/SKILL.md": {
-      "digest": "cd6d60a6680a174a62f4dd08ce13f8bc2135b4add726398debc0e073cfc215ae"
+      "digest": "ef3c0de1bfb0d4db7f31a6b51c4eccbf4d13c17e27a7fa78b2b21a844e584775"
     },
     ".github/skills/factory-debug/SKILL.md": {
       "digest": "737f6f6b8c06c5d200653c9a57614ae1f66c78bc32f7a6d89fd5b61b0289c78a"
@@ -282,25 +282,25 @@
       "digest": "0719f8ecb60c700fb15cfe9e111b2e72984d2b2cc4016a701acde5419918bee2"
     },
     ".github/skills/factory-governance/SKILL.md": {
-      "digest": "0452c63ac42c070d6eec21038257d23a58936cc90b46487397ca600d8e69ca62"
+      "digest": "3bb86a52b4f939a350e39815c2f199c8cd9a64f3a96881ad96c3bd970816b8f4"
     },
     ".github/skills/factory-openspec/SKILL.md": {
-      "digest": "ebee3dc9ca6b73235edb372f7a9032308be6d3b61a7047b76fd15afaedd7645e"
+      "digest": "66d7248f5b421e0678bf5654b633345f402fb2320ee887c2b9733505c12f1b76"
     },
     ".github/skills/factory-plan/SKILL.md": {
-      "digest": "d2231d714f5799e769173a7eb9adc72a75c98f0f91646e6fcea016b1cc2b1f94"
+      "digest": "b059c16495da1377cf955e043986349100453c37f533410c001d8a0299eb72dd"
     },
     ".github/skills/factory-review/SKILL.md": {
-      "digest": "1333c11969066b6730d2e9bedf05a2bbb882e746e0dd9e93d37fd12331a3d841"
+      "digest": "97bcb322405251441f6e0246aa725ba3c02eb88a6ffdbcd0a5e7b0ecc4c72b6c"
     },
     ".github/skills/factory-run/SKILL.md": {
-      "digest": "6732d0a2f6dc1f6cf91f6a1fcae60a4f91cde50b9bb63ce6b0de42e7d01a0d76"
+      "digest": "388642b9bf133d4e00c5ff543f7772ca2924e2a66c8024709cbef024c72875d8"
     },
     ".github/skills/factory-setup/SKILL.md": {
       "digest": "7e633946a411b0ba9de8ec7624166294931495151d28d3bcea9faa3284ce055c"
     },
     ".github/skills/factory-status/SKILL.md": {
-      "digest": "9c9790b43371cca35be436cc74a2cbdeb3890bb5c15e4e358acb7091f11d2c69"
+      "digest": "95e675421e0c0a03c8228320873d02580c9d119e10f8418206ba508b1adb15e0"
     },
     ".github/skills/factory-tdd/SKILL.md": {
       "digest": "fb97cd2ce9c18a33a6bfeefe42e6731595c1c0130c7bfc955aa8230057a514e1"

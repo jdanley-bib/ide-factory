@@ -24,6 +24,7 @@ import { capturePullRequestComments, commentOnPullRequest, openPullRequest } fro
 import { mapsFromSequence, setupProject, setupReadinessErrors, setupStopGaps, setupStopMessage } from './setup.mjs';
 import { LOCKOUT_CREATE_USAGE, LOCKOUT_RESOLVE_USAGE } from './usage-lines.mjs';
 import { TRANSITION_USAGE, readTransitionEvidence } from './evidence-input.mjs';
+import { preflightTransition } from './transition-preflight.mjs';
 import { reopenAttempt } from './attempt-reopen.mjs';
 import { applyReconciliation, buildReconciliationPlan, renderPlanText } from './reconcile.mjs';
 import { describeDrift } from './reconcile-diff.mjs';
@@ -159,6 +160,7 @@ function blockedScope(commandKey, parsed) {
     scope.attemptId = typeof parsed.flags.attempt === 'string' ? parsed.flags.attempt : undefined;
   } else if (commandKey === 'attempt transition') {
     scope.attemptId = parsed.rest[1];
+    scope.targetState = parsed.rest[2];
   } else if (commandKey === 'sync-tasks') {
     scope.change = parsed.rest[0];
   } else {
@@ -541,10 +543,20 @@ async function dispatchCommand(cmd, ctx) {
 }
 
 function handleAttempt(project, parsed, env, out, cwd) {
-  if (halted(project) && parsed.rest[0] !== 'show') {
+  if (halted(project) && parsed.rest[0] !== 'show' && parsed.rest[0] !== 'preflight') {
     throw new Error('HALT file present. Factory commands are stopped. Remove it with idefactory resume.');
   }
   const sub = parsed.rest[0];
+  if (sub === 'preflight') {
+    const result = preflightTransition(project, {
+      attemptId: parsed.rest[1],
+      state: parsed.rest[2],
+      flags: parsed.flags,
+      cwd,
+    });
+    out(parsed.flags.json ? JSON.stringify(result.document, null, 2) : result.text);
+    return result.code;
+  }
   if (sub === 'start') {
     const change = parsed.rest[1];
     const taskId = parsed.rest[2];
