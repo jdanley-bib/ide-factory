@@ -22,6 +22,7 @@ const READ_ONLY = new Set([
   'requirements',
   'authorize',
   'autonomy report',
+  'insights',
   'setup detect',
   'init dry-run',
   'upgrade dry-run',

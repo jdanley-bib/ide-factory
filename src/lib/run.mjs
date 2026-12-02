@@ -6,6 +6,7 @@ import { completeWorkItem } from './complete.mjs';
 import { approve, createLockout, doctor, orphanAttemptLines, reject, resolveLockout, revokeApproval, status } from './govern.mjs';
 import { blockedReportForError, buildBlockedReport, nextLine, recordStop, resolveSetupStop } from './blocked-states.mjs';
 import { buildAutonomyReport, renderAutonomyText } from './autonomy.mjs';
+import { insightsReport, renderInsightsText } from './insights.mjs';
 import { authorizeRequest, renderAuthorizeText } from './authorize.mjs';
 import { buildStatusDocument } from './read-model.mjs';
 import { previewChecks } from './checks-preview.mjs';
@@ -281,6 +282,12 @@ async function dispatchCommand(cmd, ctx) {
         since: typeof parsed.flags.since === 'string' ? parsed.flags.since : (parsed.flags.since === true ? '' : undefined),
       });
       out(parsed.flags.json ? JSON.stringify(report, null, 2) : renderAutonomyText(report));
+      return 0;
+    }
+    case 'insights': {
+      if (parsed.rest.length > 0) throw new Error('Usage: idefactory insights [--change <name>] [--since <iso>] [--tool <id>] [--by <week|change|tool>] [--json]');
+      const report = insightsReport(project, parsed.flags);
+      out(parsed.flags.json ? JSON.stringify(report, null, 2) : renderInsightsText(report));
       return 0;
     }
     case 'requirements': {

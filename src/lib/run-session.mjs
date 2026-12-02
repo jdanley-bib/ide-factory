@@ -145,6 +145,7 @@ export function validateRunSession(session) {
     pendingStopCheck: session.pendingStopCheck ?? null,
     ...(session.stopContext ? { stopContext: session.stopContext } : {}),
     ...(session.testBaseline ? { testBaseline: session.testBaseline } : {}),
+    ...(typeof session.tool === 'string' ? { tool: session.tool } : {}),
     ...(session.hostTokens !== undefined ? { hostTokens: session.hostTokens } : {}),
     ...(session.hostCost !== undefined ? { hostCost: session.hostCost } : {}),
   };

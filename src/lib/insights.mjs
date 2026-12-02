@@ -1,9 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ATTEMPT_STATES, attemptsRoot } from './attempt.mjs';
+import { buildAutonomyReport, parseSince } from './autonomy.mjs';
 import { eventLogPath } from './event-log.mjs';
 import { readRunSession, runsDir } from './run-session.mjs';
-import { toolFor } from './tools.mjs';
+import { TOOL_IDS, toolFor } from './tools.mjs';
 
 export const INSIGHTS_SCHEMA_VERSION = 1;
 export const DEFAULT_IDLE_GAP_MINUTES = 30;
@@ -405,6 +406,7 @@ function interventionCounts(autonomy) {
     eventsRead: autonomy.eventsRead,
     measurementComplete: autonomy.measurementComplete,
     routineClean: autonomy.routineClean,
+    ...(autonomy.toolFilterApplied === false ? { toolFilterApplied: false } : {}),
   };
 }
 
@@ -470,29 +472,280 @@ export function computeMetrics(records, { idleGapMinutes = DEFAULT_IDLE_GAP_MINU
   };
 }
 
+export const SCOPE_STATEMENT = 'This report covers what the factory recorded. It does not cover time spent in an IDE chat.';
+export const GROUP_KINDS = ['week', 'change', 'tool'];
+
+const CHANGE_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/**
+ * Validate the command's flags before anything is read. A bad value throws, so the command
+ * exits non-zero without writing.
+ *
+ * @param {Record<string, string|boolean>} flags
+ */
+export function resolveInsightsOptions(flags = {}) {
+  const options = {};
+  if (flags.change !== undefined) {
+    if (typeof flags.change !== 'string' || !CHANGE_NAME.test(flags.change)) {
+      throw new Error('--change must be an OpenSpec change name');
+    }
+    options.change = flags.change;
+  }
+  if (flags.since !== undefined) {
+    parseSince(typeof flags.since === 'string' ? flags.since : '');
+    options.since = flags.since;
+  }
+  if (flags.tool !== undefined) {
+    const value = typeof flags.tool === 'string' ? flags.tool.trim() : '';
+    const tool = value === 'unknown' ? { id: 'unknown' } : toolFor(value);
+    if (!tool) {
+      throw new Error(`--tool must be a tool id. Valid ids: ${[...TOOL_IDS, 'unknown'].join(', ')} (cursor is an alias of grok-build).`);
+    }
+    options.tool = tool.id;
+  }
+  if (flags.by !== undefined) {
+    if (typeof flags.by !== 'string' || !GROUP_KINDS.includes(flags.by)) {
+      throw new Error(`--by must be one of: ${GROUP_KINDS.join(', ')}`);
+    }
+    options.by = flags.by;
+  }
+  return options;
+}
+
+/** The ISO 8601 week of a time in UTC, such as `2026-W45`. */
+export function isoWeekOf(ms) {
+  const date = new Date(ms);
+  const day = (date.getUTCDay() + 6) % 7;
+  const thursday = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() - day + 3);
+  const year = new Date(thursday).getUTCFullYear();
+  const dayOfYear = Math.floor((thursday - Date.UTC(year, 0, 1)) / 86_400_000) + 1;
+  return `${year}-W${String(Math.ceil(dayOfYear / 7)).padStart(2, '0')}`;
+}
+
+function inWindow(at, since) {
+  if (since === null) return true;
+  return at !== null && at >= since;
+}
+
+function selectRecords(records, options) {
+  const since = options.since === undefined ? null : parseSince(options.since);
+  const attemptTool = new Map(records.attempts.map((attempt) => [attempt.id, toolLabelOf(attempt)]));
+  const sessionTool = new Map(records.sessions.map((session) => [session.runId, toolLabelOf(session)]));
+  const eventTool = (event) => attemptTool.get(event.attemptId) ?? sessionTool.get(event.runId) ?? null;
+  const sameChange = (record) => options.change === undefined || record.change === options.change;
+  return {
+    attempts: records.attempts.filter((attempt) => sameChange(attempt)
+      && (options.tool === undefined || toolLabelOf(attempt) === options.tool)
+      && inWindow(stampOf(attempt.createdAt) ?? stampOf(attempt.history?.[0]?.at), since)),
+    sessions: records.sessions.filter((session) => sameChange(session)
+      && (options.tool === undefined || toolLabelOf(session) === options.tool)
+      && inWindow(stampOf(session.startedAt), since)),
+    events: records.events.filter((event) => sameChange(event)
+      && (options.tool === undefined || eventTool(event) === options.tool)
+      && inWindow(stampOf(event.time), since)),
+    eventTool,
+  };
+}
+
+function groupKeys(kind, selected) {
+  const week = (value) => {
+    const at = stampOf(value);
+    return at === null ? 'unknown' : isoWeekOf(at);
+  };
+  if (kind === 'week') {
+    return {
+      attempt: (attempt) => week(attempt.createdAt ?? attempt.history?.[0]?.at),
+      session: (session) => week(session.startedAt),
+      event: (event) => week(event.time),
+    };
+  }
+  if (kind === 'change') {
+    const change = (record) => (typeof record.change === 'string' ? record.change : 'unknown');
+    return { attempt: change, session: change, event: change };
+  }
+  return {
+    attempt: toolLabelOf,
+    session: toolLabelOf,
+    event: (event) => selected.eventTool(event),
+  };
+}
+
+function partition(kind, selected) {
+  const keys = groupKeys(kind, selected);
+  const groups = new Map();
+  const slot = (key) => {
+    if (!groups.has(key)) groups.set(key, { attempts: [], events: [], sessions: [] });
+    return groups.get(key);
+  };
+  for (const attempt of selected.attempts) slot(keys.attempt(attempt)).attempts.push(attempt);
+  for (const session of selected.sessions) slot(keys.session(session)).sessions.push(session);
+  for (const event of selected.events) {
+    const key = keys.event(event);
+    if (key !== null) slot(key).events.push(event);
+  }
+  return [...groups.entries()]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([key, group]) => ({ key, ...group }));
+}
+
 /**
  * The insights report over loaded records.
  *
  * @param {{ attempts: object[], events: object[], sessions: object[], unreadable: object, autonomy?: (range: object) => object|null }} records
- * @param {{ idleGapMinutes?: number, idleGapSource?: string, change?: string, since?: string }} [options]
+ * @param {{ idleGapMinutes?: number, idleGapSource?: string, change?: string, since?: string, tool?: string, by?: string }} [options]
  */
 export function buildInsights(records, options = {}) {
   const idleGapMinutes = options.idleGapMinutes ?? DEFAULT_IDLE_GAP_MINUTES;
-  const range = { change: options.change ?? null, since: options.since ?? null };
-  const autonomy = typeof records.autonomy === 'function'
-    ? records.autonomy({ change: options.change, since: options.since })
-    : null;
-  const metrics = computeMetrics(records, { idleGapMinutes, autonomy });
+  const selected = selectRecords(records, options);
+  const autonomyFor = (change) => (typeof records.autonomy === 'function'
+    ? records.autonomy({ change, since: options.since })
+    : null);
+  const intervention = (autonomy) => (autonomy && options.tool !== undefined ? { ...autonomy, toolFilterApplied: false } : autonomy);
+  let groups;
+  if (options.by === undefined) {
+    groups = [{ key: 'all', attempts: selected.attempts, events: selected.events, sessions: selected.sessions, autonomy: autonomyFor(options.change) }];
+  } else {
+    groups = partition(options.by, selected).map((group) => ({
+      ...group,
+      autonomy: options.by === 'change' && group.key !== 'unknown' ? autonomyFor(group.key) : null,
+    }));
+  }
+  const computed = groups.map((group) => ({
+    key: group.key,
+    ...computeMetrics(group, { idleGapMinutes, autonomy: intervention(group.autonomy) }),
+  }));
+  const found = selected.attempts.length + selected.events.length + selected.sessions.length;
+  const loaded = records.attempts.length + records.events.length + records.sessions.length;
+  const total = (field) => computed.reduce((sum, group) => sum + group.attempts[field], 0);
   return {
     schemaVersion: INSIGHTS_SCHEMA_VERSION,
-    range,
+    scope: SCOPE_STATEMENT,
+    range: {
+      change: options.change ?? null,
+      since: options.since ?? null,
+      tool: options.tool ?? null,
+      by: options.by ?? null,
+    },
     idleGapMinutes,
     idleGapSource: options.idleGapSource ?? 'default',
     coverage: {
-      attempts: { read: records.attempts.length, unreadable: records.unreadable.attempts, incomplete: metrics.attempts.incomplete },
-      events: { read: records.events.length, unreadable: records.unreadable.events },
-      sessions: { read: records.sessions.length, unreadable: records.unreadable.sessions },
+      attempts: { read: selected.attempts.length, unreadable: records.unreadable.attempts, incomplete: total('incomplete') },
+      events: { read: selected.events.length, unreadable: records.unreadable.events },
+      sessions: { read: selected.sessions.length, unreadable: records.unreadable.sessions },
     },
-    groups: [{ key: 'all', ...metrics }],
+    noRecords: found === 0,
+    ...(found === 0 ? { reason: loaded === 0 ? 'no records were found' : 'no records matched the filters' } : {}),
+    groups: computed,
   };
+}
+
+/** Read the records and build the report. Pure read: it writes nothing and appends no event. */
+export function insightsReport(project, flags = {}) {
+  const options = resolveInsightsOptions(flags);
+  const idle = readIdleGap(project);
+  const records = {
+    ...loadInsightRecords(project),
+    autonomy: (range) => buildAutonomyReport(project, range),
+  };
+  return buildInsights(records, { ...options, idleGapMinutes: idle.minutes, idleGapSource: idle.source });
+}
+
+/** A duration as `1h 05m`, `3m 05s`, or `12s`; `-` when there is none. */
+export function formatDuration(ms) {
+  if (ms === null || ms === undefined) return '-';
+  const seconds = Math.round(ms / 1000);
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const rest = seconds % 60;
+  if (hours > 0) return `${hours}h ${String(minutes).padStart(2, '0')}m`;
+  if (minutes > 0) return `${minutes}m ${String(rest).padStart(2, '0')}s`;
+  return `${rest}s`;
+}
+
+function describeStat(stat, format) {
+  const median = stat.medianMs !== undefined ? stat.medianMs : stat.median;
+  const p90 = stat.p90Ms !== undefined ? stat.p90Ms : stat.p90;
+  if (stat.n === 0) return 'n=0';
+  const shown = (value) => format(value);
+  return `n=${stat.n} median ${shown(median)} p90 ${p90 === null ? 'withheld (fewer than 5)' : shown(p90)}`;
+}
+
+const asDuration = (stat) => describeStat(stat, formatDuration);
+const asNumber = (stat) => describeStat(stat, (value) => String(value));
+
+function describeShare({ count, of, share: value }) {
+  return of === 0 ? 'n=0' : `${count} of ${of} (${Math.round(value * 1000) / 10}%)`;
+}
+
+function describeTally(counts) {
+  const rows = Object.entries(counts);
+  return rows.length === 0 ? 'none' : rows.map(([key, n]) => `${key}=${n}`).join(', ');
+}
+
+function describeUsage(usage) {
+  return usage.observable
+    ? `${usage.total} (source ${usage.source}, ${usage.sessions} sessions)`
+    : 'not observable';
+}
+
+function renderGroup(group, range) {
+  const lines = [];
+  const { attempts, flow, quality, verification, friction, cost } = group;
+  lines.push(`Attempts: ${attempts.total} (finalized ${attempts.finalized}, rejected ${attempts.rejected}, open ${attempts.open}, incomplete ${attempts.incomplete})`);
+  lines.push('Flow (elapsed and active time)');
+  for (const row of flow.states) {
+    lines.push(`  ${row.state}: elapsed ${asDuration(row.elapsed)}; active ${asDuration(row.active)}`);
+  }
+  lines.push(`  planned to finalized: elapsed ${asDuration(flow.span.elapsed)}; active ${asDuration(flow.span.active)}`);
+  lines.push(`  open attempts: ${flow.open}`);
+  lines.push('Quality');
+  lines.push(`  attempts per task: tasks=${quality.attemptsPerTask.tasks}, ${asNumber(quality.attemptsPerTask)}`);
+  lines.push(`  tasks needing more than one attempt: ${describeShare(quality.tasksNeedingMoreThanOneAttempt)}`);
+  lines.push(`  reviewed attempts rejected: ${describeShare(quality.reviewRejection)}`);
+  lines.push(`  attempts whose first verification passed: ${describeShare(quality.firstPassVerification)}`);
+  lines.push(`  failing test to first passing verification: elapsed ${asDuration(quality.redToFirstPass.elapsed)}; active ${asDuration(quality.redToFirstPass.active)}`);
+  lines.push('Verification');
+  lines.push(`  runs: ${verification.runs} over ${verification.attempts} attempts (failed ${verification.failed}, timed out ${verification.timedOut})`);
+  lines.push(`  runs per attempt: ${asNumber(verification.perAttempt)}`);
+  lines.push(`  wall time: total ${formatDuration(verification.wall.totalMs)}; per run ${asDuration(verification.wall)}`);
+  lines.push('Friction (recorded events)');
+  lines.push(`  events read: ${friction.eventsRead}`);
+  lines.push(`  stops by invariant: ${describeTally(friction.stopsByInvariant)}`);
+  lines.push(`  stops by session reason: ${describeTally(friction.stopsBySessionReason)}`);
+  lines.push(`  red exceptions by type: ${describeTally(friction.redExceptionsByType)}`);
+  lines.push(`  red invalidations: ${friction.redInvalidations}; lockouts: ${friction.lockouts}; repoints: ${friction.repoints}; reopens: ${friction.reopens}`);
+  lines.push(`  unclassified failures by command: ${describeTally(friction.unclassifiedFailuresByCommand)}`);
+  if (friction.interventions) {
+    const { counts } = friction.interventions;
+    const suffix = friction.interventions.toolFilterApplied === false ? ' (change and since only; not filtered by tool)' : '';
+    lines.push(`  human interventions: ${counts.interventions} (${describeTally(counts.byCategory)})${suffix}`);
+    lines.push(`  handled without a human: ${counts.handled}; autonomous recoveries: ${counts.autonomousRecoveries}`);
+  } else {
+    lines.push(`  human interventions: not attributed${range.by ? ` by ${range.by}` : ''}`);
+  }
+  lines.push('Cost');
+  lines.push(`  run sessions: ${cost.sessions}`);
+  lines.push(`  agent steps: total ${cost.agentSteps.total}; per session ${asNumber(cost.agentSteps.perSession)}`);
+  lines.push(`  completed tasks: total ${cost.completedTasks.total}; per session ${asNumber(cost.completedTasks.perSession)}`);
+  lines.push(`  tokens: ${describeUsage(cost.tokens)}`);
+  lines.push(`  cost: ${describeUsage(cost.cost)}`);
+  return lines;
+}
+
+export function renderInsightsText(report) {
+  const lines = ['Insights report', report.scope, ''];
+  const range = Object.entries(report.range)
+    .filter(([, value]) => value !== null)
+    .map(([key, value]) => `${key} ${value}`);
+  if (range.length) lines.push(`Range: ${range.join(', ')}`);
+  const { coverage } = report;
+  lines.push(`Read: ${coverage.attempts.read} attempts (${coverage.attempts.unreadable} unreadable, ${coverage.attempts.incomplete} incomplete), ${coverage.events.read} events (${coverage.events.unreadable} unreadable), ${coverage.sessions.read} sessions (${coverage.sessions.unreadable} unreadable)`);
+  const source = report.idleGapSource === 'config' ? 'config' : report.idleGapSource === 'invalid-config' ? 'default; insights.idleGapMinutes is invalid' : 'default';
+  lines.push(`Idle-gap limit: ${report.idleGapMinutes} minutes (${source}). Active time leaves out gaps longer than this; elapsed time keeps them.`);
+  if (report.noRecords) lines.push(`${report.reason[0].toUpperCase()}${report.reason.slice(1)}.`);
+  for (const group of report.groups) {
+    lines.push('', report.range.by ? `== ${report.range.by} ${group.key} ==` : '== all ==');
+    lines.push(...renderGroup(group, report.range));
+  }
+  return lines.join('\n');
 }
