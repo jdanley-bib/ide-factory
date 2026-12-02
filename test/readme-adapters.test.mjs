@@ -64,3 +64,42 @@ test('README command table and --help list the upgrade flags and adapters pin', 
     cleanup(dir);
   }
 });
+
+function section(heading) {
+  const start = readme.indexOf(heading);
+  assert.ok(start >= 0, `README must have ${heading}`);
+  const next = readme.indexOf('\n## ', start + 1);
+  return readme.slice(start, next >= 0 ? next : undefined);
+}
+
+test('README documents tool selection, the shared skill directory, retirement, and the legacy state', () => {
+  const text = section('## Choosing tools');
+  for (const term of [
+    '`grok-build`', '`copilot`', '`claude`', '`cline`',
+    '`cursor` is an alias of `grok-build`',
+    '--tools', 'IDEFACTORY_TOOLS', '`tools` array in `.factory/config.json`',
+    'tool-neutral core', '.agents/skills', 'smallest set of directories',
+    'idefactory tools list', 'idefactory tools add', 'idefactory tools remove', 'idefactory tools set',
+    '--dry-run', '--json', 'only an unmodified, unpinned file is deleted',
+    'only the marked factory section is removed',
+    'Legacy projects', 'no `tools` array', 'warns that the layout is legacy',
+    'idefactory tools set', '.github/prompts/factory-*.prompt.md',
+  ]) assert.ok(text.includes(term), `README is missing: ${term}`);
+  assert.match(readme, /\| `idefactory tools list` \/ `add` \/ `remove` \/ `set` \|/);
+});
+
+test('README no longer lists every adapter directory as installed by default', () => {
+  assert.doesNotMatch(readme, /It creates `\.factory\/` and the Grok Build, Copilot, Claude, and Cline adapters/);
+  assert.match(readme, /adapters for the tools you select/);
+});
+
+test('tools help lists the four tools commands', async () => {
+  const dir = tempProject();
+  try {
+    const help = await idefactory(dir, ['tools', '--help']);
+    const text = help.out + help.err;
+    for (const word of ['list', 'add', 'remove', 'set']) assert.ok(text.includes(word), `tools help is missing: ${word}`);
+  } finally {
+    cleanup(dir);
+  }
+});

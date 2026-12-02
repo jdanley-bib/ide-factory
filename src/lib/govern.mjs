@@ -12,12 +12,14 @@ import { describeCoverage, describeMethod, listAllMethods } from './red-method.m
 import { confirmPrincipal, configuredPrincipalProvider, readPolicyVersion } from './principal.mjs';
 import { formatArgv, registeredArgv } from './checks-preview.mjs';
 import { setupReadinessErrors } from './setup.mjs';
-import { malformedAdapterNotes } from './adapters.mjs';
+import { layoutFor, malformedAdapterNotes } from './adapters.mjs';
 import {
   actionIds,
   actionRow,
   assertTarget,
   isExternalEffectAction,
+  consentActionMessage,
+  consentRow,
   unknownActionMessage,
 } from './approval-actions.mjs';
 import { writeScopedApproval } from './risk-gates.mjs';
@@ -26,6 +28,8 @@ import { LOCKOUT_CREATE_USAGE, LOCKOUT_RESOLVE_USAGE } from './usage-lines.mjs';
 import { describeHold, isHeld, listWorkItems, workCounts } from './work.mjs';
 import { boardConfigErrors, forgeConfigErrors } from './integration-config.mjs';
 import { configuredAuthority } from './authority.mjs';
+import { effectiveShare } from './reflection-consent.mjs';
+import { readSelection, toolFor } from './tools.mjs';
 
 const REQUIRED = [
   '.factory/team.md',
@@ -49,11 +53,42 @@ const REQUIRED = [
   ]),
 ];
 
-export function doctor(project) {
+/**
+ * Files a project must have for its recorded tool selection. A legacy project keeps the full
+ * list. The neutral core needs only the shared files; a selected tool needs its own agent file
+ * and a skill in every directory the selection reads.
+ */
+function requiredFor(project) {
+  const selection = readSelection(project);
+  if (selection === undefined) return { required: REQUIRED, warnings: [], legacy: true };
+  const core = REQUIRED.filter((rel) => rel.startsWith('.factory/'));
+  const coverRequired = [];
+  for (const dir of layoutFor(selection).skillDirs) {
+    coverRequired.push(`${dir}/factory-coordinator/SKILL.md`, `${dir}/factory-run/SKILL.md`);
+  }
+  const toolWarnings = [];
+  const required = [...core, ...coverRequired];
+  for (const id of selection) {
+    const tool = toolFor(id);
+    if (!tool) continue;
+    if (tool.agent) required.push(tool.agent);
+    for (const rule of tool.rules) {
+      if (!fs.existsSync(path.join(project, rule))) toolWarnings.push(`missing ${rule} for ${tool.id}; run idefactory upgrade`);
+    }
+  }
+  return { required: [...new Set(required)], warnings: toolWarnings, legacy: false };
+}
+
+export function doctor(project, env = process.env) {
   const errors = [];
   const warnings = [];
-  for (const rel of REQUIRED) {
+  const layout = requiredFor(project);
+  for (const rel of layout.required) {
     if (!fs.existsSync(path.join(project, rel))) errors.push(`missing ${rel}`);
+  }
+  warnings.push(...layout.warnings);
+  if (layout.legacy) {
+    warnings.push('legacy adapter layout: no tools recorded. Run idefactory tools set <tool>... | none');
   }
   const configPath = path.join(project, '.factory', 'config.json');
   if (fs.existsSync(configPath)) {
@@ -63,6 +98,9 @@ export function doctor(project) {
       if (config.ideation !== false) errors.push('config.json ideation must be false');
       for (const item of forgeConfigErrors(config.forge)) errors.push(item);
       for (const item of boardConfigErrors(config.board)) errors.push(item);
+      if (effectiveShare(project, env).effective === 'undecided') {
+        warnings.push('reflection sharing is undecided, so findings stay local. Run idefactory reflect share on or idefactory reflect share off');
+      }
     } catch {
       errors.push('config.json is not valid JSON');
     }
@@ -175,6 +213,9 @@ const APPROVE_USAGE = `Usage: idefactory approve <id> --note "..." --change <nam
 const REVOKE_USAGE = 'Usage: idefactory revoke <id> --note "..." [--revoker <id> --principal-provider <id> --principal-subject <id>]';
 
 export function approve(project, id, note, scope = {}) {
+  if (typeof scope.action === 'string' && consentRow(scope.action)) {
+    throw new Error(consentActionMessage(scope.action));
+  }
   if (!id || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/.test(id)) {
     throw new Error(APPROVE_USAGE);
   }

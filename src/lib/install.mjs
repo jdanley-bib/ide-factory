@@ -14,6 +14,10 @@ import {
 } from './ci-scaffold.mjs';
 import { syncAdapters } from './adapter-sync.mjs';
 import { runOpenspec } from './openspec-cli.mjs';
+import { writeShareSetting } from './reflection-consent.mjs';
+import { readSelection, recordSelectionIfAbsent, toolFor } from './tools.mjs';
+
+const LEGACY_OPENSPEC_TOOLS = 'cursor,github-copilot,claude';
 
 const STATE_FILES = [
   'team.md',
@@ -33,16 +37,25 @@ function syncOptions(options) {
   return { force: Boolean(options.force), replace: options.replace || [] };
 }
 
+/**
+ * Install the factory. `options.selection` is the resolved tool list (`{ tools, source }`) for a
+ * new project. An existing project keeps the selection it recorded; one with none keeps the
+ * legacy layout until `idefactory tools set` records one.
+ */
 export function initProject(project, options = {}) {
   if (options.dryRun) {
-    const sync = syncAdapters(project, { command: 'init', ...syncOptions(options), dryRun: true });
-    return { created: plannedState(project), sync };
+    const effective = effectiveSelection(project, options.selection);
+    const sync = syncAdapters(project, { command: 'init', ...syncOptions(options), dryRun: true, selection: effective });
+    return { created: plannedState(project), sync, selection: effective, reflection: null };
   }
   fs.mkdirSync(project, { recursive: true });
-  const created = writeState(project, options);
-  const sync = syncAdapters(project, { command: 'init', ...syncOptions(options) });
+  const isNew = !fs.existsSync(path.join(project, '.factory', 'team.md'));
+  const { created, share } = writeState(project, options);
+  if (isNew && options.selection) recordSelectionIfAbsent(project, options.selection.tools);
+  const effective = readSelection(project);
+  const sync = syncAdapters(project, { command: 'init', ...syncOptions(options), selection: effective });
   ensureWorkScaffold(project);
-  if (options.withOpenspec) ensureOpenspec(project, options.env || process.env);
+  if (options.withOpenspec) ensureOpenspec(project, options.env || process.env, effective);
   if (options.withBacklog) {
     // Deprecated: Backlog.md is no longer required. Kept for one release as a no-op hint.
     created.push('(deprecated --with-backlog ignored; use .factory/work)');
@@ -50,8 +63,15 @@ export function initProject(project, options = {}) {
   if (writeConsumerWorkflowIfAbsent(project).created) {
     created.push(CONSUMER_WORKFLOW_RELATIVE);
   }
-  ledger(project, 'init', { created, adapters: sync.report.summary });
-  return { created, sync };
+  ledger(project, 'init', { created, adapters: sync.report.summary, tools: effective ?? null });
+  return { created, sync, selection: effective, reflection: share ? { share } : null };
+}
+
+function effectiveSelection(project, selection) {
+  const recorded = readSelection(project);
+  if (recorded !== undefined) return recorded;
+  if (fs.existsSync(path.join(project, '.factory', 'team.md'))) return undefined;
+  return selection ? selection.tools : undefined;
 }
 
 export function upgradeProject(project, options = {}) {
@@ -59,9 +79,10 @@ export function upgradeProject(project, options = {}) {
     throw new Error('No .factory/ team state. Run idefactory init first.');
   }
   const sync = syncAdapters(project, { command: 'upgrade', ...syncOptions(options), dryRun: Boolean(options.dryRun) });
-  if (options.dryRun) return { sync };
+  if (options.dryRun) return { sync, reflection: null };
+  if (options.share === 'on' || options.share === 'off') writeShareSetting(project, options.share);
   ledger(project, 'upgrade', { adapters: sync.report.summary });
-  return { sync };
+  return { sync, reflection: options.share === 'on' || options.share === 'off' ? { share: options.share } : null };
 }
 
 function plannedState(project) {
@@ -77,13 +98,26 @@ function plannedState(project) {
   return missing;
 }
 
+function configWithShare(template, share) {
+  return JSON.stringify({ ...JSON.parse(template), reflection: { share } }, null, 2);
+}
+
 function writeState(project, options) {
   const created = [];
+  let share = null;
   const factory = path.join(project, '.factory');
   const force = Boolean(options.forceRoster);
   for (const rel of STATE_FILES) {
     const from = path.join(templatesRoot, 'factory', rel);
     const to = path.join(factory, rel);
+    if (rel === 'config.json') {
+      const chosen = options.share === 'off' ? 'off' : 'on';
+      if (writeIfMissing(to, configWithShare(readText(from), chosen))) {
+        created.push(rel);
+        share = chosen;
+      }
+      continue;
+    }
     if (force && (rel === 'team.md' || rel === 'routing.md')) {
       writeText(to, readText(from));
       created.push(rel);
@@ -107,7 +141,7 @@ function writeState(project, options) {
   writeIfMissing(path.join(factory, 'approvals', '.gitkeep'), '');
   writeIfMissing(path.join(factory, 'orchestration', '.gitkeep'), '');
   ensureWorkScaffold(project);
-  return created;
+  return { created, share };
 }
 
 function ensureWorkScaffold(project) {
@@ -117,12 +151,18 @@ function ensureWorkScaffold(project) {
   writeIfMissing(path.join(project, '.factory', 'attempts', '.gitkeep'), '');
 }
 
-function ensureOpenspec(project, env) {
+export function openspecToolsFor(selection) {
+  if (selection === undefined) return LEGACY_OPENSPEC_TOOLS;
+  if (selection.length === 0) return 'none';
+  return selection.map((id) => toolFor(id).openspec).join(',');
+}
+
+function ensureOpenspec(project, env, selection) {
   if (fs.existsSync(path.join(project, 'openspec', 'config.yaml'))) return;
   try {
     runOpenspec(project, [
       'init',
-      '--tools', 'cursor,github-copilot,claude',
+      '--tools', openspecToolsFor(selection),
       '--no-copilot-cloud',
       '--no-animation',
     ], env);

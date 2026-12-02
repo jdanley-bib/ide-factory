@@ -54,6 +54,7 @@ function buildReport(plan, staged, run, backups, notes, command, dryRun) {
     notes,
     files,
     orphans,
+    unusedExtensions: plan.unusedExtensions || [],
     exitCode,
   };
 }
@@ -61,12 +62,13 @@ function buildReport(plan, staged, run, backups, notes, command, dryRun) {
 /**
  * Plan, stage, and apply the generated adapter files and instruction sections.
  * @param {string} project
- * @param {{ command?: string, now?: Date, dryRun?: boolean, force?: boolean, replace?: string[] }} [options]
+ * @param {{ command?: string, now?: Date, dryRun?: boolean, force?: boolean, replace?: string[], selection?: string[] }} [options]
+ *   `selection` overrides the recorded tool list; leave it unset to plan from the recorded one.
  */
 export function syncAdapters(project, options = {}) {
   const command = options.command || 'upgrade';
   const dryRun = Boolean(options.dryRun);
-  const planned = planAdapters(project);
+  const planned = planAdapters(project, 'selection' in options ? { selection: options.selection } : {});
   const { plan, notes } = markReplacements(project, planned, {
     force: options.force,
     replace: options.replace,
@@ -104,6 +106,9 @@ export function formatReport(report) {
   }
   for (const orphan of report.orphans) {
     lines.push(`  ${'orphan'.padEnd(9)} ${orphan.path} (a past release generated this path; left in place)`);
+  }
+  for (const unused of report.unusedExtensions || []) {
+    lines.push(`  ${'unused'.padEnd(9)} ${unused.path} (no selected tool has a command file; the skill extension ${unused.applies} applies instead)`);
   }
   for (const note of report.notes) lines.push(`note: ${note}`);
   if (summary.preserved > 0) {

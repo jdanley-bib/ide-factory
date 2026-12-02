@@ -59,6 +59,7 @@ export async function idefactory(dir, args, extraEnv = {}, io = {}) {
     cwd: dir,
     env: { ...process.env, ...extraEnv },
     isTTY: io.isTTY ?? false,
+    ask: io.ask,
     stdout: { write(chunk) { out += chunk; return true; } },
     stderr: { write(chunk) { err += chunk; return true; } },
   });

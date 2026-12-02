@@ -94,14 +94,84 @@ export const COMMANDS = [
     {
       arguments: [PATH_ARG('Project directory to install into. Defaults to the current directory.')],
       flags: [
+        {
+          name: 'tools',
+          value: '<list>',
+          required: false,
+          description: 'Comma-separated tools that will use the factory: grok-build, copilot, claude, cline, or none. Defaults to the detected host tool, else none. Only a new project records it; an existing project keeps its selection.',
+        },
         { name: 'force-roster', value: null, required: false, description: 'Rewrite the roster and role charters from the templates even when they exist.' },
         { name: 'with-openspec', value: null, required: false, description: 'Also set up OpenSpec in the project.' },
         { name: 'dry-run', value: null, required: false, description: 'Report what would change and write nothing.' },
         JSON_FLAG('Print the adapter sync report as JSON.'),
         { name: 'replace', value: '<path>', required: false, repeatable: true, description: 'Replace this generated file with the new rendering. The old file is saved under backups.' },
         { name: 'force', value: null, required: false, description: 'Replace every preserved generated file, with backups. Takes no value.' },
+        { name: 'share-reflections', value: null, required: false, description: 'Record reflection.share on for a new project without asking.' },
+        { name: 'no-share-reflections', value: null, required: false, description: 'Record reflection.share off for a new project without asking.' },
       ],
-      examples: ['idefactory init', 'idefactory init --dry-run'],
+      examples: ['idefactory init', 'idefactory init --tools grok-build,copilot', 'idefactory init --dry-run', 'idefactory init --no-share-reflections'],
+      notes: [
+        'A new project records reflection.share on, including a non-interactive init, unless --no-share-reflections is given. An interactive init asks first with yes as the default. Init then prints what is shared, that issues are posted under the GitHub account of whoever runs reflect submit, a sample body, and idefactory reflect share off.',
+        'An existing .factory/config.json is left byte for byte as it is, and the two share flags do not change it.',
+      ],
+    },
+  ),
+  group(
+    ['tools'],
+    'List or change the tools the factory writes adapters for.',
+    'idefactory tools list | add <tool>... | remove <tool>... | set <tool>... | none [--dry-run] [--json] [--path dir]',
+  ),
+  leaf(
+    ['tools', 'list'],
+    'Show the recorded selection, the skill directories in use, and the registry. Read-only.',
+    'idefactory tools list [--json] [--path dir]',
+    {
+      effects: READ_ONLY,
+      flags: [JSON_FLAG('Print the status as JSON.'), PATH_FLAG],
+      examples: ['idefactory tools list', 'idefactory tools list --json'],
+    },
+  ),
+  leaf(
+    ['tools', 'add'],
+    'Add tools to the selection and write their files. Skill directories shared with a kept tool stay.',
+    'idefactory tools add <tool>... [--dry-run] [--json] [--path dir]',
+    {
+      arguments: [{ name: 'tool', required: true, description: 'Tool id or alias (cursor is grok-build).' }],
+      flags: [
+        { name: 'dry-run', value: null, required: false, description: 'Report what would change and write nothing.' },
+        JSON_FLAG('Print the change as JSON.'),
+        PATH_FLAG,
+      ],
+      examples: ['idefactory tools add copilot', 'idefactory tools add grok-build copilot --dry-run'],
+    },
+  ),
+  leaf(
+    ['tools', 'remove'],
+    'Remove tools from the selection and retire their generated files that are unmodified.',
+    'idefactory tools remove <tool>... [--dry-run] [--json] [--path dir]',
+    {
+      arguments: [{ name: 'tool', required: true, description: 'Tool id or alias.' }],
+      flags: [
+        { name: 'dry-run', value: null, required: false, description: 'Report what would change and write nothing.' },
+        JSON_FLAG('Print the change as JSON.'),
+        PATH_FLAG,
+      ],
+      examples: ['idefactory tools remove copilot --dry-run'],
+      notes: ['An edited or pinned file is kept and reported. Factory sections are removed only when unmodified.'],
+    },
+  ),
+  leaf(
+    ['tools', 'set'],
+    'Replace the selection with exactly these tools. Use none for the neutral core.',
+    'idefactory tools set <tool>... | none [--dry-run] [--json] [--path dir]',
+    {
+      arguments: [{ name: 'tool', required: true, description: 'Tool ids or aliases, or none.' }],
+      flags: [
+        { name: 'dry-run', value: null, required: false, description: 'Report what would change and write nothing.' },
+        JSON_FLAG('Print the change as JSON.'),
+        PATH_FLAG,
+      ],
+      examples: ['idefactory tools set grok-build claude', 'idefactory tools set none'],
     },
   ),
   leaf(
@@ -117,7 +187,10 @@ export const COMMANDS = [
         { name: 'force', value: null, required: false, description: 'Replace every preserved generated file, with backups. Takes no value.' },
       ],
       examples: ['idefactory upgrade --dry-run', 'idefactory upgrade --replace .cursor/skills/factory-build/SKILL.md'],
-      notes: ['Exits 3 when a file is preserved or malformed.'],
+      notes: [
+        'Exits 3 when a file is preserved or malformed.',
+        'When reflection.share is absent, a non-interactive upgrade leaves the project undecided and prints the notice and the commands that set it. An interactive upgrade asks once and records the answer; a recorded on or off is never asked again.',
+      ],
     },
   ),
   group(
@@ -180,6 +253,150 @@ export const COMMANDS = [
         'routineClean is true only when measurementComplete is true and the range holds no failure and no redundant intervention.',
         'eventsRead counts the events in range. noStopEvents is true when none of them is a stop. noEvents is the same value under its old name.',
         'The report carries codes, ids, and times only. It covers interventions the factory recorded, not prompts typed into an IDE chat.',
+      ],
+    },
+  ),
+  leaf(
+    ['insights'],
+    'Report how long factory work took, how often it retried, where time went, and what a run cost. Read-only.',
+    'idefactory insights [--change <name>] [--since <iso>] [--tool <id>] [--by <week|change|tool>] [--json] [--path dir]',
+    {
+      effects: READ_ONLY,
+      flags: [
+        { name: 'change', value: '<name>', required: false, description: 'Count only records of one OpenSpec change.' },
+        { name: 'since', value: '<iso>', required: false, description: 'Count only records created or recorded at or after this ISO 8601 time.' },
+        { name: 'tool', value: '<id>', required: false, description: 'Count only records with this tool label (a tool id, an alias, or unknown).' },
+        { name: 'by', value: '<week|change|tool>', required: false, description: 'Group every metric by ISO week of creation, by change, or by tool label.' },
+        JSON_FLAG('Print one JSON document with schemaVersion 1: scope, range, idleGapMinutes, coverage, noRecords, and groups, each with attempts, flow, quality, verification, friction, and cost.'),
+        PATH_FLAG,
+      ],
+      examples: ['idefactory insights', 'idefactory insights --change add-auth --json', 'idefactory insights --by week --since 2026-10-01T00:00:00Z'],
+      notes: [
+        'It reads the attempt files under .factory/attempts, the control event log, and the run sessions under .factory/orchestration/runs. It asks for no input, writes no file, and appends no event.',
+        'flow: the count, median, and 90th percentile of elapsed and of active time in each attempt state and from planned to finalized. An attempt that is not finalized or rejected is open and is measured to its last record.',
+        'Active time is elapsed time minus every gap between consecutive timestamps of one attempt that is longer than the idle-gap limit; the time a verification run was running always counts. The limit is 30 minutes unless insights.idleGapMinutes in .factory/config.json says otherwise, and the report names the value used.',
+        'quality: attempts per task, the share of tasks that needed more than one attempt, the share of reviewed attempts that were rejected, the share whose first verification run passed, and the time from the failing test to the first passing verification.',
+        'verification: runs, runs per attempt, failed runs (a timed-out run is failed and also counted as timed out), and run wall time.',
+        'friction: stops by invariant code and by run-session stop reason, red exceptions by type, red invalidations, lockouts, repoints, reopens, and failures that carry no blocked-state code by command name, from the recorded events. The human-intervention counts are the ones idefactory autonomy report gives for the same change and since range; the tool filter does not apply to them, and week and tool groups do not carry them.',
+        'cost: agent steps and completed tasks per run session and in total. Tokens and cost read as not observable unless a run session recorded host usage; the total then names the source host and the number of sessions. Nothing is estimated or typed in.',
+        'A 90th percentile is null when fewer than five values back it, and every statistic shows its sample size. A record that cannot be read or lacks a field is counted and does not stop the report.',
+        'A record with no tool label, or an invalid one, is grouped under unknown. An event reaches a tool through its attempt id or run id; with --tool or --by tool an event with neither is left out.',
+        'Two runs over the same records print the same bytes. The report carries codes, ids, change and task names, tool labels, times, durations, and counts only. It covers what the factory recorded, not time spent in an IDE chat.',
+      ],
+    },
+  ),
+  group(['reflect'], 'Find recurring friction in the factory\'s own records and keep each pattern as a local finding.', 'idefactory reflect run | list | preview <fingerprint> | decline <fingerprint> | share on|off|status | submit [--dry-run]'),
+  leaf(
+    ['reflect', 'run'],
+    'Apply the detectors to the insights and the autonomy report and write one finding per pattern to .factory/reflections.',
+    'idefactory reflect run [--json] [--path dir]',
+    {
+      flags: [
+        JSON_FLAG('Print one JSON document with findings, written, and warranted.'),
+        PATH_FLAG,
+      ],
+      examples: ['idefactory reflect run', 'idefactory reflect run --json'],
+      notes: [
+        'The detectors are recurring-stop, redundant-intervention, unrecorded-stop, new-run-churn, retry-heavy-attempts, finalize-failures, and unclassified-failure. Each describes a mechanism the factory owns, not how fast a project moves.',
+        'A finding is observing until its detector\'s bar is met and warranted after. The bar is a count of occurrences and of distinct tasks, or of distinct UTC days for records that name no task.',
+        'Counts are recomputed from the records each run and never decrease. Two runs over the same records write the same bytes. A declined finding stays declined.',
+        'A finding file holds the detector id, an invariant code or command name, counts, a rate, first and last day seen, the factory version, and tool labels. It holds no change name, task id, attempt id, path, note, reason, or check output.',
+        'It launches no model and asks for no input. Each finding that becomes warranted appends one reflection.warranted event with codes only. .factory/reflections is created here, not by init, and is committed with the project.',
+      ],
+    },
+  ),
+  leaf(['reflect', 'list'], 'List each finding with its status and counts. Read-only.', 'idefactory reflect list [--json] [--path dir]', {
+    effects: READ_ONLY,
+    flags: [
+      JSON_FLAG('Print the findings and any problems found in a finding file.'),
+      PATH_FLAG,
+    ],
+    examples: ['idefactory reflect list'],
+  }),
+  leaf(
+    ['reflect', 'preview'],
+    'Print the exact issue body that submit would send for one finding. Read-only: nothing is written or sent.',
+    'idefactory reflect preview <fingerprint> [--json] [--path dir]',
+    {
+      effects: READ_ONLY,
+      arguments: [{ name: 'fingerprint', required: true, description: 'Finding fingerprint printed by reflect run or reflect list.' }],
+      flags: [
+        JSON_FLAG('Print the fingerprint, status, issue title, and body.'),
+        PATH_FLAG,
+      ],
+      examples: ['idefactory reflect preview 0123456789abcdef'],
+      notes: [
+        'The body is built from a fixed template and a closed vocabulary. A finding file with a field outside it is refused with body-invalid.',
+      ],
+    },
+  ),
+  leaf(
+    ['reflect', 'decline'],
+    'Set one finding to declined, so submit skips it and reflect run never makes it warranted again.',
+    'idefactory reflect decline <fingerprint> [--json] [--path dir]',
+    {
+      arguments: [{ name: 'fingerprint', required: true, description: 'Finding fingerprint.' }],
+      flags: [
+        JSON_FLAG('Print the fingerprint, the status, and whether it changed.'),
+        PATH_FLAG,
+      ],
+      examples: ['idefactory reflect decline 0123456789abcdef'],
+    },
+  ),
+  leaf(
+    ['reflect', 'submit'],
+    'File one GitHub issue per warranted finding on the ide-factory repository, or comment on the one that exists, when project consent allows.',
+    'idefactory reflect submit [--dry-run] [--json] [--path dir]',
+    {
+      flags: [
+        { name: 'dry-run', value: null, required: false, description: 'Print each issue or comment that would be made. Sends nothing, writes nothing, and calls no network.' },
+        JSON_FLAG('Print the actions taken, or the reason it stopped.'),
+        PATH_FLAG,
+      ],
+      examples: ['idefactory reflect submit --dry-run', 'idefactory reflect submit'],
+      notes: [
+        'It first asks idefactory authorize --action share-report --target github:jdanley-bib/ide-factory and sends nothing unless authorized is true. A consent stop (sharing-off or sharing-undecided) exits zero, names the reason, and leaves every finding warranted.',
+        'Every field of every warranted finding is checked against its closed vocabulary before anything is sent. A field outside it stops the whole submit with body-invalid. The body is the same text reflect preview prints.',
+        'It runs only where the GitHub CLI is signed in, as that person\'s account, and never reads a token. IDEFACTORY_GH names the gh binary. With no gh or no signed-in account it stops with credentials-unavailable, exits non-zero, and changes no finding.',
+        'It searches the ide-factory repository, open and closed, for the finding\'s fingerprint marker. A hit gets one comment of new counts at most once per seven days and is never reopened. At most three new issues are created per submit; the rest stay warranted.',
+        'Each issue or comment appends one reflection.submitted event with the fingerprint, detector, code or command, issue number, and kind. A cloud run never runs this command; it runs reflect run and commits the findings.',
+      ],
+    },
+  ),
+  group(['reflect', 'share'], 'Set or report whether this project shares reflection reports.', 'idefactory reflect share on|off|status [--json] [--path dir]'),
+  leaf(
+    ['reflect', 'share', 'on'],
+    'Record reflection.share on in .factory/config.json. Sends nothing.',
+    'idefactory reflect share on [--json] [--path dir]',
+    {
+      flags: [JSON_FLAG('Print the setting, the kill switch, and the effective state.'), PATH_FLAG],
+      examples: ['idefactory reflect share on'],
+      notes: [
+        'Sharing is a project decision. An agent does not run this command for itself.',
+        'idefactory reflect submit still asks idefactory authorize --action share-report before it sends anything.',
+      ],
+    },
+  ),
+  leaf(
+    ['reflect', 'share', 'off'],
+    'Record reflection.share off in .factory/config.json. Makes no network call.',
+    'idefactory reflect share off [--json] [--path dir]',
+    {
+      flags: [JSON_FLAG('Print the setting, the kill switch, and the effective state.'), PATH_FLAG],
+      examples: ['idefactory reflect share off'],
+    },
+  ),
+  leaf(
+    ['reflect', 'share', 'status'],
+    'Report the setting, the IDEFACTORY_REFLECTION_SHARE kill switch, and the effective state. Read-only.',
+    'idefactory reflect share status [--json] [--path dir]',
+    {
+      effects: READ_ONLY,
+      flags: [JSON_FLAG('Print setting, variable, effective, and causedByVariable.'), PATH_FLAG],
+      examples: ['idefactory reflect share status --json'],
+      notes: [
+        'The setting is on, off, or undecided; a project with no reflection.share is undecided and stays local.',
+        'IDEFACTORY_REFLECTION_SHARE=0 makes the effective state off on that machine whatever the setting says.',
       ],
     },
   ),
@@ -820,6 +1037,7 @@ export const COMMANDS = [
         'Output has authorized, and the approval id when allowed. When not allowed it has a reason and the approve command a human would run.',
         `Reasons: ${AUTHORIZATION_REASONS.join(', ')}.`,
         'Run it before an external-effect step. Continue when authorized is true. Stop and report the reason when it is false.',
+        'share-report is a consent action, answered from reflection.share and not from an approval: give --action share-report --target github:jdanley-bib/ide-factory and no --change or --task. The reasons sharing-off, sharing-undecided, and target-not-allowed apply to it, and it names idefactory reflect share on instead of an approve command. approve rejects it.',
       ],
     },
   ),
@@ -999,7 +1217,7 @@ export function findEntry(words) {
 export function resolveTopic(words) {
   let entry = null;
   let matched = [];
-  for (let size = Math.min(words.length, 2); size >= 1; size -= 1) {
+  for (let size = Math.min(words.length, 3); size >= 1; size -= 1) {
     const candidate = findEntry(words.slice(0, size));
     if (candidate) {
       entry = candidate;

@@ -16,7 +16,7 @@ Run `idefactory help <command>` for a command's usage, flags, and examples. `ide
 ## Pull requests
 
 The only legal pull-request steps are `idefactory pr open <change>`, `idefactory pr comment <attemptId>`, and `idefactory pr capture <change>`.
-The agent never merges. It does not open or edit a pull request through the Cursor pull-request tool or a hand-written `gh pr create` or `gh pr edit`.
+The agent never merges. It does not open or edit a pull request through the Grok Build pull-request tool or a hand-written `gh pr create` or `gh pr edit`.
 
 ## Routine steps and external effects
 
@@ -78,6 +78,16 @@ idefactory reject <id> --note "why"
 ```
 
 Do not run `approve`, `revoke`, or `reject` yourself in order to approve your own request.
+
+## Reflection
+
+`share-report` is a consent action, not an approval. It is answered from the project's `reflection.share` setting, takes no `--change` or `--task`, and has one allowed target:
+
+```bash
+idefactory authorize --action share-report --target github:jdanley-bib/ide-factory
+```
+
+`idefactory reflect submit` is allowed only when that reports `authorized: true`. When it reports `authorized: false`, stop and report the `reason` (`sharing-off`, `sharing-undecided`, or `target-not-allowed`). The agent does not run `idefactory reflect share on` for itself, and `idefactory approve` rejects `share-report`; only a human turns sharing on, because it is a project decision. `IDEFACTORY_REFLECTION_SHARE=0` turns sharing off on a machine.
 
 ## Blocked states
 

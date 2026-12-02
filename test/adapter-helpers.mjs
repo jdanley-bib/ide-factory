@@ -3,6 +3,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { INSTRUCTION_FILES, SKILL_DIRS, digest, renderAdapters } from '../src/lib/adapters.mjs';
 import { repoRoot } from './helpers.mjs';
+import { skillCover } from '../src/lib/tools.mjs';
+
+/** Skill directories a project with every supported tool selected writes to. */
+export const SUITE_SKILL_DIRS = skillCover(['grok-build', 'copilot', 'claude', 'cline']);
 
 export function walkTree(root, rel = '') {
   const out = [];

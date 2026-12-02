@@ -12,24 +12,22 @@ import { cleanup, idefactory, repoRoot, tempProject } from './helpers.mjs';
 const REVIEW_COMMAND_PATHS = [
   '.cursor/commands/factory-review.md',
   '.claude/commands/factory-review.md',
-  '.github/prompts/factory-review.prompt.md',
+  '.cursor/commands/factory-review.md',
   '.cline/workflows/factory-review.md',
 ];
 
 const BUILD_SKILL_PATHS = [
   'templates/skills/factory-build/SKILL.md',
-  '.cursor/skills/factory-build/SKILL.md',
+  '.agents/skills/factory-build/SKILL.md',
   '.claude/skills/factory-build/SKILL.md',
-  '.github/skills/factory-build/SKILL.md',
   '.agents/skills/factory-build/SKILL.md',
   '.cline/skills/factory-build/SKILL.md',
 ];
 
 const VERIFY_SKILL_PATHS = [
   'templates/skills/factory-verify/SKILL.md',
-  '.cursor/skills/factory-verify/SKILL.md',
+  '.agents/skills/factory-verify/SKILL.md',
   '.claude/skills/factory-verify/SKILL.md',
-  '.github/skills/factory-verify/SKILL.md',
   '.agents/skills/factory-verify/SKILL.md',
   '.cline/skills/factory-verify/SKILL.md',
 ];

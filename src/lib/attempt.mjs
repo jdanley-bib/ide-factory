@@ -15,6 +15,7 @@ import {
   assertPassingCliSecurityEvidence,
   requiresSecurityStage,
 } from './risk-gates.mjs';
+import { runtimeTool } from './tools.mjs';
 import { describeHold, getWorkItem, isHeld, updateWorkItem } from './work.mjs';
 import { hasAnyFailingRed, retryKey } from './red-evidence.mjs';
 import { redSatisfaction } from './red-exceptions.mjs';
@@ -151,7 +152,11 @@ export function orphanAttempts(project, item) {
   return orphans;
 }
 
-export function startAttempt(project, change, taskId, { role = 'engineer', modelProfile = 'coding-standard' } = {}) {
+export function startAttempt(project, change, taskId, {
+  role = 'engineer',
+  modelProfile = 'coding-standard',
+  env = process.env,
+} = {}) {
   const item = getWorkItem(project, change, taskId);
   if (!item) throw new Error(`Work item not found: ${change}/${taskId}`);
   if (item.status === 'done') throw new Error(`Work item already done: ${change}/${taskId}`);
@@ -184,6 +189,7 @@ export function startAttempt(project, change, taskId, { role = 'engineer', model
     reviewerId: null,
     startRevision: resolveGitBinding(project).sourceRevision ?? null,
     modelProfile,
+    tool: runtimeTool(env).label,
     evidence: {
       red: null,
       verification: [],

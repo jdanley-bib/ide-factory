@@ -12,8 +12,6 @@ import { cleanup, idefactory, repoRoot, tempProject } from './helpers.mjs';
 const HOUR_MS = 60 * 60 * 1000;
 
 const FACTORY_GOVERNANCE_SKILL_COPIES = [
-  '.cursor/skills/factory-governance/SKILL.md',
-  '.github/skills/factory-governance/SKILL.md',
   '.agents/skills/factory-governance/SKILL.md',
   '.claude/skills/factory-governance/SKILL.md',
   'templates/skills/factory-governance/SKILL.md',

@@ -6,17 +6,21 @@ Installs the same factory skills, slash commands, and rules for Cursor, GitHub C
 ## Requirements
 
 ### Requirement: Shared command set
-The system SHALL install status, plan, build, run, full, review, and setup commands for Cursor, GitHub Copilot, Claude Code, and Cline.
+The system SHALL install the status, plan, build, run, full, review, and setup commands for each selected tool: slash commands for Grok Build and Claude Code, workflow files for Cline, and skills of the same names for GitHub Copilot.
 
 #### Scenario: Command files
-- **WHEN** init finishes
-- **THEN** each supported IDE has adapter files for status, plan, build, run, full, review, and setup
+- **WHEN** init finishes with `--tools grok-build,claude`
+- **THEN** each selected tool has adapter files for status, plan, build, run, full, review, and setup
 - **AND** each command directs the IDE to its corresponding factory skill
 
 #### Scenario: Cline workflow files
-- **WHEN** init finishes
+- **WHEN** init finishes with `--tools cline`
 - **THEN** `.cline/workflows/` contains `factory-status.md`, `factory-plan.md`, `factory-build.md`, `factory-run.md`, `factory-full.md`, `factory-review.md`, and `factory-setup.md`
-- **AND** each workflow directs Cline to the same factory skill as the matching Cursor command
+- **AND** each workflow directs Cline to the same factory skill as the matching Grok Build command
+
+#### Scenario: Copilot has skills for every command name
+- **WHEN** init finishes with `--tools copilot`
+- **THEN** `.agents/skills` contains a skill named for each of the seven command names
 
 ### Requirement: No model launcher
 Installed factory skills SHALL tell the IDE session to do the work. Installed factory skills and commands SHALL NOT direct the CLI to launch a model process.
@@ -56,11 +60,11 @@ The Cursor rule SHALL tell the agent to follow factory skills when the human ask
 - **AND** the upgrade report lists it as preserved
 
 ### Requirement: Cline skill copies
-The system SHALL install the same factory skill directories under `.cline/skills/` that it installs for the other IDEs.
+When `cline` is selected, the system SHALL install the same factory skill directories under `.cline/skills/` that it installs for the other tools.
 
 #### Scenario: Skill directories
-- **WHEN** init finishes
-- **THEN** `.cline/skills/` contains `factory-coordinator`, `factory-openspec`, `factory-build`, `factory-run`, `factory-full`, `factory-governance`, `factory-tdd`, `factory-verify`, `factory-debug`, and `factory-setup`
+- **WHEN** init finishes with `--tools cline`
+- **THEN** `.cline/skills/` contains `factory-coordinator`, `factory-openspec`, `factory-build`, `factory-run`, `factory-full`, `factory-governance`, `factory-tdd`, `factory-verify`, `factory-debug`, `factory-setup`, `factory-status`, `factory-plan`, and `factory-review`
 - **AND** each of those directories contains `SKILL.md`
 
 ### Requirement: Cline narrow activation
@@ -305,3 +309,57 @@ The shipped `factory-tdd`, `factory-verify`, and `factory-build` skills SHALL te
 #### Scenario: Order in the build skill
 - **WHEN** the factory-build skill is read
 - **THEN** `already-satisfied` appears before `red invalidate`, and both before `red waive`
+
+### Requirement: Copilot commands are skills
+For GitHub Copilot, the factory SHALL NOT generate `.github/prompts/factory-*.prompt.md`. The skills `factory-status`, `factory-plan`, and `factory-review` SHALL exist in the shared skill set and SHALL direct the session to `factory-coordinator`, `factory-openspec`, and the reviewer charter. The existing `factory-build`, `factory-run`, `factory-full`, and `factory-setup` skills SHALL serve as those four commands.
+
+#### Scenario: No prompt files
+- **WHEN** init finishes with `--tools copilot`
+- **THEN** `.github/prompts/` holds no `factory-*.prompt.md`
+
+#### Scenario: Status skill
+- **WHEN** `.agents/skills/factory-status/SKILL.md` is read
+- **THEN** it directs the session to the `factory-coordinator` skill and states that the IDE session model does the work
+
+#### Scenario: Prompt files from an earlier install
+- **WHEN** a project selects `copilot` through `tools set` and holds unmodified `factory-*.prompt.md` files
+- **THEN** those files are retired
+
+### Requirement: Grok Build naming
+Generated help, skills, commands, rules, and documentation SHALL call the tool Grok Build and SHALL NOT call it Cursor, except where the text names the alias `cursor`, a `.cursor/` path, or the OpenSpec tool id `cursor`.
+
+#### Scenario: Generated text
+- **WHEN** the generated rule, skills, and command files are read
+- **THEN** none says "Cursor" outside an alias, a `.cursor/` path, or the OpenSpec tool id
+
+#### Scenario: Paths unchanged
+- **WHEN** init finishes with `--tools grok-build`
+- **THEN** the rule is at `.cursor/rules/factory.mdc` and the commands are under `.cursor/commands/`
+
+### Requirement: Cloud skill names no single IDE
+The installed `factory-cloud` skill SHALL refer to the agent's own Azure DevOps MCP connection and to the automation that started the run, and SHALL NOT name Cursor or any other single IDE as the only way to reach Azure DevOps or to start a run. Its operation rules SHALL be unchanged.
+
+#### Scenario: Skill wording
+- **WHEN** the installed `factory-cloud` skill is read
+- **THEN** it does not say Azure DevOps is reached only through Cursor's connection
+- **AND** it still names `idefactory board claim`, `idefactory mcp ack`, and the never-merge rule
+
+### Requirement: Reflection guidance
+Installed factory guidance SHALL tell the agent to run `idefactory reflect run` when a run stops, SHALL say that `idefactory reflect submit` runs only in a local session, never in a cloud run, and SHALL say that the agent does not run `idefactory reflect share on` for itself, because sharing is a project decision.
+
+#### Scenario: Run skill
+- **WHEN** the installed `factory-run` skill is read
+- **THEN** it tells the agent to run `idefactory reflect run` when the run stops
+
+#### Scenario: Cloud skill
+- **WHEN** the installed `factory-cloud` skill is read
+- **THEN** it names `idefactory reflect run` and says never to run `idefactory reflect submit`
+
+#### Scenario: Sharing is the project's choice
+- **WHEN** the installed `factory-governance` skill is read
+- **THEN** it says the agent does not run `idefactory reflect share on`
+- **AND** it says `idefactory reflect submit` is allowed only when `idefactory authorize --action share-report` reports `authorized: true`
+
+#### Scenario: Every copy carries the wording
+- **WHEN** the skill copies in each skill directory in use are compared with the template
+- **THEN** each carries the same reflection guidance

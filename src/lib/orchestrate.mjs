@@ -154,6 +154,7 @@ function runFactoryCore(project, env, {
     newRun,
     resumeFlags: { maxTasks, maxAgentSteps },
     config,
+    env,
     condition: (candidate) => evaluateConditionStop(project, candidate, {
       budgets: sessionBudgets,
       hostUsage,
@@ -283,7 +284,7 @@ function runFactoryCore(project, env, {
       }
       const role = primaryRole(item);
       const modelProfile = item.factory?.modelProfile || profileForRole(config, role);
-      attempt = startAttempt(project, change, item.id, { role, modelProfile });
+      attempt = startAttempt(project, change, item.id, { role, modelProfile, env });
       item = getWorkItem(project, change, item.id);
     }
     focus.attemptId = attempt.id;

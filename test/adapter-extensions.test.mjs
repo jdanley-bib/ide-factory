@@ -10,11 +10,10 @@ import {
 } from '../src/lib/adapters.mjs';
 import { cleanup, idefactory, repoRoot, tempProject } from './helpers.mjs';
 
-const SKILL_DIRS = ['.cursor/skills', '.claude/skills', '.github/skills', '.agents/skills', '.cline/skills'];
+const SKILL_DIRS = ['.agents/skills', '.claude/skills', '.cline/skills'];
 const COMMAND_PATHS = (name) => [
   `.cursor/commands/${name}.md`,
   `.claude/commands/${name}.md`,
-  `.github/prompts/${name}.prompt.md`,
   `.cline/workflows/${name}.md`,
 ];
 const RULE_PATHS = ['.cursor/rules/factory.mdc', '.github/agents/factory.agent.md', '.cline/rules/factory.md'];
@@ -80,13 +79,13 @@ test('a skill extension appears in all five skill directories', async () => {
       assert.match(sectionOf(text), /Task-type-aware review: lightweight items need no red\./);
       assert.ok(text.indexOf(START) > text.indexOf('# '), 'after the factory text');
     }
-    assert.ok(!read(dir, '.cursor/skills/factory-run/SKILL.md').includes(START));
+    assert.ok(!read(dir, '.agents/skills/factory-run/SKILL.md').includes(START));
   } finally {
     cleanup(dir);
   }
 });
 
-test('a command extension appears in all four locations before the owned marker', async () => {
+test('a command extension appears in every command location before the owned marker', async () => {
   const dir = tempProject();
   try {
     writeExtension(dir, 'commands/factory-review.md', 'Reviewers also check our style guide.\n');
@@ -176,7 +175,7 @@ test('editing an extension updates every unmodified copy and records new digests
     writeExtension(dir, 'skills/factory-build.md', 'Second version.\n');
     const result = await idefactory(dir, ['upgrade']);
     assert.equal(result.code, 0, result.err + result.out);
-    assert.match(result.out, /5 update/);
+    assert.match(result.out, /3 update/);
     for (const rel of BUILD_SKILLS) {
       assert.match(read(dir, rel), /Second version\./);
       assert.doesNotMatch(read(dir, rel), /First version\./);
@@ -213,10 +212,10 @@ test('removing an extension removes the section from unmodified copies', async (
     for (const rel of COMMAND_PATHS('factory-review')) {
       assert.doesNotMatch(read(dir, rel), /idefactory:extension|Temporary\./);
     }
-    assert.deepEqual(
-      renderAdapters(dir).filter((item) => item.name === 'factory-review').map((item) => item.content),
-      renderAdapters(repoRoot).filter((item) => item.name === 'factory-review').map((item) => item.content),
-    );
+    const reference = new Map(renderAdapters(repoRoot).map((item) => [item.path, item.content]));
+    for (const item of renderAdapters(dir).filter((entry) => entry.name === 'factory-review')) {
+      assert.equal(item.content, reference.get(item.path), item.path);
+    }
   } finally {
     cleanup(dir);
   }
@@ -251,6 +250,56 @@ test('a second run after an extension change is idempotent', async () => {
     assert.equal(again.code, 0);
     assert.match(again.out, /0 update, 0 create, 0 modified, 0 preserved/);
     assert.equal(fs.readFileSync(manifestPath(dir), 'utf8'), manifest);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('a skill extension reaches every directory in use for a selection', async () => {
+  const dir = tempProject();
+  try {
+    writeExtension(dir, 'skills/factory-build.md', 'Selected text.\n');
+    const result = await idefactory(dir, ['init', '--tools', 'grok-build,copilot,claude']);
+    assert.equal(result.code, 0, result.err + result.out);
+    for (const skillDir of ['.agents/skills', '.claude/skills']) {
+      assert.match(sectionOf(read(dir, `${skillDir}/factory-build/SKILL.md`)), /Selected text\./);
+    }
+    assert.equal(fs.existsSync(path.join(dir, '.cline/skills')), false);
+    assert.equal(fs.existsSync(path.join(dir, '.cursor/skills')), false);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('a command extension with no command file is reported as unused for a Copilot-only selection', async () => {
+  const dir = tempProject();
+  try {
+    const file = writeExtension(dir, 'commands/factory-review.md', 'Reviewers also check our style guide.\n');
+    const before = fs.readFileSync(file);
+    const result = await idefactory(dir, ['init', '--tools', 'copilot']);
+    assert.equal(result.code, 0, result.err + result.out);
+    assert.match(result.out, /unused\s+\.factory\/extensions\/commands\/factory-review\.md/);
+    assert.match(result.out, /\.factory\/extensions\/skills\/factory-review\.md/);
+    assert.deepEqual(fs.readFileSync(file), before);
+    assert.doesNotMatch(read(dir, '.agents/skills/factory-build/SKILL.md'), /idefactory:extension/);
+
+    const upgrade = await idefactory(dir, ['upgrade']);
+    assert.equal(upgrade.code, 0, upgrade.err + upgrade.out);
+    assert.match(upgrade.out, /unused\s+\.factory\/extensions\/commands\/factory-review\.md/);
+    assert.deepEqual(fs.readFileSync(file), before);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('a command extension is not reported unused when a selected tool has command files', async () => {
+  const dir = tempProject();
+  try {
+    writeExtension(dir, 'commands/factory-review.md', 'Style guide.\n');
+    const result = await idefactory(dir, ['init', '--tools', 'grok-build,copilot']);
+    assert.equal(result.code, 0, result.err + result.out);
+    assert.doesNotMatch(result.out, /unused/);
+    assert.match(sectionOf(read(dir, '.cursor/commands/factory-review.md')), /Style guide\./);
   } finally {
     cleanup(dir);
   }

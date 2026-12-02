@@ -8,6 +8,7 @@ import {
   readText,
   templatesRoot,
 } from './layout.mjs';
+import { readSelection, skillCover, toolFor } from './tools.mjs';
 
 export const SKILL_DIRS = [
   '.cursor/skills',
@@ -22,6 +23,56 @@ export const INSTRUCTION_FILES = [
   'CLAUDE.md',
   '.github/copilot-instructions.md',
 ];
+
+const RULE_TEMPLATES = {
+  '.cursor/rules/factory.mdc': 'cursor/rules/factory.mdc',
+  '.cline/rules/factory.md': 'cline/rules/factory.md',
+};
+const AGENT_TEMPLATE = 'copilot/factory.agent.md';
+const AGENT_PATH = '.github/agents/factory.agent.md';
+
+/**
+ * The layout a project with no recorded selection has always had: five skill directories, four
+ * command destinations, three rule or agent files, and three instruction files.
+ */
+const LEGACY_LAYOUT = Object.freeze({
+  skillDirs: SKILL_DIRS,
+  commands: [
+    { dir: '.cursor/commands', format: 'plain', suffix: '.md' },
+    { dir: '.claude/commands', format: 'plain', suffix: '.md' },
+    { dir: '.github/prompts', format: 'prompt', suffix: '.prompt.md' },
+    { dir: '.cline/workflows', format: 'owned', suffix: '.md' },
+  ],
+  rules: [
+    { path: '.cursor/rules/factory.mdc', template: RULE_TEMPLATES['.cursor/rules/factory.mdc'], kind: 'rule' },
+    { path: AGENT_PATH, template: AGENT_TEMPLATE, kind: 'agent' },
+    { path: '.cline/rules/factory.md', template: RULE_TEMPLATES['.cline/rules/factory.md'], kind: 'rule' },
+  ],
+  instructions: INSTRUCTION_FILES,
+});
+
+/** The layout for a recorded selection. An empty selection is the tool-neutral core. */
+export function layoutFor(selection) {
+  if (selection === undefined) return LEGACY_LAYOUT;
+  const tools = selection.map((id) => toolFor(id)).filter(Boolean);
+  const commands = tools.filter((tool) => tool.commands).map((tool) => ({
+    dir: tool.commands,
+    format: tool.id === 'cline' ? 'owned' : 'plain',
+    suffix: '.md',
+  }));
+  const rules = [];
+  for (const tool of tools) {
+    for (const rule of tool.rules) rules.push({ path: rule, template: RULE_TEMPLATES[rule], kind: 'rule' });
+    if (tool.agent) rules.push({ path: tool.agent, template: AGENT_TEMPLATE, kind: 'agent' });
+  }
+  const instructions = [...new Set(tools.flatMap((tool) => tool.instructions))];
+  return {
+    skillDirs: skillCover(selection),
+    commands,
+    rules,
+    instructions: instructions.length ? instructions : ['AGENTS.md'],
+  };
+}
 
 export const COMMANDS = [
   {
@@ -118,13 +169,17 @@ function entry(filePath, content, kind, name, scope = 'file') {
 }
 
 /**
- * The full desired set of generated adapter files and instruction sections.
+ * The full desired set of generated adapter files and instruction sections. `options.selection`
+ * is the recorded tool list; leave it undefined for a legacy project.
  * @param {string} project
- * @param {{ templates?: string }} [options]
+ * @param {{ templates?: string, selection?: string[] }} [options] `selection` defaults to the
+ *   project's recorded tool list; undefined means the legacy layout.
  * @returns {{ path: string, key: string, content: string, kind: string, name: string, scope: 'file'|'section' }[]}
  */
 export function renderAdapters(project, options = {}) {
   const templates = options.templates || templatesRoot;
+  const selection = 'selection' in options ? options.selection : readSelection(project);
+  const layout = layoutFor(selection);
   const entries = [];
 
   const skillsRoot = path.join(templates, 'skills');
@@ -137,7 +192,7 @@ export function renderAdapters(project, options = {}) {
         const extra = extensionSection(project, 'skills', name);
         if (extra) content = `${withNewline(content)}\n${extra}`;
       }
-      for (const dest of SKILL_DIRS) {
+      for (const dest of layout.skillDirs) {
         entries.push(entry(posix(dest, name, rel), content, 'skill', name));
       }
     }
@@ -147,42 +202,31 @@ export function renderAdapters(project, options = {}) {
     const body = readText(path.join(templates, 'commands', `${command.name}.md`)).trim();
     const extra = extensionSection(project, 'commands', command.name);
     const owned = `${body}${extra ? `\n\n${extra.trimEnd()}` : ''}\n\n${MARKER}\n`;
-    const plain = `---\ndescription: ${command.description}\n---\n\n${owned}`;
-    entries.push(entry(`.cursor/commands/${command.name}.md`, plain, 'command', command.name));
-    entries.push(entry(`.claude/commands/${command.name}.md`, plain, 'command', command.name));
-    entries.push(entry(
-      `.github/prompts/${command.name}.prompt.md`,
-      `---\ndescription: ${command.description}\nagent: factory\n---\n\n${owned}`,
-      'command',
-      command.name,
-    ));
-    entries.push(entry(`.cline/workflows/${command.name}.md`, owned, 'command', command.name));
+    for (const target of layout.commands) {
+      const file = `${target.dir}/${command.name}${target.suffix}`;
+      let text;
+      if (target.format === 'owned') text = owned;
+      else if (target.format === 'prompt') {
+        text = `---\ndescription: ${command.description}\nagent: factory\n---\n\n${owned}`;
+      } else text = `---\ndescription: ${command.description}\n---\n\n${owned}`;
+      entries.push(entry(file, text, 'command', command.name));
+    }
   }
 
   const ruleExtra = extensionSection(project, 'rules', 'factory');
   const withRule = (text) => (ruleExtra ? `${withNewline(text)}\n${ruleExtra}` : withNewline(text));
-  entries.push(entry(
-    '.cursor/rules/factory.mdc',
-    withRule(readText(path.join(templates, 'cursor/rules/factory.mdc'))),
-    'rule',
-    'factory',
-  ));
-  entries.push(entry(
-    '.github/agents/factory.agent.md',
-    withRule(readText(path.join(templates, 'copilot/factory.agent.md'))),
-    'agent',
-    'factory',
-  ));
-  entries.push(entry(
-    '.cline/rules/factory.md',
-    withRule(readText(path.join(templates, 'cline/rules/factory.md'))),
-    'rule',
-    'factory',
-  ));
+  for (const rule of layout.rules) {
+    entries.push(entry(
+      rule.path,
+      withRule(readText(path.join(templates, rule.template))),
+      rule.kind,
+      'factory',
+    ));
+  }
 
   const section = readText(path.join(templates, 'fragments/instructions.md'));
   const block = `${SECTION_START}\n${section.trim()}\n${SECTION_END}\n`;
-  for (const file of INSTRUCTION_FILES) {
+  for (const file of layout.instructions) {
     entries.push(entry(file, block, 'instructions', 'instructions', 'section'));
   }
 
@@ -287,7 +331,7 @@ function lineOf(text, index) {
 }
 
 /** Locate the factory section, or say what is malformed and the one edit that repairs it. */
-function locateSection(text) {
+export function locateSection(text) {
   const starts = indexesOf(text, SECTION_START);
   const ends = indexesOf(text, SECTION_END);
   if (starts.length === 0 && ends.length === 0) return { kind: 'none' };
@@ -456,6 +500,21 @@ function planFile(project, item, manifest, history) {
   };
 }
 
+/** Command extensions that no selected tool has a command file for. */
+function unusedCommandExtensions(project, renderOptions) {
+  const selection = 'selection' in renderOptions ? renderOptions.selection : readSelection(project);
+  if (layoutFor(selection).commands.length > 0) return [];
+  const unused = [];
+  for (const command of COMMANDS) {
+    if (!extensionSection(project, 'commands', command.name)) continue;
+    unused.push({
+      path: `${EXTENSIONS_DIR}/commands/${command.name}.md`,
+      applies: `${EXTENSIONS_DIR}/skills/${command.name}.md`,
+    });
+  }
+  return unused;
+}
+
 /**
  * Classify every generated file without writing anything.
  * @param {string} project
@@ -464,7 +523,9 @@ function planFile(project, item, manifest, history) {
 export function planAdapters(project, options = {}) {
   const history = options.history || loadHistory();
   const manifest = options.manifest || readManifest(project);
-  const entries = renderAdapters(project, { templates: options.templates });
+  const renderOptions = { templates: options.templates };
+  if ('selection' in options) renderOptions.selection = options.selection;
+  const entries = renderAdapters(project, renderOptions);
   const files = [];
   for (const item of entries) {
     files.push(item.scope === 'file'
@@ -484,7 +545,7 @@ export function planAdapters(project, options = {}) {
   };
   for (const key of Object.keys(manifest.files).sort()) consider(key, 'manifest');
   for (const key of Object.keys(history.files).sort()) consider(key, 'history');
-  return { files, orphans, drop, manifest };
+  return { files, orphans, drop, manifest, unusedExtensions: unusedCommandExtensions(project, renderOptions) };
 }
 
 const COUNT_KEYS = ['current', 'updated', 'created', 'modified', 'preserved', 'replaced', 'pinned', 'malformed'];

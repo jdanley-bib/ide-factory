@@ -1087,8 +1087,6 @@ test('complete refuses security-required work lacking CLI security evidence', as
 });
 
 const FACTORY_RUN_SKILL_COPIES = [
-  '.cursor/skills/factory-run/SKILL.md',
-  '.github/skills/factory-run/SKILL.md',
   '.agents/skills/factory-run/SKILL.md',
   '.claude/skills/factory-run/SKILL.md',
   'templates/skills/factory-run/SKILL.md',

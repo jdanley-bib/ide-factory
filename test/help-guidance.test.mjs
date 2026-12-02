@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { SKILL_DIRS, digest, manifestPath } from '../src/lib/adapters.mjs';
+import { digest, manifestPath } from '../src/lib/adapters.mjs';
+import { SUITE_SKILL_DIRS as SKILL_DIRS } from './adapter-helpers.mjs';
 import { currentRendering, installLegacyRelease } from './adapter-helpers.mjs';
 import { cleanup, idefactory, repoRoot, tempProject } from './helpers.mjs';
 
-const HELP_SKILLS = ['factory-build', 'factory-run', 'factory-verify', 'factory-tdd', 'factory-governance'];
+const HELP_SKILLS = ['factory-build', 'factory-run', 'factory-verify', 'factory-tdd', 'factory-governance', 'factory-status', 'factory-plan', 'factory-review'];
 
 function read(root, rel) {
   return fs.readFileSync(path.join(root, rel), 'utf8');
@@ -78,7 +79,7 @@ test('upgrade gives a legacy install the help guidance and leaves an edited skil
     const edited = '.claude/skills/factory-run/SKILL.md';
     fs.appendFileSync(path.join(dir, edited), '\nTeam note.\n');
     const editedText = read(dir, edited);
-    const pinned = '.cursor/skills/factory-tdd/SKILL.md';
+    const pinned = '.agents/skills/factory-tdd/SKILL.md';
     fs.appendFileSync(path.join(dir, pinned), '\nPinned note.\n');
     const pinnedText = read(dir, pinned);
     assert.equal((await idefactory(dir, ['adapters', 'pin', pinned])).code, 0);

@@ -9,7 +9,7 @@ export const GUIDANCE_TARGETS = [
   'templates/cursor/rules/factory.mdc',
   'templates/cline/rules/factory.md',
   'templates/copilot/factory.agent.md',
-  ...['factory-run', 'factory-coordinator', 'factory-governance', 'factory-openspec']
+  ...['factory-run', 'factory-coordinator', 'factory-governance', 'factory-openspec', 'factory-status', 'factory-plan', 'factory-review']
     .map((skill) => `templates/skills/${skill}/SKILL.md`),
 ];
 

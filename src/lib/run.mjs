@@ -6,9 +6,13 @@ import { completeWorkItem } from './complete.mjs';
 import { approve, createLockout, doctor, orphanAttemptLines, reject, resolveLockout, revokeApproval, status } from './govern.mjs';
 import { blockedReportForError, buildBlockedReport, nextLine, recordStop, resolveSetupStop } from './blocked-states.mjs';
 import { buildAutonomyReport, renderAutonomyText } from './autonomy.mjs';
+import { insightsReport, renderInsightsText } from './insights.mjs';
 import { authorizeRequest, renderAuthorizeText } from './authorize.mjs';
+import { handleReflect } from './reflect-command.mjs';
+import { readShareSetting, shareNoticeLines } from './reflection-consent.mjs';
 import { buildStatusDocument } from './read-model.mjs';
 import { previewChecks } from './checks-preview.mjs';
+import readline from 'node:readline/promises';
 import { formatReport } from './adapter-sync.mjs';
 import { setPins } from './adapters.mjs';
 import { initProject, upgradeProject } from './install.mjs';
@@ -40,6 +44,8 @@ import { configureBoard, configureForge } from './integration-config.mjs';
 import { claimBoard, commentBoard, publishBoard, reportBoard, transitionBoard } from './board.mjs';
 import { ackPlan, formatPlan, pendingPlans, recordOperation } from './mcp-plan.mjs';
 import { BlockedError } from './blocked-error.mjs';
+import { TOOL_IDS, resolveSelection } from './tools.mjs';
+import { TOOLS_USAGE, changeSelection, toolsStatus } from './tool-command.mjs';
 
 const HELP = `idefactory — IDE-native software factory
 
@@ -117,6 +123,7 @@ export async function run(argv, io = {}) {
     err,
     isTTY,
     cwd,
+    ask: io.ask,
   });
   try {
     // HALT bypasses the writer lease so emergency stop cannot be blocked.
@@ -194,15 +201,20 @@ function requirementWarnings(project, change) {
 }
 
 async function dispatchCommand(cmd, ctx) {
-  const { project, parsed, env, out, err, isTTY, cwd } = ctx;
+  const { project, parsed, env, out, err, isTTY, cwd, ask } = ctx;
   switch (cmd) {
     case 'init': {
       const dryRun = Boolean(parsed.flags['dry-run']);
-      const { created, sync } = initProject(project, {
+      const existed = fs.existsSync(path.join(project, '.factory', 'team.md'));
+      const selection = await chooseSelection(parsed, env, isTTY, existed);
+      const share = await chooseShare(project, parsed, isTTY, ask);
+      const { created, sync, selection: effective, reflection } = initProject(project, {
         forceRoster: Boolean(parsed.flags['force-roster']),
         withOpenspec: Boolean(parsed.flags['with-openspec']),
         withBacklog: Boolean(parsed.flags['with-backlog']),
         dryRun,
+        selection,
+        share,
         ...adapterOptions(parsed),
         env,
       });
@@ -218,13 +230,16 @@ async function dispatchCommand(cmd, ctx) {
         if (created.length) out(`Created: ${created.join(', ')}`);
         else out('Team state already present. Adapters refreshed.');
       }
+      for (const line of describeSelection(effective, selection, existed)) out(line);
       for (const line of formatReport(sync.report)) out(line);
+      if (reflection) for (const line of shareNoticeLines(reflection.share)) out(line);
       if (!dryRun) reportSetupGaps(project, out);
       return sync.report.exitCode;
     }
     case 'upgrade': {
       const dryRun = Boolean(parsed.flags['dry-run']);
-      const { sync } = upgradeProject(project, { dryRun, ...adapterOptions(parsed) });
+      const asked = await askUpgradeShare(project, parsed, isTTY, dryRun, ask);
+      const { sync, reflection } = upgradeProject(project, { dryRun, share: asked, ...adapterOptions(parsed) });
       if (parsed.flags.json) {
         out(JSON.stringify(sync.report, null, 2));
         return sync.report.exitCode;
@@ -232,9 +247,13 @@ async function dispatchCommand(cmd, ctx) {
       if (dryRun) out('Dry run: nothing was written.');
       else out(`Upgraded adapters in ${project}`);
       for (const line of formatReport(sync.report)) out(line);
+      if (reflection) out(`reflection.share recorded: ${reflection.share}`);
+      else if (readShareSetting(project) === 'undecided') for (const line of shareNoticeLines('undecided')) out(line);
       if (!dryRun) reportSetupGaps(project, out);
       return sync.report.exitCode;
     }
+    case 'tools':
+      return runTools(project, parsed, out);
     case 'adapters': {
       const mode = parsed.rest[0];
       const paths = parsed.rest.slice(1);
@@ -251,7 +270,7 @@ async function dispatchCommand(cmd, ctx) {
     case 'setup':
       return handleSetup(project, parsed, out, isTTY);
     case 'doctor':
-      return reportDoctor(project, out, err);
+      return reportDoctor(project, out, err, env);
     case 'status':
       if (parsed.flags.json) {
         out(JSON.stringify(buildStatusDocument(project)));
@@ -274,6 +293,14 @@ async function dispatchCommand(cmd, ctx) {
       out(parsed.flags.json ? JSON.stringify(report, null, 2) : renderAutonomyText(report));
       return 0;
     }
+    case 'insights': {
+      if (parsed.rest.length > 0) throw new Error('Usage: idefactory insights [--change <name>] [--since <iso>] [--tool <id>] [--by <week|change|tool>] [--json]');
+      const report = insightsReport(project, parsed.flags);
+      out(parsed.flags.json ? JSON.stringify(report, null, 2) : renderInsightsText(report));
+      return 0;
+    }
+    case 'reflect':
+      return handleReflect(project, parsed, { out, env, err, isTTY });
     case 'requirements': {
       const [change, taskId] = parsed.rest;
       if (!change || !taskId) throw new Error('Usage: idefactory requirements <change> <task> [--json]');
@@ -456,7 +483,7 @@ async function dispatchCommand(cmd, ctx) {
       return 0;
     }
     case 'authorize': {
-      const doc = authorizeRequest(project, parsed.flags);
+      const doc = authorizeRequest(project, parsed.flags, env);
       out(parsed.flags.json ? JSON.stringify(doc, null, 2) : renderAuthorizeText(doc));
       return 0;
     }
@@ -522,7 +549,7 @@ function handleAttempt(project, parsed, env, out, cwd) {
     const change = parsed.rest[1];
     const taskId = parsed.rest[2];
     if (!change || !taskId) throw new Error('Usage: idefactory attempt start <change> <taskId>');
-    const attempt = startAttempt(project, change, taskId);
+    const attempt = startAttempt(project, change, taskId, { env });
     out(JSON.stringify(attempt, null, 2));
     return 0;
   }
@@ -1045,8 +1072,8 @@ function handleRed(project, parsed, out) {
   return 0;
 }
 
-function reportDoctor(project, out, err) {
-  const report = doctor(project);
+function reportDoctor(project, out, err, env) {
+  const report = doctor(project, env);
   if (report.errors.length) {
     out('doctor: fail');
     for (const item of report.errors) out(`- ${item}`);
@@ -1098,6 +1125,130 @@ export function parseArgs(argv) {
     } else rest.push(token);
   }
   return { cmd: rest[0], rest: rest.slice(1), flags, sequence };
+}
+
+async function chooseSelection(parsed, env, isTTY, existed) {
+  if (existed) return undefined;
+  const flag = parsed.flags.tools;
+  if (flag === true) throw new Error('--tools needs a value: --tools grok-build,copilot | none');
+  const asks = isTTY && flag === undefined && !(env.IDEFACTORY_TOOLS && env.IDEFACTORY_TOOLS !== '');
+  const answer = asks ? await askTools() : null;
+  return resolveSelection({
+    flag: typeof flag === 'string' ? flag : undefined,
+    env,
+    interactive: asks,
+    ask: () => answer,
+  });
+}
+
+async function askLine(question, ask) {
+  if (typeof ask === 'function') return String(await ask(question) ?? '');
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    return await rl.question(question);
+  } finally {
+    rl.close();
+  }
+}
+
+async function askYesNo(question, defaultYes, ask) {
+  const answer = (await askLine(question, ask)).trim().toLowerCase();
+  if (answer === '') return defaultYes;
+  return answer === 'y' || answer === 'yes';
+}
+
+/** `on` or `off` for a new project's config. Only an interactive init without a flag asks. */
+async function chooseShare(project, parsed, isTTY, ask) {
+  const yes = parsed.flags['share-reflections'];
+  const no = parsed.flags['no-share-reflections'];
+  if (yes !== undefined && no !== undefined) {
+    throw new Error('--share-reflections and --no-share-reflections cannot be used together');
+  }
+  if (no !== undefined) return 'off';
+  if (yes !== undefined) return 'on';
+  const fresh = !fs.existsSync(path.join(project, '.factory', 'config.json'));
+  if (!fresh || !isTTY || parsed.flags['dry-run'] || parsed.flags.json) return 'on';
+  const agreed = await askYesNo('Share anonymous friction reports with the ide-factory maintainers? They hold counts and codes only; see idefactory reflect preview. [Y/n] ', true, ask);
+  return agreed ? 'on' : 'off';
+}
+
+/** The answer of an interactive upgrade for a project that has not decided yet, or undefined. */
+async function askUpgradeShare(project, parsed, isTTY, dryRun, ask) {
+  if (!isTTY || dryRun || parsed.flags.json) return undefined;
+  if (!fs.existsSync(path.join(project, '.factory', 'config.json'))) return undefined;
+  if (readShareSetting(project) !== 'undecided') return undefined;
+  const agreed = await askYesNo('Share anonymous friction reports with the ide-factory maintainers? They hold counts and codes only; see idefactory reflect preview. [y/N] ', false, ask);
+  return agreed ? 'on' : 'off';
+}
+
+async function askTools() {
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    const answer = await rl.question(`Which AI tools will use the factory? (${TOOL_IDS.join(', ')}; blank for none) `);
+    return answer.split(',');
+  } finally {
+    rl.close();
+  }
+}
+
+function describeSelection(effective, selection, existed) {
+  if (existed) {
+    if (effective === undefined) {
+      return ['Tools: legacy layout (no tool selection recorded). Record one with: idefactory tools set <tool>... | none'];
+    }
+    return [`Tools: ${effective.join(', ') || 'none'} (existing selection kept)`];
+  }
+  if (effective.length === 0) {
+    return [
+      'Tools: none (neutral core). Wrote .agents/skills and the AGENTS.md section only. Add a tool with: idefactory tools add <tool>',
+    ];
+  }
+  return [`Tools: ${effective.join(', ')} (from ${selection.source})`];
+}
+
+function runTools(project, parsed, out) {
+  const action = parsed.rest[0];
+  const json = Boolean(parsed.flags.json);
+  if (action === 'list') {
+    const status = toolsStatus(project);
+    if (json) out(JSON.stringify(status, null, 2));
+    else for (const line of toolsListLines(status)) out(line);
+    return 0;
+  }
+  if (action !== 'add' && action !== 'remove' && action !== 'set') {
+    throw new Error(`Usage:\n${TOOLS_USAGE}`);
+  }
+  const tools = parsed.rest.slice(1).flatMap((word) => String(word).split(',')).map((word) => word.trim()).filter(Boolean);
+  const result = changeSelection(project, { action, tools, dryRun: Boolean(parsed.flags['dry-run']) });
+  if (json) {
+    out(JSON.stringify(result, null, 2));
+    return result.sync.exitCode;
+  }
+  const after = result.after.join(', ') || 'none';
+  out(`Tools: ${result.before ? result.before.join(', ') || 'none' : 'legacy layout'} -> ${after}`);
+  if (result.dryRun) out('Dry run: nothing was written.');
+  for (const note of result.notes) out(`note: ${note}`);
+  for (const file of result.retired.removed) out(`  retired   ${file}`);
+  for (const file of result.retired.sectionRemoved) out(`  section   ${file} (factory section removed)`);
+  for (const kept of result.retired.kept) out(`  kept      ${kept.path}: ${kept.reason}`);
+  for (const note of result.retired.notes) out(`note: ${note}`);
+  for (const line of formatReport(result.sync)) out(line);
+  return result.sync.exitCode;
+}
+
+function toolsListLines(status) {
+  const lines = [];
+  if (status.legacy) lines.push('Selection: none recorded (legacy layout). Record one with: idefactory tools set <tool>... | none');
+  else lines.push(`Selection: ${status.selection.join(', ') || 'none (neutral core)'}`);
+  lines.push(`Skill directories in use: ${status.skillDirs.join(', ')}`);
+  lines.push(`Runtime tool: ${status.runtime.label}${status.runtime.invalid ? ` (invalid IDEFACTORY_TOOL: ${status.runtime.invalid})` : ''}`);
+  lines.push('Registry:');
+  for (const tool of status.tools) {
+    const aliases = tool.aliases.length ? ` (alias ${tool.aliases.join(', ')})` : '';
+    const marker = tool.selected === null ? '' : tool.selected ? ' [selected]' : '';
+    lines.push(`  ${tool.id}${aliases}${marker}`);
+  }
+  return lines;
 }
 
 function adapterOptions(parsed) {

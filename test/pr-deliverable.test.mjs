@@ -89,8 +89,8 @@ test('archive guidance runs the deliverable check before moving a change', async
   try {
     assert.equal((await idefactory(dir, ['init'])).code, 0);
     for (const rel of [
-      '.cursor/skills/factory-coordinator/SKILL.md',
-      '.cursor/skills/factory-openspec/SKILL.md',
+      '.agents/skills/factory-coordinator/SKILL.md',
+      '.agents/skills/factory-openspec/SKILL.md',
     ]) {
       const text = fs.readFileSync(path.join(dir, rel), 'utf8');
       assert.match(text, /run `isDeliverableChange` first/);

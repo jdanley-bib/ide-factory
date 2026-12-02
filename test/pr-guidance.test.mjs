@@ -8,7 +8,7 @@ const LEGAL_STEPS = 'The only legal pull-request steps are `idefactory pr open <
 
 const INSTALLED = [
   '.cursor/rules/factory.mdc',
-  '.cursor/skills/factory-run/SKILL.md',
+  '.agents/skills/factory-run/SKILL.md',
 ];
 
 function read(dir, rel) {
@@ -23,8 +23,8 @@ function assertGuidance(text, rel) {
   assert.match(legal[1], /idefactory pr comment <attemptId>/);
   assert.match(legal[1], /idefactory pr capture <change>/);
   assert.doesNotMatch(legal[1], /gh pr create/, `${rel} does not name gh pr create as a legal step`);
-  assert.doesNotMatch(legal[1], /Cursor pull-request tool/, `${rel} does not name the Cursor pull-request tool as a legal step`);
-  assert.match(text, /does not open or edit a pull request through the Cursor pull-request tool or a hand-written `gh pr create`/);
+  assert.doesNotMatch(legal[1], /Grok Build pull-request tool/, `${rel} does not name the Grok Build pull-request tool as a legal step`);
+  assert.match(text, /does not open or edit a pull request through the Grok Build pull-request tool or a hand-written `gh pr create`/);
   assert.match(text, /^## Routine steps and external effects$/m, rel);
   assert.match(text, /covers `sync-tasks`, `run`, `verify`, and `complete` for that change/, rel);
   assert.match(text, /`approve` \(the human's own record; never run it for yourself\), `ci scaffold`, archive, and spec sync/, rel);

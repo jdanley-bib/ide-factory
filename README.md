@@ -1,6 +1,6 @@
 # IDE Factory
 
-A software factory that runs inside Cursor, GitHub Copilot, Claude Code, and Cline. The human defines what to build with [OpenSpec](https://openspec.dev). `.factory/work/` is the only execution queue. Shared team memory lives in `.factory/`. The IDE's own model does the work. The CLI does not launch a model.
+A software factory that runs inside Grok Build, GitHub Copilot, Claude Code, and Cline. The human defines what to build with [OpenSpec](https://openspec.dev). `.factory/work/` is the only execution queue. Shared team memory lives in `.factory/`. The IDE's own model does the work. The CLI does not launch a model.
 
 ## Add it to a project
 
@@ -16,7 +16,7 @@ idefactory setup
 idefactory doctor
 ```
 
-`init` works in a new directory or an existing repo. It creates `.factory/` and the Cursor, Copilot, Claude, and Cline adapters. It does not delete application files, and it does not copy this repository's GitHub workflows. A second run keeps `decisions.md`, agent histories, charters, and the roster, and it never overwrites a generated adapter file you have edited (see [Upgrading adapters](#upgrading-adapters)). Text already in `AGENTS.md`, `CLAUDE.md`, or `.github/copilot-instructions.md` stays; the factory inserts a marked section. A `.squad/` directory is left untouched.
+`init` works in a new directory or an existing repo. It creates `.factory/` and the adapters for the tools you select (see [Choosing tools](#choosing-tools)). It does not delete application files, and it does not copy this repository's GitHub workflows. A second run keeps `decisions.md`, agent histories, charters, and the roster, and it never overwrites a generated adapter file you have edited (see [Upgrading adapters](#upgrading-adapters)). Text already in `AGENTS.md`, `CLAUDE.md`, or `.github/copilot-instructions.md` stays; the factory inserts a marked section. A `.squad/` directory is left untouched. A new project also records `reflection.share` and prints what that shares; see [Reflection and sharing](#reflection-and-sharing).
 
 `idefactory setup` records the test command and the governance mode. The default is lightweight governance: policy version 1 and no principal verifier. In a terminal it asks for the test command and the mode. From a script, pass the answers as flags:
 
@@ -50,6 +50,41 @@ Refresh adapter files after you pull a newer factory, without rewriting decision
 ```bash
 idefactory upgrade
 ```
+
+## Choosing tools
+
+`idefactory init` installs files only for the tools a project uses. The registry has four ids: `grok-build`, `copilot`, `claude`, and `cline`. `cursor` is an alias of `grok-build`, so `--tools cursor` still works; the `.cursor/` paths do not move.
+
+```bash
+idefactory init --tools grok-build,copilot   # record the selection and install only those files
+IDEFACTORY_TOOLS=claude idefactory init      # the same for a clean runner that runs init itself
+idefactory init --tools none                 # the tool-neutral core
+```
+
+`init` resolves the selection in this order: the `--tools` flag, `IDEFACTORY_TOOLS`, an interactive answer when the session is interactive, the host tool it detects in the environment, then the tool-neutral core. It records the result as the `tools` array in `.factory/config.json`, which is committed so teammates and cloud runs agree. A later `init` and `upgrade` keep a recorded selection and say so; only `idefactory tools` changes it.
+
+The tool-neutral core installs `.factory/`, the skills under `.agents/skills`, and the factory section of `AGENTS.md`. It writes no rule, command, or agent file for any tool, and it warns and names `idefactory tools add`.
+
+### The shared skill directory
+
+Skills are written to the smallest set of directories that every selected tool reads. `grok-build` reads `.agents/skills` and `.cursor/skills`, `copilot` reads `.agents/skills` and `.github/skills`, `claude` reads only `.claude/skills`, and `cline` reads only `.cline/skills`. So `grok-build` with `copilot` shares one copy in `.agents/skills`, and a one-tool install writes one skill directory instead of five. Rules, commands, agent files, and instruction sections are written per selected tool. Copilot gets no `.github/prompts/factory-*.prompt.md`: its seven commands are the skills `factory-status`, `factory-plan`, `factory-build`, `factory-run`, `factory-full`, `factory-review`, and `factory-setup` in the shared directory.
+
+### Changing the selection and retirement
+
+| Command | What it does |
+| --- | --- |
+| `idefactory tools list` | Show the selection, the skill directories in use, the registry, and whether the layout is legacy. Read-only |
+| `idefactory tools add <id>...` | Add tools and write their files |
+| `idefactory tools remove <id>...` | Remove tools and retire the files only they needed |
+| `idefactory tools set <id>... \| none` | Replace the selection with exactly these tools |
+
+Each takes `--dry-run` to print the plan and write nothing, and `--json`. Removing a tool retires its generated files, but only an unmodified, unpinned file is deleted. An edited or pinned file is kept, reported, and left in the manifest, and the report notes when a kept file is an older copy of a skill whose current copy is elsewhere, so you know two copies exist. From an instruction file such as `CLAUDE.md`, only the marked factory section is removed, so your own text stays. A directory the factory emptied is removed. A file or directory that any remaining tool needs, such as `.agents/skills` while `copilot` stays, is never retired. `upgrade` and `init` never delete: they list files the current rendering no longer produces and leave them in place.
+
+### Legacy projects
+
+A project with no `tools` array in `.factory/config.json` is a legacy project. It keeps the full rendering for all four tools, five skill directories included, on every `upgrade`, byte for byte. `idefactory doctor` warns that the layout is legacy and names `idefactory tools set`. `tools add` and `tools remove` refuse on a legacy project; `tools set` is the way in. To migrate, run `idefactory tools set <id>... --dry-run`, read the retire list, then run it without `--dry-run`. To go back, run `idefactory tools set grok-build copilot claude cline`, which writes the legacy files again.
+
+`doctor` requires only the files of the selected tools. The `IDEFACTORY_TOOL` variable, or a detected host signal, labels the tool running a session for reports; it never changes what is installed or who may approve anything.
 
 ## Upgrading adapters
 
@@ -87,7 +122,7 @@ To change factory behavior without editing a generated file, put your text in `.
 
 - `.factory/extensions/skills/<skill>.md` goes into all five copies of that skill.
 - `.factory/extensions/commands/<command>.md` goes into all four copies of that command.
-- `.factory/extensions/rules/factory.md` goes into the Cursor rule, the Copilot agent, and the Cline rule.
+- `.factory/extensions/rules/factory.md` goes into the Grok Build rule, the Copilot agent, and the Cline rule.
 
 Edit or remove an extension and the next `upgrade` rewrites every unmodified copy. A copy you also edited by hand is preserved like any other edit. `init` and `upgrade` never create or write extension files.
 
@@ -127,13 +162,13 @@ flowchart TD
   complete --> done
 ```
 
-Cursor, Claude, and Copilot slash commands are `/factory-status`, `/factory-plan`, `/factory-build`, `/factory-run`, `/factory-full`, `/factory-review`, and `/factory-setup`. Cline workflows use the filename, for example `/factory-status.md`.
+Grok Build and Claude slash commands, and the Copilot skills of the same names, are `/factory-status`, `/factory-plan`, `/factory-build`, `/factory-run`, `/factory-full`, `/factory-review`, and `/factory-setup`. Cline workflows use the filename, for example `/factory-status.md`.
 
 ## Gates and stops
 
 `security-sensitive` and `release` profiles ship with `humanGate: true`. The other shipped profiles do not. A missing profile, or a `humanGate` value that is not a boolean, is treated as required. When the gate is required, accept and complete need a scoped approval for that change, task, action (`accept` or `complete`), and clean source revision. The approver is not the implementer, and the approval expires within 24 hours. `idefactory approve` records that decision. It does not publish, deploy, or spend.
 
-The approvable actions are defined once: `accept`, `complete`, `publish`, `deploy`, `spend`, and `account`. The first two are gates bound to a task and revision. The other four are external effects bound to a change and a `--target`. A profile `humanGate` of false never waives an external effect. Before an external-effect step, an agent runs `idefactory authorize --change <name> --action deploy --target staging`. It is read-only and exits zero either way. It reports `authorized`, the approval id, or a `reason` (`no-approval`, `expired`, `revoked`, `revision-mismatch`, `dirty-worktree`, `same-approver`, `policy-mismatch`, `principal-required`, `target-mismatch`) with the approve command a human would run.
+The approvable actions are defined once: `accept`, `complete`, `publish`, `deploy`, `spend`, and `account`. The first two are gates bound to a task and revision. The other four are external effects bound to a change and a `--target`. A profile `humanGate` of false never waives an external effect. Before an external-effect step, an agent runs `idefactory authorize --change <name> --action deploy --target staging`. It is read-only and exits zero either way. It reports `authorized`, the approval id, or a `reason` (`no-approval`, `expired`, `revoked`, `revision-mismatch`, `dirty-worktree`, `same-approver`, `policy-mismatch`, `principal-required`, `target-mismatch`) with the approve command a human would run. `share-report` is a consent action answered from the project's sharing setting; see [Reflection and sharing](#reflection-and-sharing).
 
 ```bash
 idefactory approve <id> --note "what you are allowing" --change <name> --task <id> --action accept --approver <id> --principal-provider <id> --principal-subject <id> --expiry <iso>
@@ -156,6 +191,8 @@ When `run`, `next`, `complete`, `attempt transition`, or `sync-tasks` stops with
 
 `idefactory autonomy report [--change <name>] [--since <iso>] [--json]` reads `.factory/observability/events.jsonl` and the closed run sessions under `.factory/orchestration/runs`, and writes nothing. Each stop that needed a human counts once as `policy-decision` (an intentional decision such as a missing approval), `failure` (no supported recovery), or `redundant` (an option an agent may run existed). An approval or a halt resume counts as `policy-decision`; a lockout resolution, a red waiver, or a reconciliation apply is listed under `decisions` instead. Stops handled without a human, autonomous recoveries, and `routineClean` (no `failure` or `redundant` intervention, and every closed session stop recorded) are reported too. It covers what the factory recorded and not prompts typed into an IDE chat. `test/autonomy-acceptance.test.mjs` runs a three-task change with a scripted agent against it. `docs/cloud-acceptance.md` is the runbook a cloud integration must pass; records live in `docs/acceptance/`.
 
+`idefactory insights [--change <name>] [--since <iso>] [--tool <id>] [--by <week|change|tool>] [--json]` reports how long factory work took, how often it retried, where time went, and what a run cost. It reads the attempt files, the control event log, and the run sessions, asks for no input, and writes no file and no event. Flow gives the median and 90th percentile of elapsed and of active time in each attempt state and from planned to finalized; active time leaves out gaps longer than the idle-gap limit (30 minutes, or `insights.idleGapMinutes` in `.factory/config.json`) and always counts verification run time. Quality gives attempts per task, the review rejection share, the first-pass verification share, and the time from the failing test to the first passing verification. Verification gives runs, failed runs, and wall time. Friction gives stops by invariant code and by session stop reason, red exceptions, invalidations, lockouts, repoints, reopens, failures with no blocked-state code by command name, and the human-intervention counts that `idefactory autonomy report` gives for the same range. Cost gives agent steps and completed tasks per run session; tokens read as not observable unless a session recorded host usage. A 90th percentile is withheld below five samples. `--by week|change|tool` groups every metric, and records made before the tool label existed count as `unknown`. The report holds codes, ids, names, times, durations, and counts only, and covers what the factory recorded, not time spent in an IDE chat.
+
 A reviewer rejection records an immutable lockout. `run` and `complete` stop while one is active. Resolve it with a resolver who is not the locked agent. Repeating the same resolution is safe. A conflicting resolution fails.
 
 ```bash
@@ -176,6 +213,16 @@ idefactory run --change <name> --new-run
 Mutating commands take a single writer lease at `.factory/orchestration/writer.lease`. A second writer is told the lease is held. `status`, `doctor`, and `attempt show` do not take it.
 
 `idefactory verify run <attemptId> --check <kind>` stores the check result from the registry command. Completion does not accept a pass/fail flag supplied on the transition.
+
+### Reflection and sharing
+
+`idefactory reflect run` applies seven detectors to the insights and the autonomy report and writes one finding per pattern to `.factory/reflections/<fingerprint>.json`. The detectors watch factory mechanisms, not project speed: `recurring-stop` (a stop code on distinct tasks), `redundant-intervention` (a human asked when an agent option existed), `unrecorded-stop` (a stop with no event), `new-run-churn`, `retry-heavy-attempts`, `finalize-failures`, and `unclassified-failure` (a command that keeps failing with no blocked-state code). A finding is `observing` until its detector's bar is met and `warranted` after. Counts are recomputed from the records each run and never decrease, two runs over the same records write the same bytes, and a finding holds no change name, task id, path, note, reason, or check output. `reflect list`, `reflect preview <fingerprint>`, and `reflect decline <fingerprint>` read, show the exact issue body, and silence a finding. `init` does not create `.factory/reflections/`; the first `reflect run` does, and the files are committed with the project.
+
+`idefactory reflect submit` files one GitHub issue per warranted finding on `jdanley-bib/ide-factory`, or comments on the issue that already carries the finding's fingerprint marker (at most once per seven days; at most three new issues per submit). The body comes from a fixed template and a closed vocabulary: detector, stop code or command name, counts, rates, dates without a time, factory version, and tool labels. It names no project, change, task, path, URL, person, or free text, and `reflect submit` refuses with `body-invalid` when a field is outside the vocabulary. `reflect submit --dry-run` prints what it would do and calls nothing. It runs through the GitHub CLI the person running it is signed in to, so the issue is posted under that person's account, and it stops with `credentials-unavailable` when `gh` is missing or signed out. `IDEFACTORY_GH` names the `gh` binary; the tests point it at a fake and never reach GitHub.
+
+Sharing is a consent setting, `reflection.share` in `.factory/config.json`: `on`, `off`, or undecided when absent. A new `init` records `on`, including a non-interactive one, and prints what is shared with a sample body; pass `--no-share-reflections` to record `off`, or answer no when it asks. An existing project stays undecided and local: `upgrade` prints the notice, and asks once when it runs in a terminal. `idefactory reflect share on|off|status` sets or reports it, and `IDEFACTORY_REFLECTION_SHARE=0` turns sharing off on one machine. `idefactory authorize --action share-report --target github:jdanley-bib/ide-factory` answers from the setting (`sharing-off`, `sharing-undecided`, or `target-not-allowed`); it is a consent action, so `approve` rejects it. `submit` asks `authorize` first, and `doctor` warns while the setting is undecided.
+
+A cloud run runs `reflect run` and commits the findings; it never runs `reflect submit`. A local session where `gh` is signed in submits the findings that reached it through the repository. The installed skills tell the agent to run `reflect run` when a run stops, and not to run `reflect share on` for itself.
 
 ### Reusing passing checks
 
@@ -286,6 +333,7 @@ flowchart TD
 | --- | --- |
 | `idefactory init` | Install `.factory/` and IDE adapters |
 | `idefactory setup` | Record the test command and lightweight or strict governance |
+| `idefactory tools list` / `add` / `remove` / `set` | Show or change which tools the project installs files for. Retiring deletes only unmodified files. Takes `--dry-run`, `--json` |
 | `idefactory upgrade` | Refresh unmodified generated adapters, keep your edits, and report conflicts (exit 3). Takes `--dry-run`, `--json`, `--replace <path>`, `--force` |
 | `idefactory adapters pin <path>` | Keep a generated file as it is on every upgrade. `unpin` reverses it |
 | `idefactory doctor` | Fail if required team state or adapter files are missing |
@@ -302,6 +350,9 @@ flowchart TD
 | `idefactory approve` / `reject` | Record a human decision. Does not publish or spend |
 | `idefactory lockout` | Create or resolve a reviewer lockout |
 | `idefactory halt` / `resume` | Set or clear the kill switch |
+| `idefactory reflect run` / `list` / `preview` / `decline` | Find recurring friction in the factory's own records and keep it as local findings. `list` and `preview` are read-only |
+| `idefactory reflect share on` / `off` / `status` | Set or report whether this project shares reflection reports |
+| `idefactory reflect submit` | File or update GitHub issues for warranted findings when consent allows. Takes `--dry-run`, `--json` |
 | `idefactory forge configure` | Choose `github` (default) or `azure-devops` for `idefactory pr` |
 | `idefactory board …` | Optional Azure DevOps board mirror: `configure`, `publish`, `claim`, `report`, `comment`, `transition` |
 | `idefactory mcp ack` / `record` / `pending` | Record a plan the agent applied through the Azure DevOps MCP, record the agent's decision about a failed operation, or list pending plans with each operation's outcome and retry count |
@@ -317,14 +368,14 @@ Add `--json` for structured help: `idefactory help verify run --json` prints one
 
 Local use is the default and needs none of this. With no `board` entry in `.factory/config.json`, every `board` command refuses and nothing talks to Azure DevOps.
 
-`idefactory` never contacts Azure DevOps with the default `mcp` transport, so no Azure DevOps secret is on the VM. A command that would write prints a plan: numbered operations for Cursor's Azure DevOps MCP connection, each a tool name and a full argument object. The cloud agent calls them exactly as printed and then runs `idefactory mcp ack <planId>`, and only then does the CLI record the result in `.factory/boards/` or `.factory/pull-requests/`. Reads go the other way: the agent saves the MCP result to a file in the temporary directory and passes it with `board claim --snapshot` or `pr capture --threads-file`. Plans name only these tools: `wit_work_item_write`, `wit_work_item_comment_write`, `wit_work_item_link_write`, `repo_pull_request_write` (create, or update the description), and `repo_pull_request_thread_write`. The plan builder refuses `autoComplete`, `bypassReason`, `vote`, `status`, and the other completion arguments. A claim's state change starts with a `Test` of the story revision, so two cloud runs cannot both claim one story. The MCP cannot push commits, so the cloud agent pushes `factory/<change>` with its own git access.
+`idefactory` never contacts Azure DevOps with the default `mcp` transport, so no Azure DevOps secret is on the VM. A command that would write prints a plan: numbered operations for the agent's own Azure DevOps MCP connection, each a tool name and a full argument object. The cloud agent calls them exactly as printed and then runs `idefactory mcp ack <planId>`, and only then does the CLI record the result in `.factory/boards/` or `.factory/pull-requests/`. Reads go the other way: the agent saves the MCP result to a file in the temporary directory and passes it with `board claim --snapshot` or `pr capture --threads-file`. Plans name only these tools: `wit_work_item_write`, `wit_work_item_comment_write`, `wit_work_item_link_write`, `repo_pull_request_write` (create, or update the description), and `repo_pull_request_thread_write`. The plan builder refuses `autoComplete`, `bypassReason`, `vote`, `status`, and the other completion arguments. A claim's state change starts with a `Test` of the story revision, so two cloud runs cannot both claim one story. The MCP cannot push commits, so the cloud agent pushes `factory/<change>` with its own git access.
 
 When an operation fails, the agent judges the cause and records its decision with `idefactory mcp record`. The CLI refuses a retry that could repeat an effect the read-back shows already landed, and it caps retries per operation at `mcp.maxOperationAttempts` (default 3). Past the cap, the refusal is a blocked report for a human. `mcp ack` refuses while an operation's latest outcome is failed or unknown.
 
 To let the factory pick up work by itself:
 
 1. A human authors an OpenSpec change, runs `idefactory sync-tasks <change>` and `idefactory board publish <change>`, and pushes. Publish creates one User Story per change, tagged `factory`, with `Custom.OpenSpecChange` set to the change name.
-2. Moving that story to `Ready for Factory` is the request. An Azure DevOps service hook posts to the reference filter in [`tools/ado-bridge/`](tools/ado-bridge/README.md), which forwards only that transition to a Cursor Automation webhook.
+2. Moving that story to `Ready for Factory` is the request. An Azure DevOps service hook posts to the reference filter in [`tools/ado-bridge/`](tools/ado-bridge/README.md), which forwards only that transition to an automation webhook.
 3. The Automation's cloud agent follows the `factory-cloud` skill. `idefactory board claim` decides `start`, `resume`, `skip`, `duplicate`, `not-ready`, or `halted`, so a repeated delivery does not run twice.
 4. The agent runs `idefactory run --until human-gate` on `factory/<change>`, mirrors progress with `idefactory board report`, and opens the pull request with `idefactory pr open`.
 5. A gate, lockout, or rejected review moves the story to `Waiting on Human` or `Blocked`. The human decides, then moves the story back to `Ready for Factory` to resume.
@@ -333,17 +384,19 @@ The agent never merges, never approves, never clears `HALT`, and never moves a s
 
 ## What gets installed
 
+A new install writes only the files of the selected tools. This is the full set, as a legacy project holds it:
+
 ```text
 .factory/                  roster, routing, decisions, governance, work queue, attempts, profiles
-.cursor/skills/factory-*   Cursor skills
-.cursor/commands/factory-* Cursor slash commands
+.agents/skills/factory-*   shared skills for Grok Build and Copilot
+.cursor/skills/factory-*   Grok Build skills (legacy layout only)
+.cursor/commands/factory-* Grok Build slash commands
 .cursor/rules/factory.mdc  always in context; factory work only when you ask
 .github/agents/factory.agent.md
-.github/prompts/factory-*.prompt.md
-.github/skills/factory-*
+.github/skills/factory-*   Copilot skills (legacy layout only)
+.github/prompts/factory-*.prompt.md   legacy layout only; a selected copilot gets skills instead
 .claude/skills/factory-*
 .claude/commands/factory-*
-.agents/skills/factory-*
 .cline/rules/factory.md    Cline rule; unrelated requests stay alone
 .cline/skills/<name>/      the same factory skills
 .cline/workflows/factory-*.md

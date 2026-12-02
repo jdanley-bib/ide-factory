@@ -10,6 +10,11 @@
       "gate": "record-approval"
     },
     {
+      "file": "templates/skills/factory-governance/SKILL.md",
+      "sentence": "only a human turns sharing on",
+      "gate": "record-approval"
+    },
+    {
       "file": "templates/skills/factory-openspec/SKILL.md",
       "sentence": "stop and ask the human",
       "gate": "product-decision"

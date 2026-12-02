@@ -50,7 +50,7 @@ function adapterPaths(command) {
   return [
     `.cursor/commands/factory-${command}.md`,
     `.claude/commands/factory-${command}.md`,
-    `.github/prompts/factory-${command}.prompt.md`,
+    `.cursor/commands/factory-${command}.md`,
   ];
 }
 
@@ -236,10 +236,10 @@ test('installs the full shared adapter command set for Cursor, Copilot, and Clau
         }
       }
     }
-    assert.match(read(dir, '.cursor/skills/factory-full/SKILL.md'), /openspec-explore/);
-    assert.match(read(dir, '.cursor/skills/factory-full/SKILL.md'), /factory-run/);
+    assert.match(read(dir, '.agents/skills/factory-full/SKILL.md'), /openspec-explore/);
+    assert.match(read(dir, '.agents/skills/factory-full/SKILL.md'), /factory-run/);
     assert.match(read(dir, '.cursor/rules/factory.mdc'), /Unrelated requests are left alone/);
-    const build = read(dir, '.cursor/skills/factory-build/SKILL.md');
+    const build = read(dir, '.agents/skills/factory-build/SKILL.md');
     assert.match(build, /failing test/i);
     assert.match(build, /verification/i);
     assert.match(build, /different role/i);
@@ -303,7 +303,7 @@ test('installed factory skills state the IDE session model and do not launch a m
   try {
     assert.equal((await idefactory(dir, ['init'])).code, 0);
     const launchPattern = /idefactory\b[\s\S]{0,80}\b(launch|start)\b[\s\S]{0,40}\bmodel\b|\bcursor-agent\b/i;
-    for (const root of ['.cursor/skills', '.claude/skills', '.github/skills', '.cline/skills']) {
+    for (const root of ['.agents/skills', '.claude/skills', '.cline/skills']) {
       const skillRoot = path.join(dir, root);
       for (const name of fs.readdirSync(skillRoot).sort()) {
         const rel = path.join(root, name, 'SKILL.md');
@@ -333,7 +333,7 @@ test('installed factory skills state the IDE session model and do not launch a m
   }
 });
 
-const BUILD_SKILL = '.cursor/skills/factory-build/SKILL.md';
+const BUILD_SKILL = '.agents/skills/factory-build/SKILL.md';
 
 test('upgrade refreshes an unmodified owned skill from an older release and keeps a custom decision', async () => {
   const dir = tempProject();
@@ -357,11 +357,11 @@ test('upgrade preserves an edited owned skill and keeps a custom decision', asyn
     assert.equal((await idefactory(dir, ['init'])).code, 0);
     fs.appendFileSync(path.join(dir, '.factory/decisions.md'), '\nCUSTOM-DECISION-KEEP\n');
     const edited = '---\nname: factory-coordinator\n---\nPROJECT-SKILL-BODY\n<!-- idefactory:owned -->\n';
-    fs.writeFileSync(path.join(dir, '.cursor/skills/factory-coordinator/SKILL.md'), edited);
+    fs.writeFileSync(path.join(dir, '.agents/skills/factory-coordinator/SKILL.md'), edited);
     const result = await idefactory(dir, ['upgrade']);
     assert.equal(result.code, 0, result.err + result.out);
     assert.match(result.out, /1 modified/);
-    assert.equal(read(dir, '.cursor/skills/factory-coordinator/SKILL.md'), edited);
+    assert.equal(read(dir, '.agents/skills/factory-coordinator/SKILL.md'), edited);
     assert.match(read(dir, '.factory/decisions.md'), /CUSTOM-DECISION-KEEP/);
   } finally {
     cleanup(dir);
@@ -441,7 +441,7 @@ test('doctor fails in an empty directory and after init until a test decision is
   }
 });
 
-test('doctor requires Cline factory rule and coordinator skill', async () => {
+test('doctor warns on a missing Cline rule and requires the coordinator skill', async () => {
   const dir = tempProject();
   try {
     assert.equal((await idefactory(dir, ['init'])).code, 0);
@@ -455,8 +455,8 @@ test('doctor requires Cline factory rule and coordinator skill', async () => {
 
     fs.unlinkSync(rulePath);
     const missingRule = await idefactory(dir, ['doctor']);
-    assert.notEqual(missingRule.code, 0);
-    assert.match(missingRule.out, /missing \.cline\/rules\/factory\.md/);
+    assert.equal(missingRule.code, 0, missingRule.err + missingRule.out);
+    assert.match(missingRule.err, /missing \.cline\/rules\/factory\.md for cline/);
 
     fs.writeFileSync(rulePath, ruleBody);
     fs.unlinkSync(skillPath);
@@ -566,7 +566,7 @@ test('factory-setup waits for confirmation and the README documents setup', asyn
     assert.match(skill, /do not run `idefactory setup` before the human confirms/i);
     assert.match(skill, /setup --detect/);
     assert.match(read(dir, '.cline/workflows/factory-setup.md'), /factory-setup/);
-    assert.match(read(dir, '.cursor/skills/factory-coordinator/SKILL.md'), /factory-setup/);
+    assert.match(read(dir, '.agents/skills/factory-coordinator/SKILL.md'), /factory-setup/);
     const readme = fs.readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
     const section = readme.slice(
       readme.indexOf('## Add it to a project'),

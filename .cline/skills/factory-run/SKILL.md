@@ -37,7 +37,7 @@ Optional: `--max-tasks N`, `--max-agent-steps N`, and other run flags the human 
    - `2` — needs an agent step. Read the orchestration request JSON.
 
 4. For exit `2`:
-   - Spawn **one** IDE subagent for the request role (Cursor Task tool when available).
+   - Spawn **one** IDE subagent for the request role (Grok Build Task tool when available).
    - Prompt contains only that role's charter, history, the request, and named OpenSpec files.
    - Use `modelProfile` as a host hint when supported; never call a model HTTP API.
    - After the subagent returns, record evidence with `idefactory attempt transition`.
@@ -63,6 +63,8 @@ Standing decisions in a packet are approvals, standing authorizations, red excep
 
 `idefactory autonomy report [--change <name>] [--since <iso>] [--json]` is read-only. It reads the control event log and counts each stop that needed a human as one intervention: `policy-decision` (an intentional human decision), `failure` (no supported recovery), or `redundant` (an agent could have resolved it). Stops handled without a human and autonomous recoveries are listed separately. It does not see prompts typed into an IDE chat.
 
+`idefactory insights [--change <name>] [--since <iso>] [--tool <id>] [--by <week|change|tool>] [--json]` is read-only. It reads the attempt records, the control event log, and the run sessions, and reports how long work took (elapsed and active time), how often it retried, where it stopped, and how many agent steps a run took. It writes nothing and asks for nothing. Tokens read as not observable unless the host recorded them. It does not see time spent in an IDE chat.
+
 ## External effects
 
 Before a step that publishes, deploys, spends, or opens an account, run `idefactory authorize --change <name> --action <publish|deploy|spend|account> --target <name>`. Continue when it reports `authorized: true`. Stop and report its `reason` and the `approve` command it prints when it reports false.
@@ -80,7 +82,7 @@ The cap is `run.maxNewRuns` (default 3) session files per change. Past it, or af
 ## Pull requests
 
 The only legal pull-request steps are `idefactory pr open <change>`, `idefactory pr comment <attemptId>`, and `idefactory pr capture <change>`.
-The agent never merges. It does not open or edit a pull request through the Cursor pull-request tool or a hand-written `gh pr create` or `gh pr edit`.
+The agent never merges. It does not open or edit a pull request through the Grok Build pull-request tool or a hand-written `gh pr create` or `gh pr edit`.
 
 Held items (deferred or dropped by a reconciliation) are never selected by `run`. When `run` reports no ready work and names a held item, run `idefactory sync-tasks <change> --plan` instead of editing the queue by hand.
 
@@ -117,6 +119,12 @@ Stop rules:
 - `max-tokens` and `max-cost` take `--new-run` only after a person decides.
 
 Authority levels: `agent` (an implementing agent may decide); `independent` (an identity other than the implementer decides); `human` (a person decides). Enforcement labels: `none` (recorded, not checked); `identity` (the command checks the approver identity); `principal` (the command checks a verified principal).
+
+## Reflection
+
+When the run stops, run `idefactory reflect run`. It writes findings under `.factory/reflections/` from the recorded records, launches no model, and asks for no input. Commit the findings with the rest of your work.
+
+`idefactory reflect submit` runs only in a local session, never in a cloud run, and only when `idefactory authorize --action share-report --target github:jdanley-bib/ide-factory` reports `authorized: true`. Do not run `idefactory reflect share on` for yourself: sharing is a project decision. Run `idefactory help reflect` for the commands.
 
 ## Never
 

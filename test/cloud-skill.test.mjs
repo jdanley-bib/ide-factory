@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { cleanup, idefactory, tempProject } from './helpers.mjs';
+import { SKILL_DIRS } from '../src/lib/adapters.mjs';
+import { cleanup, idefactory, repoRoot, tempProject } from './helpers.mjs';
 
 function read(dir, rel) {
   return fs.readFileSync(path.join(dir, rel), 'utf8');
@@ -12,7 +13,7 @@ test('init installs factory-cloud with the claim, resume-only --new-run, and nev
   const dir = tempProject();
   try {
     assert.equal((await idefactory(dir, ['init'])).code, 0);
-    for (const root of ['.cursor/skills', '.claude/skills', '.github/skills', '.agents/skills', '.cline/skills']) {
+    for (const root of ['.agents/skills', '.claude/skills', '.cline/skills']) {
       const rel = `${root}/factory-cloud/SKILL.md`;
       const text = read(dir, rel);
       assert.match(text, /^---\nname: factory-cloud\n/, rel);
@@ -30,6 +31,9 @@ test('init installs factory-cloud with the claim, resume-only --new-run, and nev
       assert.match(text, /idefactory mcp ack <planId>/, rel);
       assert.match(text, /--snapshot <file>/, rel);
       assert.match(text, /No Azure DevOps token is on this machine/, rel);
+      assert.match(text, /this agent's own Azure DevOps MCP connection, the one the automation that started this run gave it/, rel);
+      assert.doesNotMatch(text, /only through Cursor's Azure DevOps MCP connection/, rel);
+      assert.doesNotMatch(text, /Cursor/, rel);
       assert.doesNotMatch(text, /ADO_TOKEN/, rel);
       assert.match(text, /operating system temporary directory, not inside the project/, rel);
       assert.match(text, /Never call these with `autoComplete`, `mergeStrategy`, `bypassReason`, `deleteSourceBranch`, `vote`, `status`, `reviewerIds`, or `isDraft`\./, rel);
@@ -55,13 +59,28 @@ test('init installs factory-cloud with the claim, resume-only --new-run, and nev
       assert.doesNotMatch(text, /Do not publish, deploy, spend, or create accounts\.$/m, rel);
     }
 
-    const coordinator = read(dir, '.cursor/skills/factory-coordinator/SKILL.md');
+    const coordinator = read(dir, '.agents/skills/factory-coordinator/SKILL.md');
     assert.match(coordinator, /factory-cloud/);
     for (const rel of ['.cursor/rules/factory.mdc', '.cline/rules/factory.md', '.github/agents/factory.agent.md']) {
       assert.match(read(dir, rel), /factory-cloud/, rel);
     }
   } finally {
     cleanup(dir);
+  }
+});
+
+test('every shipped copy of factory-cloud drops the Cursor-only sentence and keeps the operation rules', () => {
+  const copies = [
+    'templates/skills/factory-cloud/SKILL.md',
+    ...SKILL_DIRS.map((root) => `${root}/factory-cloud/SKILL.md`),
+  ];
+  for (const rel of copies) {
+    const text = read(repoRoot, rel);
+    assert.doesNotMatch(text, /only through Cursor's Azure DevOps MCP connection/, rel);
+    assert.doesNotMatch(text, /Cursor/, rel);
+    assert.match(text, /idefactory board claim <change> --work-item <id>/, rel);
+    assert.match(text, /idefactory mcp ack <planId>/, rel);
+    assert.match(text, /The agent never merges\./, rel);
   }
 });
 

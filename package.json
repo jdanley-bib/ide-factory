@@ -4,7 +4,7 @@
   "description": "IDE-native software factory orchestrator for Cursor, GitHub Copilot, and Claude Code",
   "private": true,
   "scripts": {
-    "test": "node --test",
+    "test": "node --import ./support/hermetic-test-env.mjs --test",
     "secretlint": "secretlint \"**/*\"",
     "start": "node src/cli.mjs"
   },

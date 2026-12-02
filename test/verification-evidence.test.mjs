@@ -1180,7 +1180,7 @@ test('installed factory-verify names verify run and does not supply a pass boole
   const dir = tempProject();
   try {
     assert.equal((await idefactory(dir, ['init'])).code, 0);
-    const skill = fs.readFileSync(path.join(dir, '.cursor/skills/factory-verify/SKILL.md'), 'utf8');
+    const skill = fs.readFileSync(path.join(dir, '.agents/skills/factory-verify/SKILL.md'), 'utf8');
     assert.match(skill, /idefactory verify run/);
     assert.match(skill, /--red/);
     assert.match(skill, /vacuous-red/);
