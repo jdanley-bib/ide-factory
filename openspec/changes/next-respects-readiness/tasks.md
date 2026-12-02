@@ -14,4 +14,4 @@
 ## 3. Integration
 
 - [x] 3.1 Confirm `HALT` still stops `next` and that no ledger entry is written for an empty result; verify with the existing halt test and a new assertion on the ledger.
-- [ ] 3.2 Run the full suite and `npx openspec validate next-respects-readiness --strict`; verify both pass.
+- [x] 3.2 Run the full suite and `npx openspec validate next-respects-readiness --strict`; verify both pass.

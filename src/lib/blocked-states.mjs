@@ -9,6 +9,7 @@ import { hasActiveLockout } from './govern.mjs';
 import { readText, writeText } from './layout.mjs';
 import { AUTHORITY, HUMAN_EXPECTATION, describeGate } from './authority.mjs';
 import { authorizes } from './risk-gates.mjs';
+import { verifyStatus } from './verification-status.mjs';
 import { getWorkItem, listWorkItems } from './work.mjs';
 
 export const BLOCKED_SCHEMA_VERSION = 1;
@@ -42,6 +43,8 @@ const SHOW_REQUIREMENTS = option('show-requirements', ['requirements'], 'idefact
 );
 const VERIFY_STATUS = option('verify-status', ['verify', 'status'], 'idefactory verify status {attemptId}', 'an attempt', false, hasAttempt,
 );
+const RUN_VERIFY = option('run-verify', ['verify', 'run'], 'idefactory verify run {attemptId} --check <kind>', 'a clean worktree', true, attemptIs('implementing', 'red-confirmed', 'verifying', 'awaiting-review', 'accepted'));
+const HANDOFF_STATES = ['verifying', 'security-checking'];
 const SPEND_STOP_REASONS = new Set(['max-tokens', 'max-cost']);
 const isSpendStop = (ctx) => SPEND_STOP_REASONS.has(ctx.stopReason);
 const NEW_RUN = option(
@@ -140,7 +143,24 @@ export const BLOCKED_TABLE = {
     options: [
       SHOW_REQUIREMENTS,
       VERIFY_STATUS,
-      option('run-verify', ['verify', 'run'], 'idefactory verify run {attemptId} --check <kind>', 'a clean worktree', true, attemptIs('implementing', 'red-confirmed', 'verifying', 'awaiting-review', 'accepted')),
+      RUN_VERIFY,
+    ],
+  },
+  'evidence-stale': {
+    retry: 'safe',
+    message: 'Passing check evidence no longer matches the worktree or revision.',
+    options: [
+      VERIFY_STATUS,
+      option('retry-transition', ['attempt', 'transition'], 'idefactory attempt transition {attemptId} awaiting-review --evidence-file <file>', 'a clean worktree, with the evidence file outside it', true, attemptIs(...HANDOFF_STATES)),
+      RUN_VERIFY,
+    ],
+  },
+  'checks-unmet': {
+    retry: 'only-after-change',
+    message: 'A required check has no passing record.',
+    options: [
+      VERIFY_STATUS,
+      RUN_VERIFY,
     ],
   },
   'red-missing': {
@@ -575,7 +595,21 @@ function resolutionFor(project, record, item, attempt) {
   if (attempt && record.attemptState && attempt.state !== record.attemptState) {
     return { kind: 'state-change', id: attempt.id };
   }
+  if (EVIDENCE_CODES.has(code) && attempt && evidenceIsValid(project, attempt.id)) {
+    return { kind: 'evidence-valid', id: attempt.id };
+  }
   return null;
+}
+
+const EVIDENCE_CODES = new Set(['evidence-stale', 'checks-unmet']);
+
+function evidenceIsValid(project, attemptId) {
+  try {
+    const status = verifyStatus(project, attemptId);
+    return status.allValid && status.reds.every((entry) => entry.state !== 'missing');
+  } catch {
+    return false;
+  }
 }
 
 /**
