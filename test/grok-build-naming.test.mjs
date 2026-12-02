@@ -8,6 +8,8 @@ const ALLOWED = [
   /\.cursor\//g,
   /"cursor"/g,
   /cursor is (?:an alias of )?grok-build/g,
+  /`cursor` is an alias of `grok-build`/g,
+  /`--tools cursor`/g,
 ];
 
 function walk(dir) {

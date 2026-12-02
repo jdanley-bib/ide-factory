@@ -197,3 +197,20 @@ test('the manifest drops retired keys and keeps the others', async () => {
     cleanup(dir);
   }
 });
+
+test('upgrade lists a manifest entry the selection no longer renders and leaves it unchanged', async () => {
+  const dir = tempProject();
+  try {
+    assert.equal((await idefactory(dir, ['init', '--tools', 'grok-build,claude'], NEUTRAL)).code, 0);
+    const config = JSON.parse(read(dir, '.factory/config.json'));
+    fs.writeFileSync(path.join(dir, '.factory/config.json'), `${JSON.stringify({ ...config, tools: ['claude'] }, null, 2)}\n`);
+    const stale = '.cursor/commands/factory-status.md';
+    const before = read(dir, stale);
+    const result = await idefactory(dir, ['upgrade'], NEUTRAL);
+    assert.equal(result.code, 0, result.err + result.out);
+    assert.match(result.out, /orphan\s+\.cursor\/commands\/factory-status\.md/);
+    assert.equal(read(dir, stale), before);
+  } finally {
+    cleanup(dir);
+  }
+});

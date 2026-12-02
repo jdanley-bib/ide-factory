@@ -16,7 +16,7 @@ idefactory setup
 idefactory doctor
 ```
 
-`init` works in a new directory or an existing repo. It creates `.factory/` and the Grok Build, Copilot, Claude, and Cline adapters. It does not delete application files, and it does not copy this repository's GitHub workflows. A second run keeps `decisions.md`, agent histories, charters, and the roster, and it never overwrites a generated adapter file you have edited (see [Upgrading adapters](#upgrading-adapters)). Text already in `AGENTS.md`, `CLAUDE.md`, or `.github/copilot-instructions.md` stays; the factory inserts a marked section. A `.squad/` directory is left untouched.
+`init` works in a new directory or an existing repo. It creates `.factory/` and the adapters for the tools you select (see [Choosing tools](#choosing-tools)). It does not delete application files, and it does not copy this repository's GitHub workflows. A second run keeps `decisions.md`, agent histories, charters, and the roster, and it never overwrites a generated adapter file you have edited (see [Upgrading adapters](#upgrading-adapters)). Text already in `AGENTS.md`, `CLAUDE.md`, or `.github/copilot-instructions.md` stays; the factory inserts a marked section. A `.squad/` directory is left untouched.
 
 `idefactory setup` records the test command and the governance mode. The default is lightweight governance: policy version 1 and no principal verifier. In a terminal it asks for the test command and the mode. From a script, pass the answers as flags:
 
@@ -50,6 +50,41 @@ Refresh adapter files after you pull a newer factory, without rewriting decision
 ```bash
 idefactory upgrade
 ```
+
+## Choosing tools
+
+`idefactory init` installs files only for the tools a project uses. The registry has four ids: `grok-build`, `copilot`, `claude`, and `cline`. `cursor` is an alias of `grok-build`, so `--tools cursor` still works; the `.cursor/` paths do not move.
+
+```bash
+idefactory init --tools grok-build,copilot   # record the selection and install only those files
+IDEFACTORY_TOOLS=claude idefactory init      # the same for a clean runner that runs init itself
+idefactory init --tools none                 # the tool-neutral core
+```
+
+`init` resolves the selection in this order: the `--tools` flag, `IDEFACTORY_TOOLS`, an interactive answer when the session is interactive, the host tool it detects in the environment, then the tool-neutral core. It records the result as the `tools` array in `.factory/config.json`, which is committed so teammates and cloud runs agree. A later `init` and `upgrade` keep a recorded selection and say so; only `idefactory tools` changes it.
+
+The tool-neutral core installs `.factory/`, the skills under `.agents/skills`, and the factory section of `AGENTS.md`. It writes no rule, command, or agent file for any tool, and it warns and names `idefactory tools add`.
+
+### The shared skill directory
+
+Skills are written to the smallest set of directories that every selected tool reads. `grok-build` reads `.agents/skills` and `.cursor/skills`, `copilot` reads `.agents/skills` and `.github/skills`, `claude` reads only `.claude/skills`, and `cline` reads only `.cline/skills`. So `grok-build` with `copilot` shares one copy in `.agents/skills`, and a one-tool install writes one skill directory instead of five. Rules, commands, agent files, and instruction sections are written per selected tool. Copilot gets no `.github/prompts/factory-*.prompt.md`: its seven commands are the skills `factory-status`, `factory-plan`, `factory-build`, `factory-run`, `factory-full`, `factory-review`, and `factory-setup` in the shared directory.
+
+### Changing the selection and retirement
+
+| Command | What it does |
+| --- | --- |
+| `idefactory tools list` | Show the selection, the skill directories in use, the registry, and whether the layout is legacy. Read-only |
+| `idefactory tools add <id>...` | Add tools and write their files |
+| `idefactory tools remove <id>...` | Remove tools and retire the files only they needed |
+| `idefactory tools set <id>... \| none` | Replace the selection with exactly these tools |
+
+Each takes `--dry-run` to print the plan and write nothing, and `--json`. Removing a tool retires its generated files, but only an unmodified, unpinned file is deleted. An edited or pinned file is kept, reported, and left in the manifest, and the report notes when a kept file is an older copy of a skill whose current copy is elsewhere, so you know two copies exist. From an instruction file such as `CLAUDE.md`, only the marked factory section is removed, so your own text stays. A directory the factory emptied is removed. A file or directory that any remaining tool needs, such as `.agents/skills` while `copilot` stays, is never retired. `upgrade` and `init` never delete: they list files the current rendering no longer produces and leave them in place.
+
+### Legacy projects
+
+A project with no `tools` array in `.factory/config.json` is a legacy project. It keeps the full rendering for all four tools, five skill directories included, on every `upgrade`, byte for byte. `idefactory doctor` warns that the layout is legacy and names `idefactory tools set`. `tools add` and `tools remove` refuse on a legacy project; `tools set` is the way in. To migrate, run `idefactory tools set <id>... --dry-run`, read the retire list, then run it without `--dry-run`. To go back, run `idefactory tools set grok-build copilot claude cline`, which writes the legacy files again.
+
+`doctor` requires only the files of the selected tools. The `IDEFACTORY_TOOL` variable, or a detected host signal, labels the tool running a session for reports; it never changes what is installed or who may approve anything.
 
 ## Upgrading adapters
 
@@ -286,6 +321,7 @@ flowchart TD
 | --- | --- |
 | `idefactory init` | Install `.factory/` and IDE adapters |
 | `idefactory setup` | Record the test command and lightweight or strict governance |
+| `idefactory tools list` / `add` / `remove` / `set` | Show or change which tools the project installs files for. Retiring deletes only unmodified files. Takes `--dry-run`, `--json` |
 | `idefactory upgrade` | Refresh unmodified generated adapters, keep your edits, and report conflicts (exit 3). Takes `--dry-run`, `--json`, `--replace <path>`, `--force` |
 | `idefactory adapters pin <path>` | Keep a generated file as it is on every upgrade. `unpin` reverses it |
 | `idefactory doctor` | Fail if required team state or adapter files are missing |
@@ -333,17 +369,19 @@ The agent never merges, never approves, never clears `HALT`, and never moves a s
 
 ## What gets installed
 
+A new install writes only the files of the selected tools. This is the full set, as a legacy project holds it:
+
 ```text
 .factory/                  roster, routing, decisions, governance, work queue, attempts, profiles
-.cursor/skills/factory-*   Grok Build skills
+.agents/skills/factory-*   shared skills for Grok Build and Copilot
+.cursor/skills/factory-*   Grok Build skills (legacy layout only)
 .cursor/commands/factory-* Grok Build slash commands
 .cursor/rules/factory.mdc  always in context; factory work only when you ask
 .github/agents/factory.agent.md
-.github/prompts/factory-*.prompt.md
-.github/skills/factory-*
+.github/skills/factory-*   Copilot skills (legacy layout only)
+.github/prompts/factory-*.prompt.md   legacy layout only; a selected copilot gets skills instead
 .claude/skills/factory-*
 .claude/commands/factory-*
-.agents/skills/factory-*
 .cline/rules/factory.md    Cline rule; unrelated requests stay alone
 .cline/skills/<name>/      the same factory skills
 .cline/workflows/factory-*.md
