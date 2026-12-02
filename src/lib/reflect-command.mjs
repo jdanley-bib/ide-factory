@@ -1,6 +1,20 @@
+import { authorizeRequest } from './authorize.mjs';
+import { appendControlEvent } from './event-log.mjs';
+import { PortError, createIssuePort } from './issue-port.mjs';
 import { halted } from './layout.mjs';
-import { describeShare, effectiveShare, writeShareSetting } from './reflection-consent.mjs';
-import { buildIssue, declineFinding, listFindings, readFinding, reflectRun } from './reflection.mjs';
+import { SHARE_TARGET, describeShare, effectiveShare, writeShareSetting } from './reflection-consent.mjs';
+import {
+  buildComment,
+  buildIssue,
+  declineFinding,
+  listFindings,
+  readFinding,
+  reflectRun,
+  writeFinding,
+} from './reflection.mjs';
+
+const COMMENT_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
+export const MAX_NEW_ISSUES = 3;
 
 export const REFLECT_USAGE = 'Usage: idefactory reflect run | list | preview <fingerprint> | decline <fingerprint> | share on|off|status | submit [--dry-run] [--json] [--path dir]';
 
@@ -85,6 +99,147 @@ function shareReflect(project, parsed, env, out) {
   return 0;
 }
 
+function stopSubmit(parsed, out, stop) {
+  if (parsed.flags.json) out(JSON.stringify({ ok: false, ...stop }, null, 2));
+  else {
+    out(`reflect submit: nothing more was sent. reason: ${stop.reason}`);
+    if (stop.command) out(`A person can allow it with: ${stop.command}`);
+    for (const action of stop.actions || []) out(actionLine(action));
+  }
+  return stop.exitCode;
+}
+
+function actionLine(action) {
+  if (action.action === 'created') return `created issue #${action.issue} for ${action.fingerprint}`;
+  if (action.action === 'commented') return `commented on issue #${action.issue} for ${action.fingerprint}`;
+  return `skipped ${action.fingerprint}: ${action.reason}${action.issue ? ` (issue #${action.issue})` : ''}`;
+}
+
+function eventFor(finding, issue, kind, now) {
+  return {
+    type: 'reflection.submitted',
+    time: now.toISOString(),
+    fingerprint: finding.fingerprint,
+    detector: finding.detector,
+    ...(finding.code ? { code: finding.code } : {}),
+    ...(finding.command ? { command: finding.command } : {}),
+    issue,
+    kind,
+  };
+}
+
+function plannedAction(finding, issue, created) {
+  if (finding.submission?.issue) return { plan: `comment on issue #${finding.submission.issue} when counts changed and seven days have passed`, creates: false };
+  if (created >= MAX_NEW_ISSUES) return { plan: 'wait for a later submit: three new issues per submit', creates: false };
+  return { plan: 'create an issue, or comment on the one that carries its fingerprint marker', creates: true, title: issue.title };
+}
+
+function warrantedFindings(project) {
+  const rows = listFindings(project).filter((row) => row.finding && row.finding.status === 'warranted');
+  const invalid = rows.filter((row) => row.problems.length > 0);
+  return { rows, invalid };
+}
+
+function dryRunSubmit(rows, parsed, out) {
+  let creates = 0;
+  const plans = rows.map((row) => {
+    const issue = buildIssue(row.finding);
+    const planned = plannedAction(row.finding, issue, creates);
+    if (planned.creates) creates += 1;
+    return { fingerprint: row.fingerprint, title: issue.title, plan: planned.plan };
+  });
+  if (parsed.flags.json) out(JSON.stringify({ ok: true, dryRun: true, plans }, null, 2));
+  else if (plans.length === 0) out('Dry run: no warranted findings. Nothing would be sent.');
+  else {
+    out('Dry run: nothing was sent or written.');
+    for (const plan of plans) out(`would ${plan.plan}: ${plan.fingerprint} ${plan.title}`);
+  }
+  return 0;
+}
+
+function lastActivityMs(finding, remote) {
+  const stamps = [finding.submission?.at, remote.lastCommentAt ?? remote.createdAt]
+    .map((value) => (typeof value === 'string' ? Date.parse(value) : Number.NaN))
+    .filter((value) => !Number.isNaN(value));
+  return stamps.length ? Math.max(...stamps) : null;
+}
+
+function remoteIssue(port, finding) {
+  const recorded = finding.submission?.issue;
+  return (recorded ? port.view(recorded) : null) ?? port.find(finding.fingerprint);
+}
+
+function recordSubmission(project, finding, submission, now, kind) {
+  const updated = { ...finding, submission };
+  writeFinding(project, updated);
+  if (kind) appendControlEvent(project, eventFor(updated, submission.issue, kind, now));
+  return updated;
+}
+
+function submitOne(project, port, finding, state, now) {
+  const remote = remoteIssue(port, finding);
+  if (!remote) {
+    if (state.created >= MAX_NEW_ISSUES) return { action: 'skipped', reason: 'rate-limited' };
+    const issue = buildIssue(finding);
+    const { number } = port.create(issue);
+    state.created += 1;
+    recordSubmission(project, finding, { issue: number, kind: 'created', at: now.toISOString(), occurrences: finding.counts.occurrences }, now, 'created');
+    return { action: 'created', issue: number };
+  }
+  const last = lastActivityMs(finding, remote);
+  const recent = last !== null && now.getTime() - last < COMMENT_INTERVAL_MS;
+  const prior = finding.submission?.occurrences;
+  const unchanged = Number.isInteger(prior) && finding.counts.occurrences <= prior;
+  if (recent || unchanged) {
+    if (finding.submission?.issue !== remote.number) {
+      recordSubmission(project, finding, { issue: remote.number, kind: 'linked', at: null, occurrences: null }, now, null);
+    }
+    return { action: 'skipped', reason: recent ? 'recent-comment' : 'unchanged', issue: remote.number };
+  }
+  port.comment(remote.number, buildComment(finding).body);
+  recordSubmission(project, finding, { issue: remote.number, kind: 'commented', at: now.toISOString(), occurrences: finding.counts.occurrences }, now, 'commented');
+  return { action: 'commented', issue: remote.number };
+}
+
+function submitReflect(project, parsed, env, out) {
+  if (parsed.rest.length > 1) throw new Error(REFLECT_USAGE);
+  if (halted(project)) throw new Error('HALT file present. Factory commands are stopped. Remove it with idefactory resume.');
+  const consent = authorizeRequest(project, { action: 'share-report', target: SHARE_TARGET }, env);
+  if (!consent.authorized) {
+    return stopSubmit(parsed, out, { reason: consent.reason, command: consent.command, actions: [], exitCode: 0 });
+  }
+  const { rows, invalid } = warrantedFindings(project);
+  if (invalid.length > 0) {
+    return stopSubmit(parsed, out, { reason: 'body-invalid', fields: [...new Set(invalid.flatMap((row) => row.problems))], actions: [], exitCode: 1 });
+  }
+  rows.forEach((row) => buildIssue(row.finding));
+  if (parsed.flags['dry-run']) return dryRunSubmit(rows, parsed, out);
+
+  const actions = [];
+  const now = new Date();
+  const state = { created: 0 };
+  let port;
+  try {
+    port = createIssuePort(env, { cwd: project });
+    if (rows.length > 0 && !port.authenticated()) throw new PortError('credentials-unavailable', 'gh is not signed in');
+  } catch (error) {
+    if (!(error instanceof PortError)) throw error;
+    return stopSubmit(parsed, out, { reason: error.code, actions, exitCode: 1 });
+  }
+  for (const row of rows) {
+    try {
+      actions.push({ fingerprint: row.fingerprint, ...submitOne(project, port, row.finding, state, now) });
+    } catch (error) {
+      if (!(error instanceof PortError)) throw error;
+      return stopSubmit(parsed, out, { reason: error.code, actions, exitCode: 1 });
+    }
+  }
+  if (parsed.flags.json) out(JSON.stringify({ ok: true, actions }, null, 2));
+  else if (actions.length === 0) out('No warranted findings. Nothing was sent.');
+  else for (const action of actions) out(actionLine(action));
+  return 0;
+}
+
 /** Dispatch `idefactory reflect <sub>`. Returns the exit code. */
 export async function handleReflect(project, parsed, ctx) {
   const { out, env } = ctx;
@@ -99,6 +254,8 @@ export async function handleReflect(project, parsed, ctx) {
       return declineReflect(project, parsed, out);
     case 'share':
       return shareReflect(project, parsed, env, out);
+    case 'submit':
+      return submitReflect(project, parsed, env, out);
     default:
       throw new Error(REFLECT_USAGE);
   }

@@ -343,6 +343,26 @@ export const COMMANDS = [
       examples: ['idefactory reflect decline 0123456789abcdef'],
     },
   ),
+  leaf(
+    ['reflect', 'submit'],
+    'File one GitHub issue per warranted finding on the ide-factory repository, or comment on the one that exists, when project consent allows.',
+    'idefactory reflect submit [--dry-run] [--json] [--path dir]',
+    {
+      flags: [
+        { name: 'dry-run', value: null, required: false, description: 'Print each issue or comment that would be made. Sends nothing, writes nothing, and calls no network.' },
+        JSON_FLAG('Print the actions taken, or the reason it stopped.'),
+        PATH_FLAG,
+      ],
+      examples: ['idefactory reflect submit --dry-run', 'idefactory reflect submit'],
+      notes: [
+        'It first asks idefactory authorize --action share-report --target github:jdanley-bib/ide-factory and sends nothing unless authorized is true. A consent stop (sharing-off or sharing-undecided) exits zero, names the reason, and leaves every finding warranted.',
+        'Every field of every warranted finding is checked against its closed vocabulary before anything is sent. A field outside it stops the whole submit with body-invalid. The body is the same text reflect preview prints.',
+        'It runs only where the GitHub CLI is signed in, as that person\'s account, and never reads a token. IDEFACTORY_GH names the gh binary. With no gh or no signed-in account it stops with credentials-unavailable, exits non-zero, and changes no finding.',
+        'It searches the ide-factory repository, open and closed, for the finding\'s fingerprint marker. A hit gets one comment of new counts at most once per seven days and is never reopened. At most three new issues are created per submit; the rest stay warranted.',
+        'Each issue or comment appends one reflection.submitted event with the fingerprint, detector, code or command, issue number, and kind. A cloud run never runs this command; it runs reflect run and commits the findings.',
+      ],
+    },
+  ),
   group(['reflect', 'share'], 'Set or report whether this project shares reflection reports.', 'idefactory reflect share on|off|status [--json] [--path dir]'),
   leaf(
     ['reflect', 'share', 'on'],
