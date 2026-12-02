@@ -42,13 +42,25 @@ function exportCommit(sha, target) {
   if (result.status !== 0) throw new Error(`tar failed for ${sha}`);
 }
 
-function runInit(sourceRoot, project) {
-  const result = spawnSync(
+function runCli(sourceRoot, project, command) {
+  const env = { ...process.env, IDEFACTORY_TOOLS: 'grok-build,copilot,claude,cline' };
+  return spawnSync(
     process.execPath,
-    [path.join(sourceRoot, 'src/cli.mjs'), 'init', '--path', project],
-    { cwd: sourceRoot, encoding: 'utf8' },
+    [path.join(sourceRoot, 'src/cli.mjs'), command, '--path', project],
+    { cwd: sourceRoot, encoding: 'utf8', env },
   );
-  return result.status === 0;
+}
+
+/** Init, then render the legacy layout too, so the table covers every path a project can hold. */
+function runInit(sourceRoot, project) {
+  if (runCli(sourceRoot, project, 'init').status !== 0) return false;
+  const configFile = path.join(project, '.factory', 'config.json');
+  if (!fs.existsSync(configFile)) return true;
+  const config = JSON.parse(fs.readFileSync(configFile, 'utf8'));
+  if (!Array.isArray(config.tools)) return true;
+  delete config.tools;
+  fs.writeFileSync(configFile, `${JSON.stringify(config, null, 2)}\n`);
+  return runCli(sourceRoot, project, 'upgrade').status === 0;
 }
 
 function walk(root, rel = '') {
