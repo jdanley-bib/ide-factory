@@ -81,6 +81,9 @@ function sanitizeEvent(event) {
     'command',
     'code',
     'level',
+    'fingerprint',
+    'detector',
+    'issue',
   ];
   const clean = {};
   for (const key of allowed) {

@@ -8,6 +8,7 @@ import { blockedReportForError, buildBlockedReport, nextLine, recordStop, resolv
 import { buildAutonomyReport, renderAutonomyText } from './autonomy.mjs';
 import { insightsReport, renderInsightsText } from './insights.mjs';
 import { authorizeRequest, renderAuthorizeText } from './authorize.mjs';
+import { handleReflect } from './reflect-command.mjs';
 import { buildStatusDocument } from './read-model.mjs';
 import { previewChecks } from './checks-preview.mjs';
 import readline from 'node:readline/promises';
@@ -290,6 +291,8 @@ async function dispatchCommand(cmd, ctx) {
       out(parsed.flags.json ? JSON.stringify(report, null, 2) : renderInsightsText(report));
       return 0;
     }
+    case 'reflect':
+      return handleReflect(project, parsed, { out, env, err, isTTY });
     case 'requirements': {
       const [change, taskId] = parsed.rest;
       if (!change || !taskId) throw new Error('Usage: idefactory requirements <change> <task> [--json]');

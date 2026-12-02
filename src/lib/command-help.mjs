@@ -276,6 +276,64 @@ export const COMMANDS = [
       ],
     },
   ),
+  group(['reflect'], 'Find recurring friction in the factory\'s own records and keep each pattern as a local finding.', 'idefactory reflect run | list | preview <fingerprint> | decline <fingerprint> | share on|off|status | submit [--dry-run]'),
+  leaf(
+    ['reflect', 'run'],
+    'Apply the detectors to the insights and the autonomy report and write one finding per pattern to .factory/reflections.',
+    'idefactory reflect run [--json] [--path dir]',
+    {
+      flags: [
+        JSON_FLAG('Print one JSON document with findings, written, and warranted.'),
+        PATH_FLAG,
+      ],
+      examples: ['idefactory reflect run', 'idefactory reflect run --json'],
+      notes: [
+        'The detectors are recurring-stop, redundant-intervention, unrecorded-stop, new-run-churn, retry-heavy-attempts, finalize-failures, and unclassified-failure. Each describes a mechanism the factory owns, not how fast a project moves.',
+        'A finding is observing until its detector\'s bar is met and warranted after. The bar is a count of occurrences and of distinct tasks, or of distinct UTC days for records that name no task.',
+        'Counts are recomputed from the records each run and never decrease. Two runs over the same records write the same bytes. A declined finding stays declined.',
+        'A finding file holds the detector id, an invariant code or command name, counts, a rate, first and last day seen, the factory version, and tool labels. It holds no change name, task id, attempt id, path, note, reason, or check output.',
+        'It launches no model and asks for no input. Each finding that becomes warranted appends one reflection.warranted event with codes only. .factory/reflections is created here, not by init, and is committed with the project.',
+      ],
+    },
+  ),
+  leaf(['reflect', 'list'], 'List each finding with its status and counts. Read-only.', 'idefactory reflect list [--json] [--path dir]', {
+    effects: READ_ONLY,
+    flags: [
+      JSON_FLAG('Print the findings and any problems found in a finding file.'),
+      PATH_FLAG,
+    ],
+    examples: ['idefactory reflect list'],
+  }),
+  leaf(
+    ['reflect', 'preview'],
+    'Print the exact issue body that submit would send for one finding. Read-only: nothing is written or sent.',
+    'idefactory reflect preview <fingerprint> [--json] [--path dir]',
+    {
+      effects: READ_ONLY,
+      arguments: [{ name: 'fingerprint', required: true, description: 'Finding fingerprint printed by reflect run or reflect list.' }],
+      flags: [
+        JSON_FLAG('Print the fingerprint, status, issue title, and body.'),
+        PATH_FLAG,
+      ],
+      examples: ['idefactory reflect preview 0123456789abcdef'],
+      notes: [
+        'The body is built from a fixed template and a closed vocabulary. A finding file with a field outside it is refused with body-invalid.',
+      ],
+    },
+  ),
+  leaf(
+    ['reflect', 'decline'],
+    'Set one finding to declined, so submit skips it and reflect run never makes it warranted again.',
+    'idefactory reflect decline <fingerprint> [--json] [--path dir]',
+    {
+      arguments: [{ name: 'fingerprint', required: true, description: 'Finding fingerprint.' }],
+      flags: [
+        JSON_FLAG('Print the fingerprint, the status, and whether it changed.'),
+        PATH_FLAG,
+      ],
+      examples: ['idefactory reflect decline 0123456789abcdef'],
+    },
+  ),
   group(['checks'], 'Inspect the registered checks.', 'idefactory checks preview [--path dir]'),
   leaf(['checks', 'preview'], 'Preview the checks the registry would run.', 'idefactory checks preview [--path dir]', {
     effects: READ_ONLY,

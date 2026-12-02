@@ -23,6 +23,10 @@ const READ_ONLY = new Set([
   'authorize',
   'autonomy report',
   'insights',
+  'reflect list',
+  'reflect preview',
+  'reflect share status',
+  'reflect submit dry-run',
   'setup detect',
   'init dry-run',
   'upgrade dry-run',
@@ -70,6 +74,11 @@ const MUTATING = new Set([
   'lockout resolve',
   'resume',
   'setup',
+  'reflect run',
+  'reflect decline',
+  'reflect share on',
+  'reflect share off',
+  'reflect submit',
 ]);
 
 /**
@@ -152,11 +161,25 @@ export function cliCommandKey(cmd, rest = [], flags = {}) {
     const sub = String(rest[0] || '').trim();
     return sub ? `forge ${sub}` : 'forge';
   }
+  if (head === 'reflect') {
+    const sub = String(rest[0] || '').trim();
+    if (sub === 'share') {
+      const value = String(rest[1] || '').trim();
+      return value === 'on' || value === 'off' ? `reflect share ${value}` : 'reflect share status';
+    }
+    if (sub === 'submit' && flags['dry-run']) return 'reflect submit dry-run';
+    return sub ? `reflect ${sub}` : 'reflect';
+  }
   if (head === 'autonomy') return 'autonomy report';
   if (head === 'sync-tasks' && flags.plan) return 'sync-tasks plan';
   if (head === 'setup' && flags.detect) return 'setup detect';
   if ((head === 'init' || head === 'upgrade') && flags['dry-run']) return `${head} dry-run`;
   return head;
+}
+
+/** Every command key the factory classifies as read-only or mutating, sorted. */
+export function registeredCommandKeys() {
+  return [...READ_ONLY, ...MUTATING].sort();
 }
 
 /**
