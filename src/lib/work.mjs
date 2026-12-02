@@ -127,6 +127,48 @@ export function selectReady(project, change) {
   return items.find((item) => isReady(project, item, items)) || null;
 }
 
+/** Dependency ids of an item that are missing, held, or not done. */
+function unfinishedDependencies(item, siblings) {
+  return (item.dependencies || []).filter((depId) => {
+    const dep = siblings.find((entry) => entry.id === depId);
+    return !dep || isHeld(dep) || normalizeStatus(dep.status) !== 'done';
+  });
+}
+
+/**
+ * First ready item across changes, in listing order. Each item is judged against its own
+ * change's items, as selectReady does.
+ */
+export function selectReadyAcrossChanges(project) {
+  const items = listWorkItems(project);
+  const byChange = new Map();
+  for (const item of items) {
+    if (!byChange.has(item.change)) byChange.set(item.change, []);
+    byChange.get(item.change).push(item);
+  }
+  return items.find((item) => isReady(project, item, byChange.get(item.change))) || null;
+}
+
+/**
+ * To Do items that are not held but wait on a dependency that is missing, held, or not done,
+ * for one change or for every change.
+ */
+export function waitingItems(project, change) {
+  const items = listWorkItems(project, change);
+  const byChange = new Map();
+  for (const item of items) {
+    if (!byChange.has(item.change)) byChange.set(item.change, []);
+    byChange.get(item.change).push(item);
+  }
+  const waiting = [];
+  for (const item of items) {
+    if (isHeld(item) || normalizeStatus(item.status) !== 'todo') continue;
+    const waitingOn = unfinishedDependencies(item, byChange.get(item.change));
+    if (waitingOn.length) waiting.push({ change: item.change, task: item.id, waitingOn });
+  }
+  return waiting;
+}
+
 export function workCounts(project, change) {
   const items = listWorkItems(project, change);
   const counts = { todo: 0, in_progress: 0, done: 0, blocked: 0 };
