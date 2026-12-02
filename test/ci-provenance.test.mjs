@@ -15,7 +15,7 @@ const lockfilePath = path.join(repoRoot, 'package-lock.json');
 const secretlintRcPath = path.join(repoRoot, '.secretlintrc.json');
 
 /** Pinned @cyclonedx/cyclonedx-npm version recorded in release CI. */
-const CYCLONEDX_NPM_VERSION = '6.0.1';
+const CYCLONEDX_NPM_VERSION = '7.0.1';
 
 /** Shared release SBOM generator (exact string must appear as a CI run step). */
 const CYCLONEDX_COMMAND =
