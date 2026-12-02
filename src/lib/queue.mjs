@@ -9,8 +9,14 @@ import { latestRunSession } from './run-session.mjs';
 import { classifyTask, defaultAcceptanceCriteria, parseFactoryBlock } from './classify.mjs';
 import { describeException, listAttemptExceptions } from './red-exceptions.mjs';
 import { halted, ledger, readText, writeText } from './layout.mjs';
-import { describeProblems, redKindsFor, resolveRequirements } from './required-checks.mjs';
-import { describeAttemptMethod, describeCoverage, describeMethod, methodCoveredKinds } from './red-method.mjs';
+import { describeProblems, resolveRequirements } from './required-checks.mjs';
+import { describeAttemptMethod, describeCoverage, describeMethod } from './red-method.mjs';
+import {
+  SCENARIO_LIMIT,
+  readChangeScenarios,
+  readChangeWhy,
+  scenarioFullText,
+} from './change-scenarios.mjs';
 import { classifyDiff, driftFor, itemHasAttempt, itemText } from './reconcile-diff.mjs';
 import {
   ensureWorkDirs,
@@ -388,8 +394,7 @@ Roles pipeline: ${roles || role}
 Verification profile: ${item.factory?.verificationProfile || '(default)'}
 Checks: ${(item.factory?.checks || []).join(', ') || '(default)'}
 ${requirementLines(project, item)}Task class: ${taskClassOf(item)}
-Red required for: ${redRequiredKinds(project, item).join(', ') || 'none'}
-
+${whyBlock(project, item)}${scenarioBlock(project, item)}
 Description:
 openspec-task: ${item.id}
 
@@ -402,16 +407,71 @@ ${criteria || '- (see the task)'}
 ${prior}
 Method:
 - Prefer common scaffolds and libraries over hand-rolled toolchains (for example npm create vite@latest for a SPA).
-- Write a failing test before production code only for the kinds listed under Red required for. A human-authorized red exception satisfies a kind in place of a red.
-- If a failing test cannot specify the change and the task class was inferred, record a no-red method with idefactory method propose before editing (docs-or-text, configuration, behavior-preserving, mechanical, or exploratory). The reviewer must accept it.
+- Write the code that satisfies each scenario in the Scenarios section above, and add or update validating tests for those scenarios in this attempt.
+- Red evidence is optional. Record a red with idefactory verify run --red only when it helps you.
 - Record evidence on the attempt via idefactory attempt transition. Pass JSON evidence with --evidence-file <path>, a file outside the project such as one in the system temporary directory.
 - Print the resolved requirement set with idefactory requirements ${item.change} ${item.id}.
 - Run verification profile checks before claiming done.
 - Review is a different role: reviewer. The implementer does not approve their own work.
 - Finalize with idefactory complete ${item.change} ${item.id} --attempt <id>.
-
+${reviewerScenarioLine(role)}
 The IDE session model does the work. Do not start a model process.
 `;
+}
+
+function reviewerScenarioLine(role) {
+  if (role !== 'reviewer' && role !== 'security-reviewer') return '';
+  return '- Check each scenario against the diff and its validating tests. Accept only when every required check is valid at the current clean HEAD and each scenario is satisfied and validated; otherwise reject, naming the unmet scenarios.\n';
+}
+
+function taskSpecs(project, item) {
+  const file = path.join(project, 'openspec', 'changes', item.change, 'tasks.md');
+  if (!fs.existsSync(file)) return null;
+  const specs = parseFactoryBlock(fs.readFileSync(file, 'utf8'), item.id).factory?.specs;
+  return Array.isArray(specs) && specs.length ? specs : null;
+}
+
+function whyBlock(project, item) {
+  if (!project) return '';
+  const why = readChangeWhy(project, item.change);
+  if (!why) return '';
+  const cut = why.cut ? ` (cut at 1500 characters; the full text is in openspec/changes/${item.change}/proposal.md)` : '';
+  return `\nWhy (the business problem this change serves${cut}):\n${why.text}\n`;
+}
+
+function scenarioBlock(project, item) {
+  if (!project) return '';
+  const scenarios = readChangeScenarios(project, item.change, { specs: taskSpecs(project, item) });
+  const lines = [
+    '',
+    'Scenarios (write the code that satisfies each one; its tests must validate it):',
+  ];
+  if (!scenarios.hasDeltaSpecs) {
+    lines.push(`No delta specs were found for ${item.change}. The proposal and design are the source of the requirement.`);
+  }
+  for (const capability of scenarios.missingCapabilities) {
+    lines.push(`The named capability ${capability} has no delta spec.`);
+  }
+  if (scenarios.requirements.length === 0 && scenarios.hasDeltaSpecs) {
+    lines.push('No ADDED or MODIFIED requirement matches this task.');
+  }
+  if (scenarios.requirements.length && scenarioFullText(scenarios.requirements).length <= SCENARIO_LIMIT) {
+    let spec = null;
+    for (const requirement of scenarios.requirements) {
+      if (requirement.specPath !== spec) {
+        spec = requirement.specPath;
+        lines.push(`From openspec/changes/${item.change}/${spec}:`);
+      }
+      lines.push(requirement.body);
+    }
+  } else if (scenarios.requirements.length) {
+    for (const requirement of scenarios.requirements) {
+      lines.push(`- Requirement: ${requirement.name} (${requirement.specPath})`);
+      for (const scenario of requirement.scenarios) lines.push(`  - Scenario: ${scenario.name}`);
+    }
+    lines.push(`The full WHEN and THEN lines are in openspec/changes/${item.change}/specs/; open the spec file named for each requirement.`);
+  }
+  return `${lines.join('\n')}\n`;
 }
 
 function priorRejectionBlock(project, item, role) {
@@ -427,15 +487,6 @@ function taskClassOf(item) {
 
 function currentAttempt(project, item) {
   return project && item.attemptId ? getAttempt(project, item.attemptId) : null;
-}
-
-function redRequiredKinds(project, item) {
-  if (taskClassOf(item) === 'lightweight') return [];
-  const kinds = redKindsFor(project, item);
-  const attempt = currentAttempt(project, item);
-  if (!attempt) return kinds;
-  const covered = new Set(methodCoveredKinds(project, attempt));
-  return kinds.filter((kind) => !covered.has(kind));
 }
 
 function methodBlock(project, item, role) {
