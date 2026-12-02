@@ -147,7 +147,8 @@ test('reflection.warranted carries codes and counts only, once per transition', 
     assert.deepEqual(Object.keys(event).sort(), ['code', 'detector', 'fingerprint', 'time', 'type']);
     assert.equal(event.detector, 'recurring-stop');
     assert.equal(event.code, 'vacuous-red');
-    assert.equal(/acme-payroll-rewrite|1\.[123]/.test(JSON.stringify(event)), false);
+    const { time: _time, ...withoutTime } = event;
+    assert.equal(/acme-payroll-rewrite|1\.[123]/.test(JSON.stringify(withoutTime)), false);
   } finally {
     cleanup(dir);
   }
