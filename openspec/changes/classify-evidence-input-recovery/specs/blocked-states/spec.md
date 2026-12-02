@@ -85,6 +85,11 @@ An `attempt transition` that is refused because its supplied evidence cannot be 
 - **WHEN** the evidence holds a `red` or `verification` check result
 - **THEN** the transition fails with code `invalid-evidence-input`
 
+#### Scenario: Reviewer evidence left out
+- **WHEN** a review transition has no `reviewerId` in the evidence and none on the attempt, or a security-stage transition has no `securityReviewerId` or the wrong verdict
+- **THEN** the transition fails with code `invalid-evidence-input`
+- **AND** the message is the one the refusal printed before
+
 ### Requirement: Other transition refusals keep their handling
 A refusal of a gate precondition, an illegal state transition, a halt, a retry cap, or a security reviewer identity conflict SHALL keep its existing code and handling and SHALL NOT become `invalid-evidence-input`.
 
