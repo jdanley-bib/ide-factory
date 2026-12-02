@@ -234,7 +234,7 @@ test('a new project defaults to 120 agent steps and leaves other budgets alone',
   }
 });
 
-test('vacuous-red names the unresolved kinds until every kind is resolved', async () => {
+test('a vacuous-red stop no longer holds and clears as red-not-required', async () => {
   const dir = tempProject();
   try {
     await seedChange(dir, { tasks: BASIC_TASK });
@@ -249,17 +249,15 @@ test('vacuous-red names the unresolved kinds until every kind is resolved', asyn
       stopReason: 'vacuous-red',
       stopContext: { attemptId: attempt.id, kinds: ['integration', 'unit'] },
     };
-    assert.deepEqual(evaluateConditionStop(dir, session), { holds: true, unresolved: ['integration', 'unit'] });
-
-    const legacy = { ...session, stopContext: undefined };
-    assert.deepEqual(evaluateConditionStop(dir, legacy), { holds: true, unresolved: [] });
+    assert.deepEqual(evaluateConditionStop(dir, session), { holds: false, resolution: 'red-not-required' });
+    assert.deepEqual(evaluateConditionStop(dir, { ...session, stopContext: undefined }), { holds: false, resolution: 'red-not-required' });
     assert.equal(getAttempt(dir, attempt.id).state, 'assigned');
   } finally {
     cleanup(dir);
   }
 });
 
-test('a vacuous-red stop clears to the same session once a method covers the kind', async () => {
+test('a vacuous-red session with no resolution reopens on the next run and logs one red-not-required clear', async () => {
   const dir = tempProject();
   try {
     await seedChange(dir, { tasks: BASIC_TASK });
@@ -269,49 +267,18 @@ test('a vacuous-red stop clears to the same session once a method covers the kin
     closeLatestRunSession(dir, 'demo', 'vacuous-red', { stopContext: { attemptId: attempt.id, kinds: ['unit'] } });
     const runFile = path.join(runsDir(dir), sessionFiles(dir)[0]);
     const runId = readRunSession(runFile).runId;
-
-    const stillStopped = await idefactory(dir, ['run', '--change', 'demo']);
-    assert.match(stillStopped.out, /vacuous-red/);
-    assert.match(stillStopped.out, /Unresolved red kinds: unit/);
-
-    commitAll(dir, 'checkpoint');
-    const proposed = await idefactory(dir, [
-      'method', 'propose', attempt.id, '--choice', 'no-red', '--reason', 'configuration',
-      '--rationale', 'only a config value changes', '--implementer', 'engineer-1', '--kind', 'unit',
-    ]);
-    assert.equal(proposed.code, 0, proposed.err + proposed.out);
-    for (const [state, extra] of [['implementing', ['--evidence', '{"implementerId":"engineer-1"}']], ['verifying', []]]) {
-      const moved = await idefactory(dir, ['attempt', 'transition', attempt.id, state, ...extra]);
-      assert.equal(moved.code, 0, moved.err + moved.out);
-    }
-    const reviewed = await idefactory(dir, [
-      'method', 'review', attempt.id, '--verdict', 'ACCEPT', '--reviewer', 'reviewer-1', '--note', 'checked the diff',
-    ]);
-    assert.equal(reviewed.code, 0, reviewed.err + reviewed.out);
+    const moved = await idefactory(dir, ['attempt', 'transition', attempt.id, 'implementing', '--evidence', '{"implementerId":"engineer-1"}']);
+    assert.equal(moved.code, 0, moved.err + moved.out);
 
     const resumed = await idefactory(dir, ['run', '--change', 'demo']);
     assert.equal(resumed.code, 2, resumed.err + resumed.out);
+    assert.doesNotMatch(resumed.out, /Run stopped \(vacuous-red\)/);
     const session = readRunSession(runFile);
     assert.equal(session.runId, runId);
-    assert.deepEqual(session.clearedStops.map((entry) => [entry.stopReason, entry.resolution]), [['vacuous-red', 'method']]);
-    assert.deepEqual(evaluateConditionStop(dir, { stopReason: 'vacuous-red', startedAt: '2000-01-01T00:00:00.000Z' }), { holds: false, resolution: 'method' });
-  } finally {
-    cleanup(dir);
-  }
-});
-
-test('a vacuous-red stop clears when the work item points at a newer attempt', async () => {
-  const dir = tempProject();
-  try {
-    await seedChange(dir, { tasks: BASIC_TASK });
-    const first = JSON.parse((await idefactory(dir, ['attempt', 'start', 'demo', '1.1'])).out);
-    retireAttempt(dir, first.id);
-    const second = JSON.parse((await idefactory(dir, ['attempt', 'start', 'demo', '1.1'])).out);
-    assert.notEqual(second.id, first.id);
-    assert.deepEqual(
-      evaluateConditionStop(dir, { stopReason: 'vacuous-red', stopContext: { attemptId: first.id, kinds: ['unit'] } }),
-      { holds: false, resolution: 'new-attempt' },
-    );
+    assert.deepEqual(session.clearedStops.map((entry) => [entry.stopReason, entry.resolution]), [['vacuous-red', 'red-not-required']]);
+    const cleared = events(dir).filter((event) => event.type === 'run.stop-cleared' && event.stopReason === 'vacuous-red');
+    assert.equal(cleared.length, 1);
+    assert.equal(cleared[0].resolution, 'red-not-required');
   } finally {
     cleanup(dir);
   }

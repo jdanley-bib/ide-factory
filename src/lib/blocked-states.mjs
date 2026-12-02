@@ -597,6 +597,7 @@ function latestLockoutResolution(project) {
 
 function resolutionFor(project, record, item, attempt) {
   const code = record.invariant?.code;
+  if (code === 'red-missing') return { kind: 'red-not-required', id: null };
   if (code === 'reviewer-lockout') {
     return hasActiveLockout(project) ? null : { kind: 'lockout-resolution', id: latestLockoutResolution(project) };
   }
@@ -632,7 +633,7 @@ const EVIDENCE_CODES = new Set(['evidence-stale', 'checks-unmet']);
 function evidenceIsValid(project, attemptId) {
   try {
     const status = verifyStatus(project, attemptId);
-    return status.allValid && status.reds.every((entry) => entry.state !== 'missing');
+    return status.allValid;
   } catch {
     return false;
   }
