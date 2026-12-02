@@ -15,7 +15,7 @@ import {
   staleGuidanceTargets,
 } from '../scripts/build-guidance.mjs';
 
-const BLOCK_SKILLS = ['factory-run', 'factory-coordinator', 'factory-governance', 'factory-openspec'];
+const BLOCK_SKILLS = ['factory-run', 'factory-coordinator', 'factory-governance', 'factory-openspec', 'factory-status', 'factory-plan', 'factory-review'];
 const RULES = ['.cursor/rules/factory.mdc', '.cline/rules/factory.md', '.github/agents/factory.agent.md'];
 
 function load(rels) {

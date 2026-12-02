@@ -9,7 +9,7 @@ import { currentRendering, installLegacyRelease } from './adapter-helpers.mjs';
 import { driftedSections, extractSection } from './guidance-sections.mjs';
 
 const HEADING = '## Routine steps and external effects';
-const BLOCK_SKILLS = ['factory-run', 'factory-coordinator', 'factory-governance', 'factory-openspec'];
+const BLOCK_SKILLS = ['factory-run', 'factory-coordinator', 'factory-governance', 'factory-openspec', 'factory-status', 'factory-plan', 'factory-review'];
 const RULES = ['.cursor/rules/factory.mdc', '.cline/rules/factory.md', '.github/agents/factory.agent.md'];
 const TEMPLATES = [
   'templates/cursor/rules/factory.mdc',
@@ -45,7 +45,7 @@ function read(dir, rel) {
 
 test('every shipped copy carries one identical block', () => {
   const files = load(repoRoot, shippedCopies());
-  assert.equal(files.length, 7 + 3 + 5 * 4);
+  assert.equal(files.length, 3 + BLOCK_SKILLS.length + 3 + SKILL_DIRS.length * BLOCK_SKILLS.length);
   assert.deepEqual(driftedFiles(files), []);
   const block = extractBlock(files[0].text);
   assert.match(block, /`idefactory authorize`/);

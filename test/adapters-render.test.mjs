@@ -10,6 +10,7 @@ import { cleanup, repoRoot, tempProject } from './helpers.mjs';
 const SKILLS = [
   'factory-build', 'factory-coordinator', 'factory-debug', 'factory-full', 'factory-governance',
   'factory-openspec', 'factory-run', 'factory-setup', 'factory-tdd', 'factory-verify',
+  'factory-status', 'factory-plan', 'factory-review',
 ];
 const SKILL_DIRS = ['.cursor/skills', '.claude/skills', '.github/skills', '.agents/skills', '.cline/skills'];
 const COMMAND_PATHS = (name) => [

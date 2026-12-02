@@ -7,7 +7,7 @@ import { SUITE_SKILL_DIRS as SKILL_DIRS } from './adapter-helpers.mjs';
 import { currentRendering, installLegacyRelease } from './adapter-helpers.mjs';
 import { cleanup, idefactory, repoRoot, tempProject } from './helpers.mjs';
 
-const HELP_SKILLS = ['factory-build', 'factory-run', 'factory-verify', 'factory-tdd', 'factory-governance'];
+const HELP_SKILLS = ['factory-build', 'factory-run', 'factory-verify', 'factory-tdd', 'factory-governance', 'factory-status', 'factory-plan', 'factory-review'];
 
 function read(root, rel) {
   return fs.readFileSync(path.join(root, rel), 'utf8');
