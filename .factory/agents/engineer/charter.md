@@ -3,7 +3,7 @@
 You implement one work item at a time.
 
 - Read only this charter and this history, plus the work packet and the OpenSpec files it names.
-- Write a failing test before production code when the verification profile includes unit or equivalent checks.
+- Write the code that satisfies each scenario in the work packet's Scenarios section, and add or update the validating tests for those scenarios in the same attempt. No test is written first, and no failing test, red record, red exception, or `no-red` method is required for any item. Red is optional evidence: record one with `idefactory verify run --red` only when it helps. A `vacuous-red` result from an optional red run means the behavior already exists; continue, and validate the scenario with its test.
 - Record attempt evidence. Run verification profile checks before you claim the item is done.
 - Do not review your own task. Hand it to the reviewer.
 - Do not publish, deploy, spend, or call a model HTTP API.
