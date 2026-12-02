@@ -35,22 +35,28 @@ test('the routine block says condition stops clear without --new-run in every te
   for (const rel of TEMPLATE_RULES.concat(ROUTINE_SKILLS.map((s) => `templates/skills/${s}/SKILL.md`))) {
     const text = read(rel);
     const block = text.slice(text.indexOf('## Routine steps and external effects'));
-    assert.match(block, /`vacuous-red` and `unchanged-state` clear once their condition is resolved, so run again without `--new-run`/, rel);
+    assert.match(block, /`vacuous-red` clears on the next run, and `unchanged-state` clears once its condition is resolved, so run again without `--new-run`/, rel);
   }
 });
 
-test('each red skill names already-satisfied and method propose before any red waiver', () => {
+test('each red skill says red is optional evidence and no step requires one', () => {
   const { templates, installed } = shippedCopies();
   for (const rel of [...templates, ...installed].filter((file) => RED_SKILLS.some((skill) => file.includes(`${skill}/`)))) {
     const text = read(rel);
-    const satisfied = text.indexOf('already-satisfied');
-    assert.ok(satisfied >= 0, `${rel} names already-satisfied`);
-    assert.ok(text.indexOf('method propose') >= 0, `${rel} names method propose`);
-    const waive = text.indexOf('idefactory red waive');
-    if (waive >= 0) {
-      assert.ok(satisfied < waive, `${rel} names already-satisfied before red waive`);
-      assert.ok(text.indexOf('method propose') < waive, `${rel} names method propose before red waive`);
-    }
+    assert.match(text, /optional/i, rel);
+    assert.doesNotMatch(text, /Red required for/, rel);
+    assert.doesNotMatch(text, /failing test before production code/i, rel);
+  }
+});
+
+test('a red skill that names a waiver keeps the warning and says the waiver replaces no verification', () => {
+  const { templates, installed } = shippedCopies();
+  for (const rel of [...templates, ...installed].filter((file) => RED_SKILLS.some((skill) => file.includes(`${skill}/`)))) {
+    const text = read(rel);
+    if (!text.includes('idefactory red waive')) continue;
+    assert.match(text, /discouraged/i, rel);
+    assert.match(text, /--acknowledge-not-stuck/, rel);
+    assert.match(text, /does not replace passing verification/i, rel);
   }
 });
 

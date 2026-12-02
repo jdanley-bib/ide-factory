@@ -285,7 +285,7 @@ function assertAlreadySatisfiable(project, attempt, kinds, testPaths) {
  * }} options
  */
 export function proposeMethod(project, options) {
-  if (options.choice !== 'no-red') throw new Error('--choice must be no-red (red-first is the default)');
+  if (options.choice !== 'no-red') throw new Error('--choice must be no-red');
   const reason = options.reason;
   if (!REASON_CLASSES.includes(reason)) {
     throw new Error(`--reason must be one of: ${REASON_CLASSES.join(', ')}`);
@@ -339,7 +339,7 @@ export function proposeMethod(project, options) {
   const rejected = earlierRejection(project, attempt);
   if (rejected) {
     throw new Error(
-      `a no-red method for ${attempt.change}/${attempt.taskId} was rejected on attempt ${rejected.id}; this item uses red-first`,
+      `a no-red method for ${attempt.change}/${attempt.taskId} was rejected on attempt ${rejected.id}; a new no-red proposal for this item is refused`,
     );
   }
 

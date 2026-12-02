@@ -420,7 +420,7 @@ export const COMMANDS = [
       examples: ['idefactory requirements my-change 1.1', 'idefactory requirements my-change 1.1 --json'],
       notes: [
         'checks lists every required check with its sources: profile, item, or both.',
-        'redKinds lists the test kinds that need a failing red, or a red exception, before verifying.',
+        'redKinds lists the test kinds a failing red may be recorded for. Red is optional evidence: no gate needs it.',
         'humanDecisions lists the accept and complete gates and whether the policy can satisfy them.',
         'problems lists what would stop an attempt from starting: an undefined profile, an unmapped check kind, an unsatisfiable gate, or a missing dependency. Each names the file that fixes it.',
         'Nothing is written.',
@@ -482,7 +482,7 @@ export const COMMANDS = [
         { name: 'until', value: 'human-gate', required: false, description: 'Where to stop. Defaults to human-gate.' },
         { name: 'max-tasks', value: 'N', required: false, description: 'Stop after this many tasks.' },
         { name: 'max-agent-steps', value: 'N', required: false, description: 'Stop after this many agent steps.' },
-        { name: 'new-run', value: null, required: false, description: 'Open a new run session after a budget stop or retry-cap, up to run.maxNewRuns session files per change (default 3). Spend ceilings are never reset by it. Condition stops such as vacuous-red clear on their own once resolved, without this flag.' },
+        { name: 'new-run', value: null, required: false, description: 'Open a new run session after a budget stop or retry-cap, up to run.maxNewRuns session files per change (default 3). Spend ceilings are never reset by it. A vacuous-red stop clears on the next run, and other condition stops clear once resolved, without this flag.' },
         { name: 'accept-baseline', value: null, required: false, description: 'Accept a failing baseline for this HEAD only. Needs --reason.' },
         { name: 'reason', value: '"text"', required: false, description: 'Why the baseline is accepted. Required with --accept-baseline; recorded with the HEAD and time, and shown to the reviewer.' },
         JSON_FLAG('Print one JSON object {stopReason, exitCode, request, blocked, text} instead of the text. Exit codes do not change.'),
@@ -647,7 +647,7 @@ export const COMMANDS = [
       arguments: [ATTEMPT_ARG],
       flags: [
         { name: 'check', value: '<kind>', required: true, description: 'Registered check kind to run.' },
-        { name: 'red', value: null, required: false, description: 'Record the run as the failing red for this kind.' },
+        { name: 'red', value: null, required: false, description: 'Record the run as a failing red for this kind. Optional evidence; no gate needs it.' },
         PATH_FLAG,
       ],
       examples: [
@@ -768,7 +768,7 @@ export const COMMANDS = [
   ),
   group(
     ['method'],
-    'Choose and review whether an attempt is test-first. The default is red-first.',
+    'Record and review an optional no-red method. No attempt needs one; checks alone decide an attempt without it.',
     'idefactory method propose|review|show ...',
   ),
   leaf(
@@ -778,7 +778,7 @@ export const COMMANDS = [
     {
       arguments: [{ name: 'attemptId', required: true, description: 'Attempt that has not yet entered red-confirmed or verifying.' }],
       flags: [
-        { name: 'choice', value: 'no-red', required: true, description: 'The method to record. red-first is the default and needs no record.' },
+        { name: 'choice', value: 'no-red', required: true, description: 'The method to record. An attempt needs no method; this one is optional.' },
         { name: 'reason', value: '<class>', required: true, description: 'One of docs-or-text, configuration, behavior-preserving, mechanical, exploratory, already-satisfied.' },
         { name: 'rationale', value: '"text"', required: true, description: 'Why a failing test cannot specify this change.' },
         { name: 'implementer', value: '<id>', required: true, description: 'Id of the implementer making the proposal.' },
@@ -815,7 +815,7 @@ export const COMMANDS = [
       examples: ['idefactory method review <attempt> --verdict ACCEPT --reviewer reviewer-1 --note "config-only diff"'],
       notes: [
         'An attempt with a no-red method cannot be accepted without an ACCEPT review.',
-        'After a REJECT, later attempts for the item use red-first and a new proposal is refused.',
+        'After a REJECT, a new no-red proposal for the item is refused; the attempt is judged on its checks.',
       ],
     },
   ),
@@ -1180,7 +1180,7 @@ export const ATTEMPT_PRECONDITIONS = [
   },
   {
     state: 'verifying',
-    text: 'Needs a recorded failing red for every test kind in the resolved requirement set (item and profile checks together; see "requirements"), or a red exception, or a no-red method that covers the kind (see "method propose"). Lightweight tasks skip this.',
+    text: 'Needs no red. Red is optional evidence, recorded with "verify run --red" only when a failing test helps. Every required check must still pass before awaiting-review.',
   },
   {
     state: 'awaiting-review',

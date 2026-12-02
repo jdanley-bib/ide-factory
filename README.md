@@ -131,7 +131,7 @@ Edit or remove an extension and the next `upgrade` rewrites every unmodified cop
 1. You author an OpenSpec change (`/opsx-propose` or equivalent). The factory will not invent the product for you. `tasks.md` is the human plan.
 2. Plan with `/factory-plan`, or run `idefactory sync-tasks <change>`. Each unchecked box becomes one work item under `.factory/work/`. Optional `factory:` YAML under a checkbox sets kind, roles, checks, dependencies, and `specs`. `specs: [cli-help]` names the delta specs under `openspec/changes/<change>/specs/` whose requirements the work packet carries as its Scenarios; without it the packet carries every ADDED and MODIFIED requirement, and it always states the change's `## Why`. A task appended later gets its own item, and a checked task that never had an item is ignored. When the task list changes in a way sync cannot match, see "Reconciling a changed task list".
 3. Build one item with `/factory-build`, or run a bounded loop with `/factory-run` / `idefactory run --change <name> --until human-gate`. `/factory-full` is explore, then propose if needed, then plan and run. Each step names one role and only that role's charter and history.
-4. The implementer records a failing test, then CLI verification evidence. When the work item's security profile is `security-sensitive`, or its checks include a security-patterned kind such as threat-review, sast, secret, or audit, the security reviewer runs before the product reviewer. `verificationProfile` alone does not start that stage. The reviewer is a different role from the implementer.
+4. The implementer writes the code that satisfies the work packet's scenarios, with validating tests, then records CLI verification evidence. A failing test is optional. When the work item's security profile is `security-sensitive`, or its checks include a security-patterned kind such as threat-review, sast, secret, or audit, the security reviewer runs before the product reviewer. `verificationProfile` alone does not start that stage. The reviewer is a different role from the implementer.
 5. Finalize an accepted attempt with `idefactory complete <change> <id> --attempt <attemptId>`. Completion fails closed unless every required check has a passing CLI record bound to the current clean HEAD, test checks have a recorded red failure, and the reviewer id differs from the implementer. A journal under `.factory/orchestration/finalizations/` lets an interrupted finalization resume without rewriting the plan.
 
 ```mermaid
@@ -139,7 +139,7 @@ flowchart TD
   author["Human authors OpenSpec"]
   queue[".factory/work/"]
   packet["One role packet"]
-  build["Implementer: red, then verify"]
+  build["Implementer: code and validating tests, then verify"]
   security{"Security stage required?"}
   secReview["Security reviewer"]
   review["Reviewer, different role"]
@@ -228,7 +228,7 @@ A cloud run runs `reflect run` and commits the findings; it never runs `reflect 
 
 A passing `verify run` record stays valid across commits that change only factory run-state, such as attempts, the work queue, observability, and orchestration files under `.factory/`. Any other change since the record makes it stale, and the reason names the first changed path. A changed registry entry, timeout, or `.factory/checks.json` also makes it stale. Review handoff, `complete`, and the security gate use this one rule.
 
-`idefactory requirements <change> <task>` prints the one resolved requirement set for a work item: each required check with its source (profile, item, or both), the test kinds that need a red, the human decisions it will need, its dependencies, and any problems. Add `--json` for one document with `schemaVersion` 1. It is read-only. The packet, the run request, the gate into `verifying`, red exceptions, the review handoff, and completion all read that set, so a check a profile adds is visible, and gated, before implementation. An attempt does not start while the set has a problem (an undefined profile, a required kind with no registered argv, a human gate the policy cannot satisfy, or a missing dependency), and `sync-tasks` prints the same problems as warnings. Completion and the review handoff report every unmet check and red together.
+`idefactory requirements <change> <task>` prints the one resolved requirement set for a work item: each required check with its source (profile, item, or both), the test kinds a red may be recorded for, the human decisions it will need, its dependencies, and any problems. Add `--json` for one document with `schemaVersion` 1. It is read-only. The packet, the run request, the review handoff, and completion all read that set, so a check a profile adds is visible, and gated, before implementation. An attempt does not start while the set has a problem (an undefined profile, a required kind with no registered argv, a human gate the policy cannot satisfy, or a missing dependency), and `sync-tasks` prints the same problems as warnings. Completion and the review handoff report every unmet check and red together.
 
 `idefactory verify status <attemptId>` shows each required check as `valid`, `stale`, `missing`, `failed`, or `untrusted`, with the reason. Add `--json` for one document with `schemaVersion` 1 and `allValid`. It is read-only and exits zero even when a check is not valid.
 
@@ -272,16 +272,22 @@ A transition refused for its evidence input stops with the blocked code `invalid
 
 The same preflight is the route for a stop recorded as `unclassified` by an older version: run it for the same attempt and state, and follow the report it prints. It needs no recorded stop.
 
+### Scenarios and validating tests
+
+No attempt needs a failing test, a red record, or a method. The work packet carries the change's business requirements: its `## Why` from `proposal.md`, and the requirements and scenarios of the change's ADDED and MODIFIED delta specs under `openspec/changes/<change>/specs/`. A task may set `specs: [capability]` in its factory block to narrow those scenarios to the named capabilities. When the scenarios exceed 12000 characters the packet lists their names and spec paths instead. The engineer writes the code that satisfies each scenario and adds or updates validating tests in the same attempt. The reviewer checks each scenario against the diff and its tests, and the attempt is accepted only when every required check is valid at the current clean HEAD.
+
+Red is optional evidence. `idefactory verify run --check <kind> --red` stores a failing red when one helps, and nothing gates on it. Status shows a red only when one is recorded.
+
 ### Red method
 
-Test-first is the default method (`red-first`). When a failing test cannot specify the change, the implementing agent records a `no-red` method before editing begins, with no human approval:
+A `no-red` method is optional. An attempt needs none; the implementing agent may record one with `idefactory method propose` when a reviewer should judge why no test can specify the change, before editing begins, with no human approval:
 
 ```bash
 idefactory method propose <attemptId> --choice no-red --reason configuration --rationale "only a config value changes" --implementer <id> --kind unit
 idefactory method review <attemptId> --verdict ACCEPT --reviewer <id> --note "config-only diff"
 ```
 
-The reason class is one of `docs-or-text`, `configuration`, `behavior-preserving`, `mechanical`, or `exploratory`; `behavior-preserving` must cite an existing git-tracked test with `--test-path`. The record keeps the source revision and the number of changed files. A different role must record `method review`, and the attempt cannot be accepted without an `ACCEPT`; after a `REJECT` the item uses `red-first`. A method covers only its kinds, is never shown as a red that ran or as an exception, and does not waive passing verification, independent review, lockouts, or human gates. A proposal is refused when the work item has an explicit `factory.taskType`. `idefactory method show <attemptId>` prints the record.
+The reason class is one of `docs-or-text`, `configuration`, `behavior-preserving`, `mechanical`, or `exploratory`; `behavior-preserving` must cite an existing git-tracked test with `--test-path`. The record keeps the source revision and the number of changed files. A different role must record `method review`, and an attempt with a method cannot be accepted without an `ACCEPT`; after a `REJECT` a new proposal for the item is refused. A method covers only its kinds, is never shown as a red that ran or as an exception, and does not waive passing verification, independent review, lockouts, or human gates. A proposal is refused when the work item has an explicit `factory.taskType`. `idefactory method show <attemptId>` prints the record.
 
 ### Reconciling a changed task list
 
@@ -293,7 +299,7 @@ A wording change on an item that has an attempt updates its title and keeps the 
 
 ### Red exceptions
 
-A `code` item needs a recorded failing CLI red before it can move to `verifying`. When a rejected attempt held a genuine red and its replacement already passes, the replacement stops with `vacuous-red` and no new red can run. When a stored red is not genuine, `idefactory red invalidate` withdraws it. Only when neither fits, an audited exception is available, and each command needs an approver other than the implementer (the `independent` gates `reuse-red` and `waive-red`):
+Red is optional evidence, and no item needs a recorded failing CLI red. When a stored red is not genuine, `idefactory red invalidate` withdraws it. Only when a stored record needs an exception, an audited exception is available, and each command needs an approver other than the implementer (the `independent` gates `reuse-red` and `waive-red`):
 
 ```bash
 idefactory red reuse <targetAttemptId> --from <sourceAttemptId> --kind unit --note "verification-only retry" --approver <human>
@@ -304,7 +310,7 @@ idefactory red waive <targetAttemptId> --kind unit --note "reason" --approver <h
 
 ### Reopening an accepted attempt
 
-Completion can find a required red missing on an attempt that was already accepted, for example when a profile added a check after acceptance. `idefactory attempt reopen <attemptId> --kind <kind> --for method|exception --by <id> --reason "text"` moves the attempt back to `awaiting-review` for the named kinds without editing evidence. The identity must differ from the implementer, and under governance policy version 2 it must equal a verified principal. An attempt can be reopened at most twice, never after finalization starts or when a finalization journal exists, and only for kinds that have no satisfying red, method, or exception. The earlier review moves to `evidence.reviewHistory` and does not count; every stored red, verification, and exception record is unchanged. While reopened, `red reuse`, `red waive`, and `method propose` accept only the named kinds, a waiver for a reopened kind needs no `--acknowledge-not-stuck`, and a reviewer must accept the amended attempt again. Status, the reviewer packet, the review request, and the verdict comment show each reopen with the earlier verdict. `attempt transition` still refuses `accepted` to `awaiting-review`.
+An accepted attempt can be reopened for a named kind that needs a reviewed method or exception, for example when a reviewer must judge one added after acceptance. `idefactory attempt reopen <attemptId> --kind <kind> --for method|exception --by <id> --reason "text"` moves the attempt back to `awaiting-review` for the named kinds without editing evidence. The identity must differ from the implementer, and under governance policy version 2 it must equal a verified principal. An attempt can be reopened at most twice, never after finalization starts or when a finalization journal exists, and only for kinds that have no satisfying method or exception. The earlier review moves to `evidence.reviewHistory` and does not count; every stored red, verification, and exception record is unchanged. While reopened, `red reuse`, `red waive`, and `method propose` accept only the named kinds, a waiver for a reopened kind needs no `--acknowledge-not-stuck`, and a reviewer must accept the amended attempt again. Status, the reviewer packet, the review request, and the verdict comment show each reopen with the earlier verdict. `attempt transition` still refuses `accepted` to `awaiting-review`.
 
 A failing red recorded after implementation is not test-first evidence, and the CLI cannot detect one. A human can invalidate it on the same attempt with `--invalid-red "reason"` and `--acknowledge-not-stuck`. `red waive` then refuses any failing red it has not been told to invalidate. The invalidated red does not satisfy red; the reviewer packet, status, and verdict comment name its digest and reason. A waiver does not replace passing verification, independent review, or lockouts.
 

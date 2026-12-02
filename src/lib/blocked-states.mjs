@@ -184,7 +184,7 @@ export const BLOCKED_TABLE = {
   },
   'red-missing': {
     retry: 'only-after-change',
-    message: 'A required failing test, method, or red exception is missing.',
+    message: 'Retired: a red is optional evidence, so no gate reports a missing red. A stored record still reads.',
     options: [
       option('propose-method', ['method', 'propose'], PROPOSE_METHOD_COMMAND, PROPOSAL_AVAILABILITY, true, methodProposable),
       option('reopen-attempt', ['attempt', 'reopen'], 'idefactory attempt reopen {attemptId} --kind <kind> --for method|exception --by <id> --reason "<text>"', 'an accepted attempt that is not finalizing, and an identity other than the implementer', true, attemptIs('accepted')),
