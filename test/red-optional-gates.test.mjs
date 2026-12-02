@@ -178,3 +178,19 @@ test('an accepted attempt whose check went stale names the check and stays unfin
     cleanup(dir);
   }
 });
+
+test('the implementing run request asks for scenarios, validating tests, and verifying with no red instruction', async () => {
+  const dir = tempProject();
+  try {
+    await seed(dir);
+    await startAttempt(dir);
+    const run = await idefactory(dir, ['run', '--change', 'demo']);
+    assert.equal(run.code, 2, run.err + run.out);
+    assert.match(run.out, /Implement the scenarios in the work packet, add or update tests that validate them, run the verification profile checks, and move to verifying/);
+    assert.doesNotMatch(run.out, /failing test/);
+    assert.doesNotMatch(run.out, /--red/);
+    assert.doesNotMatch(run.out, /method propose/);
+  } finally {
+    cleanup(dir);
+  }
+});
