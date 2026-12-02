@@ -1,12 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { getAttempt } from './attempt.mjs';
+import { TRANSITIONS, getAttempt } from './attempt.mjs';
 import { openReopen } from './attempt-reopen.mjs';
-import { ACTORS, BlockedError, HALT_MESSAGE, RETRY_CLASSES } from './blocked-error.mjs';
+import { ACTORS, BlockedError, HALT_MESSAGE, INVALID_EVIDENCE_INPUT, RETRY_CLASSES } from './blocked-error.mjs';
 import { findEntry } from './command-help.mjs';
 import { appendControlEvent, readControlEvents } from './event-log.mjs';
 import { hasActiveLockout } from './govern.mjs';
-import { readText, writeText } from './layout.mjs';
+import { halted, readText, writeText } from './layout.mjs';
 import { AUTHORITY, HUMAN_EXPECTATION, describeGate } from './authority.mjs';
 import { authorizes } from './risk-gates.mjs';
 import { verifyStatus } from './verification-status.mjs';
@@ -45,6 +45,16 @@ const VERIFY_STATUS = option('verify-status', ['verify', 'status'], 'idefactory 
 );
 const RUN_VERIFY = option('run-verify', ['verify', 'run'], 'idefactory verify run {attemptId} --check <kind>', 'a clean worktree', true, attemptIs('implementing', 'red-confirmed', 'verifying', 'awaiting-review', 'accepted'));
 const HANDOFF_STATES = ['verifying', 'security-checking'];
+const REVIEW_TARGETS = new Set(['accepted', 'rejected']);
+/** The target state is known, the attempt may still make it, and no halt or lockout applies. */
+const transitionAllowed = (ctx) => Boolean(
+  ctx.attempt
+  && ctx.targetState
+  && (TRANSITIONS[ctx.attempt.state] || []).includes(ctx.targetState)
+  && ctx.lockoutActive !== true
+  && !(ctx.project && halted(ctx.project)),
+);
+const EVIDENCE_FILE_NEEDED = 'a valid JSON object in a file outside the project';
 const SPEND_STOP_REASONS = new Set(['max-tokens', 'max-cost']);
 const isSpendStop = (ctx) => SPEND_STOP_REASONS.has(ctx.stopReason);
 const NEW_RUN = option(
@@ -153,6 +163,15 @@ export const BLOCKED_TABLE = {
       VERIFY_STATUS,
       option('retry-transition', ['attempt', 'transition'], 'idefactory attempt transition {attemptId} awaiting-review --evidence-file <file>', 'a clean worktree, with the evidence file outside it', true, attemptIs(...HANDOFF_STATES)),
       RUN_VERIFY,
+    ],
+  },
+  'invalid-evidence-input': {
+    retry: 'safe',
+    message: 'The evidence supplied to the transition could not be used. The attempt was not changed.',
+    options: [
+      option('preflight-transition', ['attempt', 'preflight'], 'idefactory attempt preflight {attemptId} {state} --evidence-file <file>', EVIDENCE_FILE_NEEDED, false, (ctx) => hasAttempt(ctx) && Boolean(ctx.targetState)),
+      option('review-attempt', ['attempt', 'transition'], 'idefactory attempt transition {attemptId} {state} --evidence-file <file>', `${EVIDENCE_FILE_NEEDED}, and an identity other than the implementer`, true, (ctx) => REVIEW_TARGETS.has(ctx.targetState) && transitionAllowed(ctx)),
+      option('retry-with-evidence-file', ['attempt', 'transition'], 'idefactory attempt transition {attemptId} {state} --evidence-file <file>', EVIDENCE_FILE_NEEDED, true, (ctx) => !REVIEW_TARGETS.has(ctx.targetState) && transitionAllowed(ctx)),
     ],
   },
   'checks-unmet': {
@@ -318,6 +337,7 @@ function fill(template, ctx) {
     .replaceAll('{change}', ctx.change || '<change>')
     .replaceAll('{task}', ctx.task || '<task>')
     .replaceAll('{attemptId}', ctx.attempt?.id || ctx.attemptId || '<attemptId>')
+    .replaceAll('{state}', ctx.targetState || '<state>')
     .replaceAll('{action}', ctx.action || 'accept');
 }
 
@@ -348,6 +368,7 @@ export function buildBlockedReport(project, input) {
     task: input.task || attempt?.taskId,
     attempt,
     attemptId: attempt?.id || input.attemptId,
+    targetState: input.targetState,
     action: input.action,
     stopReason: input.stopReason,
     lockoutActive: hasActiveLockout(project),
@@ -390,6 +411,7 @@ export function buildBlockedReport(project, input) {
     attemptState: attempt?.state || null,
     stopReason: input.stopReason || null,
     ...(input.action ? { action: input.action } : {}),
+    ...(input.targetState ? { targetState: input.targetState } : {}),
     invariant: { code, message },
     actor,
     level: usable ? usable.authority.level : 'human',
@@ -508,6 +530,10 @@ function emitResolved(project, { change, task, invariant, resolution, id }) {
  */
 export function recordStop(project, report) {
   if (!report) return null;
+  if (report.invariant.code === INVALID_EVIDENCE_INPUT) {
+    // The thrown text can quote the supplied evidence, so a persisted stop carries the table text.
+    report = { ...report, invariant: { ...report.invariant, message: BLOCKED_TABLE[INVALID_EVIDENCE_INPUT].message } };
+  }
   const last = lastStopEvent(project, report.change, report.task);
   if (
     last?.type === 'blocked.recorded'

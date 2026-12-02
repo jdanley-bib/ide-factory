@@ -570,6 +570,33 @@ export const COMMANDS = [
       notes: [
         'Check results (red, verification, security) cannot be supplied. Use idefactory verify run.',
         `Identities (implementerId, reviewerId, securityReviewerId): ${IDENTITY_FORMAT_TEXT}.`,
+        'idefactory attempt preflight evaluates the same transition and evidence without changing anything. Run it before repeating a transition that was refused for its evidence.',
+      ],
+    },
+  ),
+  leaf(
+    ['attempt', 'preflight'],
+    'Check a proposed attempt transition and its evidence without changing anything.',
+    'idefactory attempt preflight <attemptId> <state> [--evidence json | --evidence-file path] [--json] [--path dir]',
+    {
+      effects: READ_ONLY,
+      arguments: [
+        ATTEMPT_ARG,
+        { name: 'state', required: true, description: 'Target state, as for attempt transition.' },
+      ],
+      flags: [
+        { name: 'evidence', value: '<json>', required: false, description: 'Inline JSON object of evidence. Windows PowerShell 5.1 can mangle quotes; prefer --evidence-file.' },
+        { name: 'evidence-file', value: '<path>', required: false, description: 'Path to a file holding the JSON evidence object, outside the project. Give only one of --evidence and --evidence-file.' },
+        JSON_FLAG('Print one object: schemaVersion, ok, attemptId, attemptState, targetState, halted, lockoutActive, and, when ok is false, message and the blocked-state report.'),
+        PATH_FLAG,
+      ],
+      examples: [
+        'idefactory attempt preflight <attemptId> rejected --evidence-file /tmp/evidence.json --json',
+      ],
+      notes: [
+        'It runs the checks attempt transition runs before its first write, with the same evidence sources, codes, and message text. It writes no file, appends no event, posts no comment, and records no verdict, approval, or identity.',
+        'The exit code is 0 when ok is true and non-zero otherwise. A passing preflight is not an approval, and the transition still enforces every gate when it runs.',
+        'It also states whether HALT is present and whether a reviewer lockout is active. It adds no identity rule.',
       ],
     },
   ),

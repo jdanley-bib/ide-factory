@@ -12,6 +12,13 @@ export class BlockedError extends Error {
   }
 }
 
+export const INVALID_EVIDENCE_INPUT = 'invalid-evidence-input';
+
+/** A refusal of supplied transition evidence. It is thrown before the attempt changes. */
+export function evidenceInputError(message) {
+  return new BlockedError(message, INVALID_EVIDENCE_INPUT);
+}
+
 export const HALT_MESSAGE = 'HALT file present. Factory commands are stopped. Remove it with idefactory resume.';
 
 export function haltError() {

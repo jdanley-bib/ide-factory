@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { classifyHandoffRefusal } from './handoff.mjs';
-import { BlockedError } from './blocked-error.mjs';
+import { BlockedError, evidenceInputError } from './blocked-error.mjs';
 import { assertIdentity } from './identity.mjs';
 import { ledger, writeText } from './layout.mjs';
 import {
@@ -234,12 +234,20 @@ export const SUPPLIED_EVIDENCE_TYPES = {
   baseRev: 'string',
 };
 
-export function transitionAttempt(project, attemptId, nextState, {
-  evidence = {},
-  actorId = null,
-  env = process.env,
-  supplied = false,
-} = {}) {
+/** Whether a review rejection of this attempt would be the one that reaches the retry cap. */
+export function reviewRejectionAtCap(attempt, nextState) {
+  if (nextState !== 'rejected') return false;
+  if (attempt.state !== 'awaiting-review' && attempt.state !== 'security-checking') return false;
+  return ((attempt.evidence?.retryCounts || {})[retryKey('review-rejection')] || 0) + 1 >= 4;
+}
+
+/**
+ * Every check `transitionAttempt` makes before its first write. It reads the attempt and the
+ * project and writes nothing, so the transition and `attempt preflight` cannot disagree.
+ * Throws the refusal the transition would throw; otherwise returns the attempt it loaded and
+ * whether this review rejection would reach the retry cap.
+ */
+export function checkTransition(project, attemptId, nextState, { evidence = {}, supplied = false } = {}) {
   const attempt = getAttempt(project, attemptId);
   if (!attempt) throw new Error(`Attempt not found: ${attemptId}`);
   const allowed = TRANSITIONS[attempt.state] || [];
@@ -250,6 +258,16 @@ export function transitionAttempt(project, attemptId, nextState, {
   rejectCallerSuppliedCheckResults(evidence);
   if (supplied) assertSuppliedEvidence(attempt, nextState, evidence);
   validateEvidence(project, attempt, nextState, evidence);
+  return { attempt, atRetryCap: reviewRejectionAtCap(attempt, nextState) };
+}
+
+export function transitionAttempt(project, attemptId, nextState, {
+  evidence = {},
+  actorId = null,
+  env = process.env,
+  supplied = false,
+} = {}) {
+  const { attempt } = checkTransition(project, attemptId, nextState, { evidence, supplied });
   if (nextState === 'rejected' && (attempt.state === 'awaiting-review' || attempt.state === 'security-checking')) {
     const key = retryKey('review-rejection');
     const counts = { ...(attempt.evidence.retryCounts || {}) };
@@ -335,27 +353,35 @@ export function assertSuppliedEvidence(attempt, nextState, evidence) {
   for (const [key, value] of Object.entries(evidence)) {
     if (!Object.prototype.hasOwnProperty.call(SUPPLIED_EVIDENCE_TYPES, key)) {
       if (key === 'review') {
-        throw new Error('unsupported evidence key "review"; put review text in top-level "notes"');
+        throw evidenceInputError('unsupported evidence key "review"; put review text in top-level "notes"');
       }
-      throw new Error(`unsupported evidence key "${key}"`);
+      throw evidenceInputError(`unsupported evidence key "${key}"`);
     }
     const type = SUPPLIED_EVIDENCE_TYPES[key];
     if (type === 'string' && typeof value !== 'string') {
-      throw new Error(`evidence key "${key}" must be a string`);
+      throw evidenceInputError(`evidence key "${key}" must be a string`);
     }
-    if (IDENTITY_EVIDENCE_KEYS.includes(key)) assertIdentity(value, `evidence key "${key}"`);
+    if (IDENTITY_EVIDENCE_KEYS.includes(key)) assertSuppliedIdentity(value, `evidence key "${key}"`);
     if (type === 'string[]' && !(Array.isArray(value) && value.every((item) => typeof item === 'string'))) {
-      throw new Error(`evidence key "${key}" must be an array of strings`);
+      throw evidenceInputError(`evidence key "${key}" must be an array of strings`);
     }
   }
   if (attempt.state === 'awaiting-review' && (nextState === 'accepted' || nextState === 'rejected')) {
     const expected = nextState === 'accepted' ? 'ACCEPT' : 'REJECT';
     const verdict = typeof evidence.verdict === 'string' ? evidence.verdict.trim().toUpperCase() : '';
     if (verdict && verdict !== expected) {
-      throw new Error(
+      throw evidenceInputError(
         `verdict "${evidence.verdict}" conflicts with the ${nextState} transition; send ${expected} or omit verdict`,
       );
     }
+  }
+}
+
+function assertSuppliedIdentity(value, label) {
+  try {
+    return assertIdentity(value, label);
+  } catch (error) {
+    throw evidenceInputError(error.message);
   }
 }
 
@@ -363,7 +389,7 @@ function rejectCallerSuppliedCheckResults(evidence) {
   if (!evidence || typeof evidence !== 'object') return;
   for (const key of ['red', 'verification', 'security', 'redExceptions', 'redException']) {
     if (Object.prototype.hasOwnProperty.call(evidence, key)) {
-      throw new Error(
+      throw evidenceInputError(
         `attempt transition rejects caller-supplied ${key} check results; use idefactory verify run`,
       );
     }
@@ -443,11 +469,11 @@ function validateEvidence(project, attempt, nextState, evidence) {
   }
   if (nextState === 'accepted') {
     if (!evidence.reviewerId && !attempt.reviewerId) {
-      throw new Error('accepted requires evidence.reviewerId');
+      throw evidenceInputError('accepted requires evidence.reviewerId');
     }
     assertMethodAccepted(project, attempt);
     if (evidence.verdict && String(evidence.verdict).toUpperCase() !== 'ACCEPT') {
-      throw new Error('accepted requires verdict ACCEPT');
+      throw evidenceInputError('accepted requires verdict ACCEPT');
     }
   }
   if (
@@ -456,7 +482,7 @@ function validateEvidence(project, attempt, nextState, evidence) {
     && !evidence.reviewerId
     && !attempt.reviewerId
   ) {
-    throw new Error('rejected requires evidence.reviewerId');
+    throw evidenceInputError('rejected requires evidence.reviewerId');
   }
 }
 
@@ -465,7 +491,7 @@ function assertSecurityReviewerVerdict(attempt, evidence, requiredVerdict) {
     ? evidence.verdict.trim().toUpperCase()
     : '';
   if (verdict !== requiredVerdict) {
-    throw new Error(
+    throw evidenceInputError(
       `security-stage work requires verdict ${requiredVerdict} to leave security-checking`,
     );
   }
@@ -473,7 +499,7 @@ function assertSecurityReviewerVerdict(attempt, evidence, requiredVerdict) {
     ? evidence.securityReviewerId.trim()
     : '';
   if (!securityReviewerId) {
-    throw new Error(
+    throw evidenceInputError(
       'security-stage work requires evidence.securityReviewerId to leave security-checking',
     );
   }

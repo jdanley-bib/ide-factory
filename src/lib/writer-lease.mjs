@@ -15,6 +15,7 @@ const READ_ONLY = new Set([
   'doctor',
   'help',
   'attempt show',
+  'attempt preflight',
   'verify status',
   'method show',
   'sync-tasks plan',
