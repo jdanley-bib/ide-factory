@@ -1179,10 +1179,6 @@ export const ATTEMPT_PRECONDITIONS = [
     text: 'Needs a stored failing red from "verify run --red". A red cannot be supplied in the transition payload.',
   },
   {
-    state: 'verifying',
-    text: 'Needs no red. Red is optional evidence, recorded with "verify run --red" only when a failing test helps. Every required check must still pass before awaiting-review.',
-  },
-  {
     state: 'awaiting-review',
     text: 'Needs passing check evidence for every required check. Security-sensitive work cannot go straight from verifying; it goes through security-checking, whose exit needs verdict ACCEPT and a securityReviewerId that differs from the implementer.',
   },
