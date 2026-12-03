@@ -54,6 +54,7 @@ test('each design gate has the stated level and enforcement', () => {
     'review-attempt': ['independent', 'identity'],
     'method-review': ['independent', 'identity'],
     'attempt-repoint': ['independent', 'identity'],
+    'abandon-attempt': ['independent', 'identity'],
     'new-run': ['agent', 'none'],
     'new-run-human': ['human', 'none'],
     'accept-baseline': ['agent', 'none'],

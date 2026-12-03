@@ -7,7 +7,7 @@ export const ENFORCEMENTS = Object.freeze(['none', 'identity', 'principal']);
 export const HUMAN_EXPECTATION = 'the factory expects a person and cannot verify one';
 
 /** Gates in the table that no blocked-state row uses yet. */
-export const RESERVED_GATES = Object.freeze(['attempt-repoint', 'method-review', 'red-invalidate']);
+export const RESERVED_GATES = Object.freeze(['attempt-repoint', 'method-review', 'red-invalidate', 'abandon-attempt']);
 
 function gate(level, enforcement, why, extra = {}) {
   return Object.freeze({ level, enforcement, why, ...extra });
@@ -29,6 +29,7 @@ export const AUTHORITY = Object.freeze({
   'reopen-attempt': gate('independent', 'identity', 'reopen an accepted attempt with an identity other than the implementer'),
   'review-attempt': gate('independent', 'identity', 'review an attempt with an identity other than the implementer'),
   'attempt-repoint': gate('independent', 'identity', 'repoint an attempt over recorded evidence with an identity other than the implementer'),
+  'abandon-attempt': gate('independent', 'identity', 'abandon a live attempt with an identity other than the implementer', { principalUnderV2: true }),
   'method-review': gate('independent', 'identity', 'review a red method with an identity other than the implementer'),
 
   'new-run': gate('agent', 'none', 'open a new run session within run.maxNewRuns after a budget stop or retry-cap', { actor: 'implementing-agent' }),
@@ -69,6 +70,7 @@ export const EVENT_GATES = Object.freeze({
   'red-exception.recorded': Object.freeze({ waiver: 'waive-red', reuse: 'reuse-red' }),
   'attempt.reopened': 'reopen-attempt',
   'attempt.repointed': 'attempt-repoint',
+  'attempt.abandoned': 'abandon-attempt',
   'decision.rejected': 'review-attempt',
   'tasks.reconciled': 'apply-reconciliation',
   'red.invalidated': 'red-invalidate',

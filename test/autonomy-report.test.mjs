@@ -321,6 +321,22 @@ test('human-level decisions count as policy-decision interventions and other lev
   }
 });
 
+test('an abandoned attempt is an independent decision, not an intervention', () => {
+  const dir = tempProject();
+  try {
+    writeEvents(dir, [
+      { type: 'attempt.abandoned', time: '2026-11-01T10:04:00.000Z', change: 'demo', task: '1.4', by: 'reviewer-2', previousState: 'awaiting-review' },
+    ]);
+    const report = buildAutonomyReport(dir);
+    assert.deepEqual(report.decisions.map((row) => [row.event, row.level, row.gate]), [
+      ['attempt.abandoned', 'independent', 'abandon-attempt'],
+    ]);
+    assert.equal(report.counts.interventions, 0);
+  } finally {
+    cleanup(dir);
+  }
+});
+
 test('the event gates and the human decision set agree', () => {
   for (const [type] of Object.entries(EVENT_GATES)) {
     const ids = eventGateIds(type);

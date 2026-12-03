@@ -197,7 +197,7 @@ test('an unknown help topic exits non-zero and lists what is known', async () =>
   assert.equal(misspelled.code, 1);
   assert.equal(misspelled.out, '');
   assert.match(misspelled.err, /Unknown help topic: attempt transitoin/);
-  assert.match(misspelled.err, /Subcommands of attempt: start, repoint, transition, preflight, reopen, show/);
+  assert.match(misspelled.err, /Subcommands of attempt: start, repoint, transition, preflight, reopen, abandon, show/);
 
   const unknown = await cli(['help', 'frobnicate']);
   assert.equal(unknown.code, 1);
@@ -265,7 +265,7 @@ test('JSON help for a command has the documented shape', async () => {
 
 test('JSON help for a group lists subcommands, and the command list names every command', async () => {
   const group = JSON.parse((await cli(['help', 'attempt', '--json'])).out);
-  assert.deepEqual(group.subcommands.map((sub) => sub.command), ['attempt start', 'attempt repoint', 'attempt transition', 'attempt preflight', 'attempt reopen', 'attempt show']);
+  assert.deepEqual(group.subcommands.map((sub) => sub.command), ['attempt start', 'attempt repoint', 'attempt transition', 'attempt preflight', 'attempt reopen', 'attempt abandon', 'attempt show']);
   assert.equal(group.effects, 'varies');
 
   const list = JSON.parse((await cli(['help', '--json'])).out);
@@ -499,6 +499,7 @@ test('each gated command states its level and enforcement from the authority tab
     [['red', 'invalidate'], 'red-invalidate'],
     [['attempt', 'reopen'], 'reopen-attempt'],
     [['attempt', 'repoint'], 'attempt-repoint'],
+    [['attempt', 'abandon'], 'abandon-attempt'],
     [['method', 'review'], 'method-review'],
   ];
   for (const [words, gate] of gated) {
