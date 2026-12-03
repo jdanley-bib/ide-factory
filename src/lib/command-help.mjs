@@ -1141,12 +1141,12 @@ export const COMMANDS = [
     {
       arguments: [{ name: 'id', required: true, description: 'Lockout id.' }],
       flags: [
-        { name: 'resolver', value: '<id>', required: true, description: 'Id of the human resolving it.' },
+        { name: 'resolver', value: '<id>', required: true, description: 'Identity resolving it, other than the locked agent. Under policy version 2 it must be the verified principal subject. It is recorded as an identity, not verified as a person.' },
         { name: 'reason', value: '"text"', required: true, description: 'What changed.' },
         PATH_FLAG,
       ],
-      examples: ['idefactory lockout resolve <id> --resolver human-1 --reason "fixed"'],
-      notes: [`Identities: ${IDENTITY_FORMAT_TEXT}. The resolver must differ from the locked agent.`],
+      examples: ['idefactory lockout resolve <id> --resolver reviewer-2 --reason "fixed"'],
+      notes: [`Identities: ${IDENTITY_FORMAT_TEXT}. The resolver must differ from the locked agent. Under policy version 2 the verified principal must confirm the resolver.`],
     },
   ),
   leaf(

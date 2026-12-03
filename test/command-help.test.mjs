@@ -489,6 +489,15 @@ test('each documented precondition is enforced by the command', async () => {
   }
 });
 
+test('lockout resolve help states the resolver rule and names no human', async () => {
+  const result = await cli(['help', 'lockout', 'resolve']);
+  assert.equal(result.code, 0, result.err);
+  assert.match(result.out, /other than the locked agent/);
+  assert.match(result.out, /policy version 2/);
+  assert.match(result.out, /not verified as a person/);
+  assert.doesNotMatch(result.out, /human/i);
+});
+
 test('each gated command states its level and enforcement from the authority table', async () => {
   const gated = [
     [['approve'], 'record-approval'],
