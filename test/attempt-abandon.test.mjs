@@ -6,6 +6,7 @@ import { ABANDONABLE_STATES, abandonAttempt } from '../src/lib/attempt-abandon.m
 import { attemptPath, getAttempt } from '../src/lib/attempt.mjs';
 import { BlockedError } from '../src/lib/blocked-error.mjs';
 import { retryKey } from '../src/lib/red-evidence.mjs';
+import { cliCommandKey, isMutatingCommand } from '../src/lib/writer-lease.mjs';
 import { itemPath } from '../src/lib/work.mjs';
 import { cleanup, idefactory, tempProject } from './helpers.mjs';
 import { nodeCheck, writeJson } from './factory-project.mjs';
@@ -61,19 +62,37 @@ function eventLines(dir) {
   return fs.readFileSync(file, 'utf8').split('\n').filter(Boolean);
 }
 
-/** Every file under .factory, keyed by relative path, so a refusal can be shown to write nothing. */
-function snapshot(dir) {
+/**
+ * Every file under .factory, keyed by relative path, so a refusal can be shown to write nothing.
+ * The blocked-state trail is left out: a refused CLI command writes it by design.
+ */
+function snapshot(dir, { skip = () => false } = {}) {
   const files = new Map();
   const walk = (current) => {
     if (!fs.existsSync(current)) return;
     for (const name of fs.readdirSync(current)) {
       const full = path.join(current, name);
+      const rel = path.relative(dir, full);
+      if (skip(rel)) continue;
       if (fs.statSync(full).isDirectory()) walk(full);
-      else files.set(path.relative(dir, full), fs.readFileSync(full, 'utf8'));
+      else files.set(rel, fs.readFileSync(full, 'utf8'));
     }
   };
   walk(path.join(dir, '.factory'));
   return files;
+}
+
+const BLOCKED_TRAIL = (rel) => rel.split(path.sep)[1] === 'blocked';
+const EVENT_LOG = (rel) => rel === path.join('.factory', 'observability', 'events.jsonl');
+
+/** A refused CLI command writes its blocked trail and a stop or error event, and nothing else. */
+function assertOnlyCommandErrorsAdded(dir, before, eventsBefore) {
+  const added = eventLines(dir).slice(eventsBefore).map((line) => JSON.parse(line));
+  for (const event of added) {
+    assert.ok(['command.error', 'blocked.recorded'].includes(event.type), JSON.stringify(event));
+  }
+  assert.deepEqual(snapshot(dir, { skip: (rel) => BLOCKED_TRAIL(rel) || EVENT_LOG(rel) }),
+    new Map([...before].filter(([rel]) => !BLOCKED_TRAIL(rel) && !EVENT_LOG(rel))));
 }
 
 function abandon(dir, attemptId, overrides = {}) {
@@ -257,6 +276,92 @@ test('a successful abandon keeps every evidence record, the work item, and write
     assert.equal(added[0].by, REVIEWER);
     assert.equal(added[0].previousState, 'security-checking');
     assert.doesNotMatch(JSON.stringify(added[0]), /secret reason text/);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('attempt abandon prints the abandoned attempt and exits 0', async () => {
+  const dir = tempProject();
+  try {
+    await seed(dir);
+    const attempt = await startAttempt(dir);
+    rewriteAttempt(dir, attempt.id, { implementerId: IMPLEMENTER, state: 'awaiting-review' });
+    const result = await idefactory(dir, ['attempt', 'abandon', attempt.id, '--by', REVIEWER, '--reason', 'cannot reach a verdict']);
+    assert.equal(result.code, 0, result.err + result.out);
+    const printed = JSON.parse(result.out);
+    assert.equal(printed.id, attempt.id);
+    assert.equal(printed.state, 'abandoned');
+    assert.equal(getAttempt(dir, attempt.id).state, 'abandoned');
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('attempt abandon without --by or --reason prints its usage and writes nothing', async () => {
+  const dir = tempProject();
+  try {
+    await seed(dir);
+    const attempt = await startAttempt(dir);
+    for (const args of [
+      ['attempt', 'abandon', attempt.id, '--reason', 'x'],
+      ['attempt', 'abandon', attempt.id, '--by', REVIEWER],
+    ]) {
+      const before = snapshot(dir, { skip: (rel) => BLOCKED_TRAIL(rel) || EVENT_LOG(rel) });
+      const eventsBefore = eventLines(dir).length;
+      const result = await idefactory(dir, args);
+      assert.notEqual(result.code, 0);
+      assert.match(result.err, /Usage: idefactory attempt abandon <attemptId> --by <id> --reason/);
+      assertOnlyCommandErrorsAdded(dir, before, eventsBefore);
+    }
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('attempt abandon is refused while HALT is set and writes nothing', async () => {
+  const dir = tempProject();
+  try {
+    await seed(dir);
+    const attempt = await startAttempt(dir);
+    rewriteAttempt(dir, attempt.id, { implementerId: IMPLEMENTER, state: 'awaiting-review' });
+    fs.writeFileSync(path.join(dir, 'HALT'), '');
+    const before = snapshot(dir, { skip: (rel) => BLOCKED_TRAIL(rel) || EVENT_LOG(rel) });
+    const eventsBefore = eventLines(dir).length;
+    const result = await idefactory(dir, ['attempt', 'abandon', attempt.id, '--by', REVIEWER, '--reason', 'x']);
+    assert.notEqual(result.code, 0);
+    assert.match(result.err, /HALT/);
+    assertOnlyCommandErrorsAdded(dir, before, eventsBefore);
+    assert.equal(getAttempt(dir, attempt.id).state, 'awaiting-review');
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('attempt abandon is a mutating command under the writer lease', () => {
+  assert.equal(cliCommandKey('attempt', ['abandon', 'a1']), 'attempt abandon');
+  assert.equal(isMutatingCommand('attempt abandon'), true);
+});
+
+test('the unknown attempt subcommand message lists abandon', async () => {
+  const dir = tempProject();
+  try {
+    await seed(dir);
+    const result = await idefactory(dir, ['attempt', 'bogus']);
+    assert.notEqual(result.code, 0);
+    assert.match(result.err, /abandon/);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('the global help text does not change for abandon', async () => {
+  const dir = tempProject();
+  try {
+    await seed(dir);
+    const result = await idefactory(dir, ['help']);
+    assert.equal(result.code, 0);
+    assert.doesNotMatch(result.out, /abandon/);
   } finally {
     cleanup(dir);
   }
