@@ -2,7 +2,7 @@
 
 ## 1. Pin the dead end
 
-- [ ] 1.1 Add `test/security-reject-recovery.test.mjs` with one test for each way the exit can refuse: the work item stops requiring the stage between entry and `REJECT`; the work item is missing at `REJECT`; and a `kind: general` item with no security profile or security-patterned check is moved into `security-checking` by hand. Verify by running `node --test test/security-reject-recovery.test.mjs` before any source change and confirming each test fails on the refusal `only security-stage work can transition security-checking → rejected` or on the missing entry guard, and by recording which of the three reproduce in the commit message.
+- [x] 1.1 Add `test/security-reject-recovery.test.mjs` with one test for each way the exit can refuse: the work item stops requiring the stage between entry and `REJECT`; the work item is missing at `REJECT`; and a `kind: general` item with no security profile or security-patterned check is moved into `security-checking` by hand. Verify by running `node --test test/security-reject-recovery.test.mjs` before any source change and confirming each test fails on the refusal `only security-stage work can transition security-checking → rejected` or on the missing entry guard, and by recording which of the three reproduce in the commit message.
 
 ## 2. One security-stage predicate
 
