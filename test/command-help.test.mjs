@@ -232,6 +232,13 @@ test('transition help states the entry preconditions', async () => {
   assert.match(out, /accepted: Needs a reviewerId/);
 });
 
+test('transition help states the security-stage entry and REJECT rule', async () => {
+  const { out } = await cli(['help', 'attempt', 'transition']);
+  assert.match(out, /security-checking: From verifying it is only for work that requires the security stage/);
+  assert.match(out, /From security-checking it needs verdict REJECT and a securityReviewerId that differs from the implementer/);
+  assert.doesNotMatch(out, /only for security-stage work and needs/);
+});
+
 test('JSON help for a command has the documented shape', async () => {
   const result = await cli(['help', 'verify', 'run', '--json']);
   assert.equal(result.code, 0);
@@ -452,6 +459,7 @@ const PRECONDITION_DRIVERS = [
   { target: 'awaiting-review', from: 'verifying', phrase: /awaiting-review requires passing check evidence for/ },
   { target: 'accepted', from: 'awaiting-review', phrase: /accepted requires evidence\.reviewerId/ },
   { target: 'rejected', from: 'awaiting-review', phrase: /rejected requires evidence\.reviewerId/ },
+  { target: 'security-checking', from: 'verifying', phrase: /only security-stage work can transition verifying → security-checking/ },
 ];
 
 test('each documented precondition is enforced by the command', async () => {

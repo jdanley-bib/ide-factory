@@ -1179,6 +1179,10 @@ export const ATTEMPT_PRECONDITIONS = [
     text: 'Needs a stored failing red from "verify run --red". A red cannot be supplied in the transition payload.',
   },
   {
+    state: 'security-checking',
+    text: 'From verifying it is only for work that requires the security stage: securityProfile security-sensitive, or a security-patterned check. Other work goes from verifying to awaiting-review.',
+  },
+  {
     state: 'awaiting-review',
     text: 'Needs passing check evidence for every required check. Security-sensitive work cannot go straight from verifying; it goes through security-checking, whose exit needs verdict ACCEPT and a securityReviewerId that differs from the implementer.',
   },
@@ -1188,7 +1192,7 @@ export const ATTEMPT_PRECONDITIONS = [
   },
   {
     state: 'rejected',
-    text: 'From awaiting-review it needs a reviewerId. From security-checking it is only for security-stage work and needs verdict REJECT and a securityReviewerId that differs from the implementer.',
+    text: 'From awaiting-review it needs a reviewerId. From security-checking it needs verdict REJECT and a securityReviewerId that differs from the implementer.',
   },
 ];
 
