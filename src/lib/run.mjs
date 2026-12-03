@@ -26,6 +26,7 @@ import { LOCKOUT_CREATE_USAGE, LOCKOUT_RESOLVE_USAGE } from './usage-lines.mjs';
 import { TRANSITION_USAGE, readTransitionEvidence } from './evidence-input.mjs';
 import { preflightTransition } from './transition-preflight.mjs';
 import { reopenAttempt } from './attempt-reopen.mjs';
+import { abandonAttempt } from './attempt-abandon.mjs';
 import { applyReconciliation, buildReconciliationPlan, renderPlanText } from './reconcile.mjs';
 import { describeDrift } from './reconcile-diff.mjs';
 import { listReds, renderRedList } from './red-list.mjs';
@@ -627,6 +628,21 @@ function handleAttempt(project, parsed, env, out, cwd) {
     out(JSON.stringify(attempt, null, 2));
     return 0;
   }
+  if (sub === 'abandon') {
+    const attemptId = parsed.rest[1];
+    const by = stringFlag(parsed.flags, 'by');
+    const reason = stringFlag(parsed.flags, 'reason');
+    if (!attemptId || !by || !reason) throw new Error(ABANDON_USAGE);
+    const attempt = abandonAttempt(project, {
+      attemptId,
+      by,
+      reason,
+      principalProvider: stringFlag(parsed.flags, 'principal-provider') || undefined,
+      principalSubject: stringFlag(parsed.flags, 'principal-subject') || undefined,
+    });
+    out(JSON.stringify(attempt, null, 2));
+    return 0;
+  }
   if (sub === 'reopen') {
     const attemptId = parsed.rest[1];
     const kinds = (parsed.sequence || [])
@@ -656,7 +672,7 @@ function handleAttempt(project, parsed, env, out, cwd) {
     out(JSON.stringify(attempt, null, 2));
     return 0;
   }
-  throw new Error('Usage: idefactory attempt start|transition|reopen|repoint|show ...');
+  throw new Error('Usage: idefactory attempt start|transition|reopen|repoint|abandon|show ...');
 }
 
 function handleCi(project, parsed, out) {
@@ -905,6 +921,7 @@ async function handleVerify(project, parsed, out) {
   );
 }
 
+const ABANDON_USAGE = 'Usage: idefactory attempt abandon <attemptId> --by <id> --reason "text" [--principal-provider <id> --principal-subject <id>]';
 const REOPEN_USAGE = 'Usage: idefactory attempt reopen <attemptId> --kind <kind>... --for method|exception --by <id> --reason "text" [--principal-provider <id> --principal-subject <id>]';
 const REUSE_USAGE = 'Usage: idefactory red reuse <targetAttemptId> --from <sourceAttemptId> --kind <kind>... --note "text" --approver <id>';
 const WAIVE_USAGE = 'Usage: idefactory red waive <targetAttemptId> --kind <kind>... --note "text" --approver <id> [--acknowledge-not-stuck] [--invalid-red "text"]';

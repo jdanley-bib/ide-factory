@@ -42,8 +42,8 @@ export function repointPreview(project, change, taskId, targetId) {
   if (targetId === item.attemptId) {
     throw new Error(`Attempt ${targetId} is already the current attempt for ${change}/${taskId}`);
   }
-  if (target.state === 'rejected') {
-    throw new Error(`Attempt ${targetId} is rejected; start a new attempt instead of repointing to it`);
+  if (target.state === 'rejected' || target.state === 'abandoned') {
+    throw new Error(`Attempt ${targetId} is ${target.state}; start a new attempt instead of repointing to it`);
   }
   const current = item.attemptId ? getAttempt(project, item.attemptId) : null;
   const body = {

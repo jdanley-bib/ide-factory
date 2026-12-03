@@ -74,6 +74,8 @@ function sanitizeEvent(event) {
     'agentActionable',
     'resolution',
     'attemptState',
+    'previousState',
+    'by',
     'operation',
     'outcome',
     'cause',

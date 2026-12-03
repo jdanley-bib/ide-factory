@@ -16,6 +16,8 @@ Before you record the verdict, check the evidence with `idefactory attempt prefl
 
 On rejection, run `idefactory lockout` with the implementer, the reviewer, and the reason.
 
+A security reviewer who rejects work in `security-checking` records the rejection as a transition: `idefactory attempt transition <attemptId> rejected --evidence-file <file>`, where the file holds one JSON object such as `{"verdict": "REJECT", "securityReviewerId": "<id>"}`. The `securityReviewerId` must differ from the implementer, and the transition is refused without the verdict or the identity. Then request the lockout as for any rejection: `idefactory lockout create --agent <implementer-id> --reviewer <id> --reason "what failed"`.
+
 <!-- idefactory:owned -->
 
 ## Command help

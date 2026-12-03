@@ -197,7 +197,7 @@ test('an unknown help topic exits non-zero and lists what is known', async () =>
   assert.equal(misspelled.code, 1);
   assert.equal(misspelled.out, '');
   assert.match(misspelled.err, /Unknown help topic: attempt transitoin/);
-  assert.match(misspelled.err, /Subcommands of attempt: start, repoint, transition, preflight, reopen, show/);
+  assert.match(misspelled.err, /Subcommands of attempt: start, repoint, transition, preflight, reopen, abandon, show/);
 
   const unknown = await cli(['help', 'frobnicate']);
   assert.equal(unknown.code, 1);
@@ -232,6 +232,20 @@ test('transition help states the entry preconditions', async () => {
   assert.match(out, /accepted: Needs a reviewerId/);
 });
 
+test('transition help lists abandoned as final and no state moves to it', async () => {
+  const { out } = await cli(['help', 'attempt', 'transition']);
+  assert.match(out, /^\s+abandoned\s+->\s+\(final\)$/m);
+  const targets = out.split('\n').filter((line) => /\s->\s/.test(line) && !/\(final\)/.test(line));
+  for (const line of targets) assert.doesNotMatch(line.split('->')[1], /abandoned/, line);
+});
+
+test('transition help states the security-stage entry and REJECT rule', async () => {
+  const { out } = await cli(['help', 'attempt', 'transition']);
+  assert.match(out, /security-checking: From verifying it is only for work that requires the security stage/);
+  assert.match(out, /From security-checking it needs verdict REJECT and a securityReviewerId that differs from the implementer/);
+  assert.doesNotMatch(out, /only for security-stage work and needs/);
+});
+
 test('JSON help for a command has the documented shape', async () => {
   const result = await cli(['help', 'verify', 'run', '--json']);
   assert.equal(result.code, 0);
@@ -251,7 +265,7 @@ test('JSON help for a command has the documented shape', async () => {
 
 test('JSON help for a group lists subcommands, and the command list names every command', async () => {
   const group = JSON.parse((await cli(['help', 'attempt', '--json'])).out);
-  assert.deepEqual(group.subcommands.map((sub) => sub.command), ['attempt start', 'attempt repoint', 'attempt transition', 'attempt preflight', 'attempt reopen', 'attempt show']);
+  assert.deepEqual(group.subcommands.map((sub) => sub.command), ['attempt start', 'attempt repoint', 'attempt transition', 'attempt preflight', 'attempt reopen', 'attempt abandon', 'attempt show']);
   assert.equal(group.effects, 'varies');
 
   const list = JSON.parse((await cli(['help', '--json'])).out);
@@ -452,6 +466,7 @@ const PRECONDITION_DRIVERS = [
   { target: 'awaiting-review', from: 'verifying', phrase: /awaiting-review requires passing check evidence for/ },
   { target: 'accepted', from: 'awaiting-review', phrase: /accepted requires evidence\.reviewerId/ },
   { target: 'rejected', from: 'awaiting-review', phrase: /rejected requires evidence\.reviewerId/ },
+  { target: 'security-checking', from: 'verifying', phrase: /only security-stage work can transition verifying → security-checking/ },
 ];
 
 test('each documented precondition is enforced by the command', async () => {
@@ -474,6 +489,15 @@ test('each documented precondition is enforced by the command', async () => {
   }
 });
 
+test('lockout resolve help states the resolver rule and names no human', async () => {
+  const result = await cli(['help', 'lockout', 'resolve']);
+  assert.equal(result.code, 0, result.err);
+  assert.match(result.out, /other than the locked agent/);
+  assert.match(result.out, /policy version 2/);
+  assert.match(result.out, /not verified as a person/);
+  assert.doesNotMatch(result.out, /human/i);
+});
+
 test('each gated command states its level and enforcement from the authority table', async () => {
   const gated = [
     [['approve'], 'record-approval'],
@@ -484,6 +508,7 @@ test('each gated command states its level and enforcement from the authority tab
     [['red', 'invalidate'], 'red-invalidate'],
     [['attempt', 'reopen'], 'reopen-attempt'],
     [['attempt', 'repoint'], 'attempt-repoint'],
+    [['attempt', 'abandon'], 'abandon-attempt'],
     [['method', 'review'], 'method-review'],
   ];
   for (const [words, gate] of gated) {

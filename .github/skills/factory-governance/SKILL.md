@@ -124,11 +124,23 @@ Resolve an active lockout (or a legacy `*lockout*.md` basename) with a distinct 
 idefactory lockout resolve <id> --resolver <id> --reason "what changed"
 ```
 
+The resolver is any identity other than the locked agent. Under governance policy version 2 the resolver must be a verified principal, and `resolve` refuses one that is not. The factory does not verify that the resolver is a person, so the record names an identity.
+
 The lead assigns a later attempt; the same session does not quietly continue as if the review passed.
 
 ## Reopen an accepted attempt
 
 When an `accepted` attempt needs a reviewed method or exception for a named kind, `idefactory attempt reopen <attemptId> --kind <kind> --for method|exception --by <id> --reason "text"` returns it to `awaiting-review` for those kinds. The identity must differ from the implementer, and under governance policy version 2 it must be a verified principal. It is allowed twice at most and never after finalization starts. The earlier verdict stays in the review history and does not count, so a reviewer, who is not locked out, must accept again. Reopen does not waive passing verification, review, lockouts, or human gates.
+
+## Abandon a live attempt
+
+When a live attempt cannot be rejected and a replacement must start, conclude it without a verdict:
+
+```bash
+idefactory attempt abandon <attemptId> --by <id> --reason "what stopped the attempt"
+```
+
+Abandon needs an identity other than the implementer, so `--by` must differ from the implementer's id. Under governance policy version 2 it must equal the verified principal subject, which `--principal-provider` and `--principal-subject` confirm. Abandon keeps every evidence record, grants no verdict, and does not bypass a lockout, HALT, or the retry cap; it refuses each of them. A later `idefactory attempt start` replaces the abandoned attempt, with cause `after-abandon`. The authority table marks abandon `independent`, so an identity other than the implementer may run it.
 
 ## Halt
 

@@ -282,6 +282,35 @@ test('security-sensitive verification routes to security-reviewer', async () => 
   }
 });
 
+test('work that does not require the security stage routes to reviewer, not security-reviewer', async () => {
+  const dir = tempProject();
+  try {
+    await seedChange(dir, [
+      '- [ ] 1.1 Add parser',
+      '  factory:',
+      '    kind: general',
+      '    checks: [unit]',
+      '    securityProfile: dependency-basic',
+      '    verificationProfile: cli',
+      '    roles: [engineer, reviewer, scribe]',
+      '',
+    ].join('\n'));
+    const started = await idefactory(dir, ['attempt', 'start', 'demo', '1.1']);
+    assert.equal(started.code, 0, started.err);
+    const attempt = JSON.parse(started.out);
+    await advanceToVerifying(dir, attempt.id, { passChecks: { unit: 0 } });
+
+    const result = await idefactory(dir, ['run', '--change', 'demo', '--max-tasks', '1']);
+    assert.equal(result.code, 2, result.err + result.out);
+    assert.match(result.out, /^Role: reviewer$/m);
+    const request = parseOrchestrationJson(result.out);
+    assert.equal(request.role, 'reviewer');
+    assert.equal(request.nextState, 'awaiting-review');
+  } finally {
+    cleanup(dir);
+  }
+});
+
 test('security-sensitive verifying rejects awaiting-review bypass; run still names security-reviewer', async () => {
   const dir = tempProject();
   try {

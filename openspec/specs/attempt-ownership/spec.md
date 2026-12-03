@@ -35,6 +35,12 @@ When the current attempt is `rejected` or `abandoned`, `attempt start` SHALL cre
 - **THEN** a new attempt is created and becomes current
 - **AND** history gains an entry with cause `after-rejection` naming both attempt ids
 
+#### Scenario: Start after abandon
+- **WHEN** the current attempt is `abandoned` and has recorded evidence, and `attempt start` runs
+- **THEN** a new attempt is created and becomes current
+- **AND** history gains an entry with cause `after-abandon` naming both attempt ids
+- **AND** the abandoned attempt file is unchanged
+
 #### Scenario: First start
 - **WHEN** `attempt start` runs for a work item with no attempt
 - **THEN** history gains one entry with cause `first` and a null previous attempt id
@@ -86,6 +92,11 @@ The target attempt SHALL exist, belong to the same change and task, differ from 
 #### Scenario: Wrong target
 - **WHEN** the target belongs to another task, equals the current attempt, or is rejected
 - **THEN** repair is refused with a message naming which rule failed
+
+#### Scenario: Abandoned target
+- **WHEN** the target attempt is `abandoned`
+- **THEN** repair is refused with a message that names the state and says to start a new attempt
+- **AND** nothing is written
 
 #### Scenario: Halted
 - **WHEN** HALT is set

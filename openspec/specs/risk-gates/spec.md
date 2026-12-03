@@ -119,7 +119,7 @@ Each shipped factory-run skill copy SHALL describe `human-gate` as the stop for 
 - **AND** none limits that stop to the release profile alone
 
 ### Requirement: Security review verdict
-When a work item requires the security stage, moving from `security-checking` to `awaiting-review` SHALL require a stored verdict of `ACCEPT` and a security reviewer identity distinct from the implementer identity. Without both, the transition SHALL be rejected and the attempt SHALL remain in `security-checking`. A stored verdict of `REJECT` with a distinct security reviewer identity SHALL transition the attempt directly to `rejected` instead.
+When a work item requires the security stage, moving from `security-checking` to `awaiting-review` SHALL require a stored verdict of `ACCEPT` and a security reviewer identity distinct from the implementer. Without both, the transition SHALL be rejected and the attempt SHALL stay in `security-checking`. A stored `REJECT` with a distinct security reviewer identity SHALL move any attempt in `security-checking` directly to `rejected`.
 
 #### Scenario: Missing verdict blocks review
 - **WHEN** security-stage work has no stored verdict and the next step would move it to `awaiting-review`
@@ -140,9 +140,19 @@ When a work item requires the security stage, moving from `security-checking` to
 - **THEN** the attempt transitions directly to `rejected`
 - **AND** no review request is made
 
+#### Scenario: Rejection needs a verdict and a distinct reviewer
+- **WHEN** an attempt in `security-checking` moves to `rejected` without a `REJECT` verdict, without a security reviewer identity, or with one equal to the implementer
+- **THEN** the transition is rejected
+- **AND** the attempt remains in `security-checking`
+
+#### Scenario: Rejection after the work item changed
+- **WHEN** an attempt is in `security-checking` and its work item no longer requires the security stage, or cannot be found
+- **THEN** a `REJECT` verdict with a distinct security reviewer identity still moves it to `rejected`
+
 #### Scenario: Work not requiring the stage is unaffected
-- **WHEN** the work item does not require the security stage
-- **THEN** this requirement does not apply to its transitions
+- **WHEN** the work item does not require the security stage and its attempt in `security-checking` moves to `awaiting-review`
+- **THEN** the `ACCEPT` verdict and security reviewer requirements do not apply to that transition
+- **AND** a `REJECT` still follows the rule above
 
 ### Requirement: Action table
 The factory SHALL define each approvable action once, in a machine-readable table. The table SHALL contain `accept`, `complete`, `publish`, `deploy`, `spend`, and `account`. Each row SHALL name what the action binds to and whether a profile `humanGate` of false can waive it. Approve, authorize, validation, help, and the governance text SHALL read the same table. Consent actions SHALL be listed in a second table that authorize reads and approve rejects.
@@ -241,3 +251,31 @@ The factory SHALL define consent actions in a table separate from the approvable
 #### Scenario: Not an approval
 - **WHEN** `authorize --action share-report` is authorized
 - **THEN** no file under `.factory/approvals/` is created
+
+### Requirement: Security stage entry is guarded
+A transition from `verifying` to `security-checking` SHALL be accepted only for work that requires the security stage, using the same test that makes `verifying` to `awaiting-review` illegal. For other work, and for an attempt with no work item, it SHALL be rejected and the attempt SHALL stay in `verifying`.
+
+#### Scenario: Work that requires the stage
+- **WHEN** a security-sensitive attempt in `verifying` moves to `security-checking`
+- **THEN** the transition succeeds
+
+#### Scenario: Work that does not require the stage
+- **WHEN** an attempt whose work item has no `security-sensitive` profile and no security-patterned check moves from `verifying` to `security-checking`
+- **THEN** the transition is rejected
+- **AND** the attempt remains in `verifying`
+
+#### Scenario: Attempt with no work item
+- **WHEN** an attempt whose work item cannot be found moves from `verifying` to `security-checking`
+- **THEN** the transition is rejected
+- **AND** the attempt remains in `verifying`
+
+### Requirement: Run requests the stage for the work that may enter it
+`run` SHALL request the security reviewer to enter `security-checking` for an attempt in `verifying` exactly when that transition would be accepted, and SHALL request review otherwise.
+
+#### Scenario: Request matches the guard
+- **WHEN** a work item's checks or profile make it require the stage
+- **THEN** `run` requests the security reviewer and the requested transition is accepted
+
+#### Scenario: No stage requested
+- **WHEN** a work item does not require the stage
+- **THEN** `run` requests review, not the security reviewer

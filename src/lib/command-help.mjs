@@ -628,6 +628,29 @@ export const COMMANDS = [
       ],
     },
   ),
+  leaf(
+    ['attempt', 'abandon'],
+    'End a live attempt without a verdict so a replacement can start.',
+    'idefactory attempt abandon <attemptId> --by <id> --reason "text" [--principal-provider <id> --principal-subject <id>] [--path dir]',
+    {
+      arguments: [ATTEMPT_ARG],
+      flags: [
+        { name: 'by', value: '<id>', required: true, description: 'Abandoning identity; must differ from the implementer. Same format as attempt identities.' },
+        { name: 'reason', value: '<text>', required: true, description: 'Why the attempt is abandoned. Stored with the attempt, not in events.' },
+        { name: 'principal-provider', value: '<id>', required: false, description: 'Under governance policy version 2, the verified principal provider.' },
+        { name: 'principal-subject', value: '<id>', required: false, description: 'Under governance policy version 2, the verified principal subject; must equal --by.' },
+        PATH_FLAG,
+      ],
+      examples: [
+        'idefactory attempt abandon 3f2c --by reviewer-2 --reason "security review cannot finish on this attempt"',
+      ],
+      notes: [
+        'Only a live attempt can be abandoned: planned, assigned, implementing, red-confirmed, verifying, security-checking, or awaiting-review. Rejected, accepted, and finalized attempts are refused.',
+        'Abandoned is final. Its evidence stays on the attempt file, and the work item is not changed. Start a new attempt to continue the work.',
+        'A reviewer lockout or the review retry cap refuses the command. Under policy version 2 --by must equal the verified principal subject.',
+      ],
+    },
+  ),
   leaf(['attempt', 'show'], 'Print the stored attempt as JSON.', 'idefactory attempt show <attemptId> [--path dir]', {
     effects: READ_ONLY,
     arguments: [ATTEMPT_ARG],
@@ -1118,12 +1141,12 @@ export const COMMANDS = [
     {
       arguments: [{ name: 'id', required: true, description: 'Lockout id.' }],
       flags: [
-        { name: 'resolver', value: '<id>', required: true, description: 'Id of the human resolving it.' },
+        { name: 'resolver', value: '<id>', required: true, description: 'Identity resolving it, other than the locked agent. Under policy version 2 it must be the verified principal subject. It is recorded as an identity, not verified as a person.' },
         { name: 'reason', value: '"text"', required: true, description: 'What changed.' },
         PATH_FLAG,
       ],
-      examples: ['idefactory lockout resolve <id> --resolver human-1 --reason "fixed"'],
-      notes: [`Identities: ${IDENTITY_FORMAT_TEXT}. The resolver must differ from the locked agent.`],
+      examples: ['idefactory lockout resolve <id> --resolver reviewer-2 --reason "fixed"'],
+      notes: [`Identities: ${IDENTITY_FORMAT_TEXT}. The resolver must differ from the locked agent. Under policy version 2 the verified principal must confirm the resolver.`],
     },
   ),
   leaf(
@@ -1179,6 +1202,10 @@ export const ATTEMPT_PRECONDITIONS = [
     text: 'Needs a stored failing red from "verify run --red". A red cannot be supplied in the transition payload.',
   },
   {
+    state: 'security-checking',
+    text: 'From verifying it is only for work that requires the security stage: securityProfile security-sensitive, or a security-patterned check. Other work goes from verifying to awaiting-review.',
+  },
+  {
     state: 'awaiting-review',
     text: 'Needs passing check evidence for every required check. Security-sensitive work cannot go straight from verifying; it goes through security-checking, whose exit needs verdict ACCEPT and a securityReviewerId that differs from the implementer.',
   },
@@ -1188,7 +1215,7 @@ export const ATTEMPT_PRECONDITIONS = [
   },
   {
     state: 'rejected',
-    text: 'From awaiting-review it needs a reviewerId. From security-checking it is only for security-stage work and needs verdict REJECT and a securityReviewerId that differs from the implementer.',
+    text: 'From awaiting-review it needs a reviewerId. From security-checking it needs verdict REJECT and a securityReviewerId that differs from the implementer.',
   },
 ];
 
@@ -1201,6 +1228,7 @@ const GATED_COMMANDS = {
   'red invalidate': 'red-invalidate',
   'attempt reopen': 'reopen-attempt',
   'attempt repoint': 'attempt-repoint',
+  'attempt abandon': 'abandon-attempt',
   'method review': 'method-review',
 };
 

@@ -171,7 +171,7 @@ export function summarize(values) {
   };
 }
 
-const TERMINAL_STATES = new Set(['finalized', 'rejected']);
+const TERMINAL_STATES = new Set(['finalized', 'rejected', 'abandoned']);
 
 function round(value) {
   return Math.round(value * 10000) / 10000;
@@ -283,7 +283,7 @@ export function describeAttempt(attempt) {
     tool: toolLabelOf(attempt),
     createdAt: stampOf(attempt.createdAt) ?? history[0]?.at ?? null,
     state,
-    status: state === 'finalized' ? 'finalized' : state === 'rejected' ? 'rejected' : 'open',
+    status: state === 'finalized' ? 'finalized' : state === 'rejected' || state === 'abandoned' ? state : 'open',
     history,
     historySkew,
     incomplete,
@@ -461,6 +461,7 @@ export function computeMetrics(records, { idleGapMinutes = DEFAULT_IDLE_GAP_MINU
       total: described.length,
       finalized: described.filter((attempt) => attempt.status === 'finalized').length,
       rejected: described.filter((attempt) => attempt.status === 'rejected').length,
+      abandoned: described.filter((attempt) => attempt.status === 'abandoned').length,
       open: described.filter((attempt) => attempt.status === 'open').length,
       incomplete: described.filter((attempt) => attempt.incomplete).length,
     },
@@ -691,7 +692,7 @@ function describeUsage(usage) {
 function renderGroup(group, range) {
   const lines = [];
   const { attempts, flow, quality, verification, friction, cost } = group;
-  lines.push(`Attempts: ${attempts.total} (finalized ${attempts.finalized}, rejected ${attempts.rejected}, open ${attempts.open}, incomplete ${attempts.incomplete})`);
+  lines.push(`Attempts: ${attempts.total} (finalized ${attempts.finalized}, rejected ${attempts.rejected}, abandoned ${attempts.abandoned}, open ${attempts.open}, incomplete ${attempts.incomplete})`);
   lines.push('Flow (elapsed and active time)');
   for (const row of flow.states) {
     lines.push(`  ${row.state}: elapsed ${asDuration(row.elapsed)}; active ${asDuration(row.active)}`);

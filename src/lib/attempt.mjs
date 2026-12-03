@@ -26,6 +26,9 @@ import {
   missingCheckReasons,
 } from './required-checks.mjs';
 
+/** Review rejections an attempt may take before the next one is refused with retry-cap. */
+export const REVIEW_REJECTION_CAP = 4;
+
 export const ATTEMPT_STATES = [
   'planned',
   'assigned',
@@ -36,6 +39,7 @@ export const ATTEMPT_STATES = [
   'awaiting-review',
   'accepted',
   'rejected',
+  'abandoned',
   'finalized',
   'finalize-failed',
 ];
@@ -50,6 +54,7 @@ export const TRANSITIONS = {
   'awaiting-review': ['accepted', 'rejected'],
   accepted: ['finalized', 'finalize-failed'],
   rejected: [],
+  abandoned: [],
   finalized: [],
   'finalize-failed': ['finalized'],
 };
@@ -99,7 +104,7 @@ export function getAttempt(project, attemptId) {
 }
 
 /** Attempt states a new attempt may replace. Every other state is live. */
-const REPLACEABLE_STATES = new Set(['rejected']);
+const REPLACEABLE_STATES = new Set(['rejected', 'abandoned']);
 
 /**
  * Counts of the evidence an attempt holds, in a fixed key order so digests over them are stable.
@@ -206,7 +211,7 @@ export function startAttempt(project, change, taskId, {
   const historyEntry = {
     previousAttemptId: current ? current.id : null,
     attemptId,
-    cause: current ? 'after-rejection' : 'first',
+    cause: current ? (current.state === 'abandoned' ? 'after-abandon' : 'after-rejection') : 'first',
     at,
   };
   updateWorkItem(project, change, taskId, {
@@ -236,7 +241,7 @@ export const SUPPLIED_EVIDENCE_TYPES = {
 export function reviewRejectionAtCap(attempt, nextState) {
   if (nextState !== 'rejected') return false;
   if (attempt.state !== 'awaiting-review' && attempt.state !== 'security-checking') return false;
-  return ((attempt.evidence?.retryCounts || {})[retryKey('review-rejection')] || 0) + 1 >= 4;
+  return ((attempt.evidence?.retryCounts || {})[retryKey('review-rejection')] || 0) + 1 >= REVIEW_REJECTION_CAP;
 }
 
 /**
@@ -250,7 +255,8 @@ export function checkTransition(project, attemptId, nextState, { evidence = {}, 
   if (!attempt) throw new Error(`Attempt not found: ${attemptId}`);
   const allowed = TRANSITIONS[attempt.state] || [];
   if (!allowed.includes(nextState)) {
-    throw new Error(`Illegal transition ${attempt.state} → ${nextState}`);
+    const hint = nextState === 'abandoned' ? '; use idefactory attempt abandon' : '';
+    throw new Error(`Illegal transition ${attempt.state} → ${nextState}${hint}`);
   }
   // Reject check-result payloads before any mutation so the attempt file stays unchanged.
   rejectCallerSuppliedCheckResults(evidence);
@@ -271,7 +277,7 @@ export function transitionAttempt(project, attemptId, nextState, {
     const counts = { ...(attempt.evidence.retryCounts || {}) };
     counts[key] = (counts[key] || 0) + 1;
     attempt.evidence.retryCounts = counts;
-    if (counts[key] >= 4) {
+    if (counts[key] >= REVIEW_REJECTION_CAP) {
       attempt.updatedAt = new Date().toISOString();
       writeText(attemptPath(project, attemptId), JSON.stringify(attempt, null, 2));
       throw new Error('retry-cap: review rejection refused');
@@ -395,6 +401,12 @@ function rejectCallerSuppliedCheckResults(evidence) {
 }
 
 function validateEvidence(project, attempt, nextState, evidence) {
+  if (nextState === 'security-checking' && attempt.state === 'verifying') {
+    const item = getWorkItem(project, attempt.change, attempt.taskId);
+    if (!requiresSecurityStage(item)) {
+      throw new Error('only security-stage work can transition verifying → security-checking');
+    }
+  }
   if (nextState === 'red-confirmed') {
     if (!hasAnyFailingRed(attempt)) {
       throw new Error(
@@ -437,12 +449,6 @@ function validateEvidence(project, attempt, nextState, evidence) {
     }
   }
   if (nextState === 'rejected' && attempt.state === 'security-checking') {
-    const item = getWorkItem(project, attempt.change, attempt.taskId);
-    if (!requiresSecurityStage(item)) {
-      throw new Error(
-        'only security-stage work can transition security-checking → rejected',
-      );
-    }
     assertSecurityReviewerVerdict(attempt, evidence, 'REJECT');
   }
   if (nextState === 'accepted') {
