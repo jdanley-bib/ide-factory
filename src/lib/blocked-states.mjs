@@ -107,7 +107,7 @@ export const BLOCKED_TABLE = {
     message: 'The attempt was rejected.',
     options: [
       option('resolve-lockout', ['lockout', 'resolve'], 'idefactory lockout resolve <id> --resolver <id> --reason "<what changed>"', 'an identity other than the locked agent\'s', true, (ctx) => ctx.lockoutActive === true),
-      option('start-new-attempt', ['attempt', 'start'], 'idefactory attempt start {change} {task}', 'a rejected attempt and no active lockout', true, (ctx) => hasItem(ctx) && attemptIs('rejected')(ctx) && ctx.lockoutActive !== true),
+      option('start-new-attempt', ['attempt', 'start'], 'idefactory attempt start {change} {task}', 'a rejected or abandoned attempt and no active lockout', true, (ctx) => hasItem(ctx) && attemptIs('rejected', 'abandoned')(ctx) && ctx.lockoutActive !== true),
       SHOW_REQUIREMENTS,
     ],
   },
@@ -402,7 +402,8 @@ export function buildBlockedReport(project, input) {
       options,
     };
   const actor = usable ? usable.authority.actor : 'human';
-  const message = code === 'unclassified' && input.message ? input.message : (input.message || row.message);
+  const stateMessage = code === 'attempt-rejected' && attempt?.state === 'abandoned' ? 'The attempt was abandoned.' : null;
+  const message = code === 'unclassified' && input.message ? input.message : (input.message || stateMessage || row.message);
   const report = {
     schemaVersion: BLOCKED_SCHEMA_VERSION,
     change: ctx.change || null,

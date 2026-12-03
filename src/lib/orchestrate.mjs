@@ -289,7 +289,7 @@ function runFactoryCore(project, env, {
     }
     focus.attemptId = attempt.id;
 
-    if (attempt.state === 'rejected') {
+    if (attempt.state === 'rejected' || attempt.state === 'abandoned') {
       return {
         code: EXIT_ERROR,
         text: renderStop('rejected', attempt, item),

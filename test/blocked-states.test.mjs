@@ -135,6 +135,27 @@ test('actors follow who holds the authority', async () => {
   }
 });
 
+test('a rejected or abandoned attempt stops by its state and offers a replacement only without a lockout', async () => {
+  const dir = tempProject();
+  try {
+    ok(await idefactory(dir, ['init']));
+    const attemptOf = (state) => ({ id: 'a1', change: 'demo', taskId: '1.1', state });
+    const abandoned = buildBlockedReport(dir, { code: 'attempt-rejected', attempt: attemptOf('abandoned') });
+    assert.equal(abandoned.invariant.code, 'attempt-rejected');
+    assert.equal(abandoned.invariant.message, 'The attempt was abandoned.');
+    assert.equal(abandoned.recovery.options.find((entry) => entry.id === 'start-new-attempt').supported, true);
+
+    ok(await idefactory(dir, ['lockout', 'create', '--agent', 'engineer-1', '--reviewer', 'reviewer-2', '--reason', 'failed review']));
+    for (const state of ['rejected', 'abandoned']) {
+      const locked = buildBlockedReport(dir, { code: 'attempt-rejected', attempt: attemptOf(state) });
+      assert.equal(locked.recovery.options.find((entry) => entry.id === 'start-new-attempt').supported, false, state);
+      assert.equal(locked.recovery.options.find((entry) => entry.id === 'resolve-lockout').supported, true, state);
+    }
+  } finally {
+    cleanup(dir);
+  }
+});
+
 test('a vacuous red offers the already-satisfied proposal first, and each proposal names the states it accepts', async () => {
   const dir = tempProject();
   try {
