@@ -35,7 +35,7 @@ import { classifyCheckOutcome, isRequiredTestKind, retryKey } from './red-eviden
 import { describeException, listAttemptExceptions } from './red-exceptions.mjs';
 import { describeReopens } from './attempt-reopen.mjs';
 import { describeAttemptMethod, describeCoverage, describeMethod } from './red-method.mjs';
-import { humanGateAllows } from './risk-gates.mjs';
+import { humanGateAllows, requiresSecurityStage } from './risk-gates.mjs';
 import { describeProblems, missingChecks, resolveRequirements } from './required-checks.mjs';
 import {
   gitSnapshot,
@@ -589,9 +589,7 @@ function stageForState(state, item, { project, attempt } = {}) {
           };
         }
       }
-      const needsSecurity = (item.factory?.securityProfile === 'security-sensitive')
-        || (item.factory?.checks || []).some((check) => /security|sast|threat|secret|audit/i.test(check));
-      if (needsSecurity) {
+      if (requiresSecurityStage(item)) {
         return {
           needsAgent: true,
           role: 'security-reviewer',
