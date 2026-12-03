@@ -193,7 +193,7 @@ When `run`, `next`, `complete`, `attempt transition`, or `sync-tasks` stops with
 
 `idefactory insights [--change <name>] [--since <iso>] [--tool <id>] [--by <week|change|tool>] [--json]` reports how long factory work took, how often it retried, where time went, and what a run cost. It reads the attempt files, the control event log, and the run sessions, asks for no input, and writes no file and no event. Flow gives the median and 90th percentile of elapsed and of active time in each attempt state and from planned to finalized; active time leaves out gaps longer than the idle-gap limit (30 minutes, or `insights.idleGapMinutes` in `.factory/config.json`) and always counts verification run time. Quality gives attempts per task, the review rejection share, the first-pass verification share, and the time from the failing test to the first passing verification. Verification gives runs, failed runs, and wall time. Friction gives stops by invariant code and by session stop reason, red exceptions, invalidations, lockouts, repoints, reopens, failures with no blocked-state code by command name, and the human-intervention counts that `idefactory autonomy report` gives for the same range. Cost gives agent steps and completed tasks per run session; tokens read as not observable unless a session recorded host usage. A 90th percentile is withheld below five samples. `--by week|change|tool` groups every metric, and records made before the tool label existed count as `unknown`. The report holds codes, ids, names, times, durations, and counts only, and covers what the factory recorded, not time spent in an IDE chat.
 
-A reviewer rejection records an immutable lockout. `run` and `complete` stop while one is active. Resolve it with a resolver who is not the locked agent. Repeating the same resolution is safe. A conflicting resolution fails.
+A reviewer rejection records an immutable lockout. `run` and `complete` stop while one is active. Resolve it with any identity other than the locked agent. Under governance policy version 2 that identity must be a verified principal. The factory does not verify that the resolver is a person, so the record names an identity. Repeating the same resolution is safe. A conflicting resolution fails.
 
 ```bash
 idefactory lockout create --agent <implementer-id> --reviewer reviewer --reason "what failed"
@@ -343,6 +343,10 @@ flowchart TD
   lease -->|yes| write
 ```
 
+### Abandoning a live attempt
+
+`idefactory attempt abandon <attemptId> --by <id> --reason "text"` concludes a live attempt that cannot be rejected, so a replacement can start with `attempt start`. The live states are planned, assigned, implementing, red-confirmed, verifying, security-checking, and awaiting-review. `--by` must differ from the implementer, and under governance policy version 2 it must equal the verified principal subject. The abandon keeps every evidence record, grants no verdict, and is refused under an active lockout, under HALT, and at the review retry cap. The replacement records cause `after-abandon`. The authority table marks abandon `independent`, so it is not a human-only action.
+
 ## Commands
 
 | Command | What it does |
@@ -357,14 +361,14 @@ flowchart TD
 | `idefactory sync-tasks <change>` | Create work items from unchecked OpenSpec boxes |
 | `idefactory next` | Print one role-scoped work packet. Does not launch a model |
 | `idefactory run` | Resume the persisted run and print the next request or stop reason |
-| `idefactory attempt …` | Start, transition, reopen, or show an execution attempt |
+| `idefactory attempt …` | Start, transition, reopen, abandon, or show an execution attempt |
 | `idefactory verify run` | Run a registered check and store CLI evidence |
 | `idefactory verify status` | Report each required check as valid, stale, missing, failed, or untrusted. Read-only |
 | `idefactory red reuse` / `waive` | Record an audited red exception for a verification-only retry. Does not write a red |
 | `idefactory red list` | List every recorded red with its digest and what satisfies red. Read-only |
 | `idefactory complete` | Journal the finalization and mark an accepted attempt done |
 | `idefactory approve` / `reject` | Record a human decision. Does not publish or spend |
-| `idefactory lockout` | Create or resolve a reviewer lockout |
+| `idefactory lockout` | Create a reviewer lockout, or resolve one with an identity other than the locked agent |
 | `idefactory halt` / `resume` | Set or clear the kill switch |
 | `idefactory reflect run` / `list` / `preview` / `decline` | Find recurring friction in the factory's own records and keep it as local findings. `list` and `preview` are read-only |
 | `idefactory reflect share on` / `off` / `status` | Set or report whether this project shares reflection reports |
