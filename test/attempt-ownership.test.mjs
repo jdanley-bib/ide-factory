@@ -193,6 +193,46 @@ test('a rejected attempt is replaced and the history records why', async () => {
   }
 });
 
+test('an abandoned attempt with evidence is replaced and its file is unchanged', async () => {
+  const dir = tempProject();
+  try {
+    await seed(dir);
+    const first = JSON.parse(ok(await start(dir)).out);
+    rewriteAttempt(dir, first.id, (attempt) => ({
+      ...attempt,
+      state: 'abandoned',
+      evidence: { ...attempt.evidence, method: { choice: 'no-red' } },
+    }));
+    const original = fs.readFileSync(attemptPath(dir, first.id), 'utf8');
+    const second = JSON.parse(ok(await start(dir)).out);
+    assert.notEqual(second.id, first.id);
+    const item = getWorkItem(dir, 'demo', '1.1');
+    assert.equal(item.attemptId, second.id);
+    const last = item.attemptHistory.at(-1);
+    assert.equal(last.cause, 'after-abandon');
+    assert.equal(last.previousAttemptId, first.id);
+    assert.equal(last.attemptId, second.id);
+    assert.equal(fs.readFileSync(attemptPath(dir, first.id), 'utf8'), original);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('attempt transition to abandoned is refused, names attempt abandon, and writes nothing', async () => {
+  const dir = tempProject();
+  try {
+    await seed(dir);
+    const first = JSON.parse(ok(await start(dir)).out);
+    const before = snapshot(dir);
+    const result = await idefactory(dir, ['attempt', 'transition', first.id, 'abandoned']);
+    assert.notEqual(result.code, 0);
+    assert.match(result.err, /Illegal transition assigned → abandoned; use idefactory attempt abandon/);
+    assert.deepEqual(snapshot(dir), before);
+  } finally {
+    cleanup(dir);
+  }
+});
+
 test('attempt history survives a later work item update', async () => {
   const dir = tempProject();
   try {

@@ -232,6 +232,13 @@ test('transition help states the entry preconditions', async () => {
   assert.match(out, /accepted: Needs a reviewerId/);
 });
 
+test('transition help lists abandoned as final and no state moves to it', async () => {
+  const { out } = await cli(['help', 'attempt', 'transition']);
+  assert.match(out, /^\s+abandoned\s+->\s+\(final\)$/m);
+  const targets = out.split('\n').filter((line) => /\s->\s/.test(line) && !/\(final\)/.test(line));
+  for (const line of targets) assert.doesNotMatch(line.split('->')[1], /abandoned/, line);
+});
+
 test('transition help states the security-stage entry and REJECT rule', async () => {
   const { out } = await cli(['help', 'attempt', 'transition']);
   assert.match(out, /security-checking: From verifying it is only for work that requires the security stage/);

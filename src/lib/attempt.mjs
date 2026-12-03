@@ -36,6 +36,7 @@ export const ATTEMPT_STATES = [
   'awaiting-review',
   'accepted',
   'rejected',
+  'abandoned',
   'finalized',
   'finalize-failed',
 ];
@@ -50,6 +51,7 @@ export const TRANSITIONS = {
   'awaiting-review': ['accepted', 'rejected'],
   accepted: ['finalized', 'finalize-failed'],
   rejected: [],
+  abandoned: [],
   finalized: [],
   'finalize-failed': ['finalized'],
 };
@@ -99,7 +101,7 @@ export function getAttempt(project, attemptId) {
 }
 
 /** Attempt states a new attempt may replace. Every other state is live. */
-const REPLACEABLE_STATES = new Set(['rejected']);
+const REPLACEABLE_STATES = new Set(['rejected', 'abandoned']);
 
 /**
  * Counts of the evidence an attempt holds, in a fixed key order so digests over them are stable.
@@ -206,7 +208,7 @@ export function startAttempt(project, change, taskId, {
   const historyEntry = {
     previousAttemptId: current ? current.id : null,
     attemptId,
-    cause: current ? 'after-rejection' : 'first',
+    cause: current ? (current.state === 'abandoned' ? 'after-abandon' : 'after-rejection') : 'first',
     at,
   };
   updateWorkItem(project, change, taskId, {
@@ -250,7 +252,8 @@ export function checkTransition(project, attemptId, nextState, { evidence = {}, 
   if (!attempt) throw new Error(`Attempt not found: ${attemptId}`);
   const allowed = TRANSITIONS[attempt.state] || [];
   if (!allowed.includes(nextState)) {
-    throw new Error(`Illegal transition ${attempt.state} → ${nextState}`);
+    const hint = nextState === 'abandoned' ? '; use idefactory attempt abandon' : '';
+    throw new Error(`Illegal transition ${attempt.state} → ${nextState}${hint}`);
   }
   // Reject check-result payloads before any mutation so the attempt file stays unchanged.
   rejectCallerSuppliedCheckResults(evidence);
