@@ -252,12 +252,6 @@ export function checkTransition(project, attemptId, nextState, { evidence = {}, 
   if (!allowed.includes(nextState)) {
     throw new Error(`Illegal transition ${attempt.state} → ${nextState}`);
   }
-  if (nextState === 'security-checking' && attempt.state === 'verifying') {
-    const item = getWorkItem(project, attempt.change, attempt.taskId);
-    if (!requiresSecurityStage(item)) {
-      throw new Error('only security-stage work can transition verifying → security-checking');
-    }
-  }
   // Reject check-result payloads before any mutation so the attempt file stays unchanged.
   rejectCallerSuppliedCheckResults(evidence);
   if (supplied) assertSuppliedEvidence(attempt, nextState, evidence);
@@ -401,6 +395,12 @@ function rejectCallerSuppliedCheckResults(evidence) {
 }
 
 function validateEvidence(project, attempt, nextState, evidence) {
+  if (nextState === 'security-checking' && attempt.state === 'verifying') {
+    const item = getWorkItem(project, attempt.change, attempt.taskId);
+    if (!requiresSecurityStage(item)) {
+      throw new Error('only security-stage work can transition verifying → security-checking');
+    }
+  }
   if (nextState === 'red-confirmed') {
     if (!hasAnyFailingRed(attempt)) {
       throw new Error(
