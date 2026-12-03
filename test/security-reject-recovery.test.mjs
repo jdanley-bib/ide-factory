@@ -177,6 +177,57 @@ test('REJECT succeeds when the work item can no longer be found', async () => {
   }
 });
 
+test('security-checking entry is allowed for security-sensitive work', async () => {
+  const dir = tempProject();
+  try {
+    await seedChange(dir);
+    const attemptId = await startAttempt(dir);
+    await reachVerifying(dir, attemptId, ['unit']);
+
+    const entered = await transition(dir, attemptId, 'security-checking');
+    assert.equal(entered.code, 0, entered.err + entered.out);
+    assert.equal(getAttempt(dir, attemptId).state, 'security-checking');
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('security-checking entry is refused when the work item cannot be found', async () => {
+  const dir = tempProject();
+  try {
+    await seedChange(dir);
+    const attemptId = await startAttempt(dir);
+    await reachVerifying(dir, attemptId, ['unit']);
+    removeWorkItemFile(dir, 'demo', '1.1');
+
+    const entered = await transition(dir, attemptId, 'security-checking');
+    assert.notEqual(entered.code, 0);
+    assert.equal(getAttempt(dir, attemptId).state, 'verifying');
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('REJECT is refused without a verdict, without a reviewer, or from the implementer', async () => {
+  const cases = [
+    { verdict: 'REJECT', securityReviewerId: SECURITY_REVIEWER, label: 'no verdict', omit: 'verdict' },
+    { verdict: 'REJECT', label: 'no reviewer', omit: 'securityReviewerId' },
+    { verdict: 'REJECT', securityReviewerId: IMPLEMENTER, label: 'implementer as reviewer' },
+  ];
+  for (const { label, omit, ...evidence } of cases) {
+    const dir = tempProject();
+    try {
+      const attemptId = await reachSecurityChecking(dir);
+      if (omit) delete evidence[omit];
+      const rejected = await transition(dir, attemptId, 'rejected', evidence);
+      assert.notEqual(rejected.code, 0, label);
+      assert.equal(getAttempt(dir, attemptId).state, 'security-checking', label);
+    } finally {
+      cleanup(dir);
+    }
+  }
+});
+
 test('security-checking entry is refused for work that does not require the stage', async () => {
   const dir = tempProject();
   try {
