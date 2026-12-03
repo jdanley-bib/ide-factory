@@ -222,6 +222,41 @@ test('quality metrics count rework and the rejection share', () => {
   assert.deepEqual(quality.reviewRejection, { count: 1, of: 3, share: 0.3333 });
 });
 
+test('an abandoned attempt is terminal, counted apart from open, and not a rejection without a stored REJECT', () => {
+  const finalized = attemptRecord({ id: 'f', steps: FINAL(10), review: { verdict: 'ACCEPT', reviewerId: 'reviewer-2' } });
+  const rejected = attemptRecord({
+    id: 'r',
+    steps: [['planned', 0], ['assigned', 0], ['implementing', 1], ['awaiting-review', 3], ['rejected', 4]],
+    review: { verdict: 'REJECT', reviewerId: 'reviewer-2' },
+  });
+  const abandoned = attemptRecord({
+    id: 'a',
+    taskId: '1.2',
+    steps: [['planned', 0], ['assigned', 0], ['implementing', 1], ['security-checking', 3], ['abandoned', 5]],
+  });
+  const open = attemptRecord({ id: 'o', taskId: '1.3', steps: [['planned', 0], ['assigned', 1]] });
+  const { attempts, quality, flow } = metricsOf([finalized, rejected, abandoned, open]);
+  assert.equal(attempts.total, 4);
+  assert.equal(attempts.abandoned, 1);
+  assert.equal(attempts.open, 1);
+  assert.equal(attempts.rejected, 1);
+  assert.equal(flow.states.find((row) => row.state === 'abandoned'), undefined);
+  assert.equal(quality.reviewRejection.count, 1);
+  assert.equal(quality.reviewRejection.of, 2);
+});
+
+test('an abandoned attempt that stored a security REJECT still counts as a rejection', () => {
+  const abandoned = attemptRecord({
+    id: 'a',
+    steps: [['planned', 0], ['assigned', 0], ['implementing', 1], ['security-checking', 3], ['abandoned', 5]],
+    securityReview: { verdict: 'REJECT', reviewerId: 'security-reviewer-1' },
+  });
+  const { attempts, quality } = metricsOf([abandoned]);
+  assert.equal(attempts.abandoned, 1);
+  assert.equal(quality.reviewRejection.count, 1);
+  assert.equal(quality.reviewRejection.of, 1);
+});
+
 test('first-pass verification is 6 of 10 when four attempts failed first', () => {
   const retried = Array.from({ length: 4 }, (_, index) => attemptRecord({
     id: `r${index}`,
