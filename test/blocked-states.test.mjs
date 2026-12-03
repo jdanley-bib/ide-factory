@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { getAttempt } from '../src/lib/attempt.mjs';
+import { REVIEW_REJECTION_CAP, getAttempt } from '../src/lib/attempt.mjs';
 import { AUTHORITY } from '../src/lib/authority.mjs';
 import {
   BLOCKED_CODES,
@@ -13,6 +13,7 @@ import {
   nextLine,
   resolveClearedRecords,
 } from '../src/lib/blocked-states.mjs';
+import { retryKey } from '../src/lib/red-evidence.mjs';
 import { renderWorkPacket } from '../src/lib/queue.mjs';
 import { standingDecisions } from '../src/lib/standing-decisions.mjs';
 import { getWorkItem } from '../src/lib/work.mjs';
@@ -151,6 +152,36 @@ test('a rejected or abandoned attempt stops by its state and offers a replacemen
       assert.equal(locked.recovery.options.find((entry) => entry.id === 'start-new-attempt').supported, false, state);
       assert.equal(locked.recovery.options.find((entry) => entry.id === 'resolve-lockout').supported, true, state);
     }
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('a live attempt stop offers abandon after continue, and only while it is live, unlocked, unhalted, and under the retry cap', async () => {
+  const dir = tempProject();
+  try {
+    ok(await idefactory(dir, ['init']));
+    const attemptOf = (state, evidence = {}) => ({ id: 'a1', change: 'demo', taskId: '1.1', state, evidence });
+    const abandonOf = (report) => report.recovery.options.find((entry) => entry.id === 'abandon-attempt');
+    const live = buildBlockedReport(dir, { code: 'attempt-active', attempt: attemptOf('implementing') });
+    assert.deepEqual(live.recovery.options.map((entry) => entry.id), ['continue-attempt', 'abandon-attempt']);
+    assert.equal(abandonOf(live).supported, true);
+    assert.equal(abandonOf(live).command, 'idefactory attempt abandon a1 --by <id> --reason "<text>"');
+    assert.equal(abandonOf(live).authority.level, 'independent');
+    assert.equal(live.recovery.options[0].id, 'continue-attempt');
+
+    for (const state of ['rejected', 'accepted', 'finalized']) {
+      assert.equal(abandonOf(buildBlockedReport(dir, { code: 'attempt-active', attempt: attemptOf(state) })).supported, false, state);
+    }
+    const capped = { review: 1, retryCounts: { [retryKey('review-rejection')]: REVIEW_REJECTION_CAP } };
+    assert.equal(abandonOf(buildBlockedReport(dir, { code: 'attempt-active', attempt: attemptOf('awaiting-review', capped) })).supported, false);
+
+    fs.writeFileSync(path.join(dir, 'HALT'), '');
+    assert.equal(abandonOf(buildBlockedReport(dir, { code: 'attempt-active', attempt: attemptOf('implementing') })).supported, false);
+    fs.rmSync(path.join(dir, 'HALT'));
+
+    ok(await idefactory(dir, ['lockout', 'create', '--agent', 'engineer-1', '--reviewer', 'reviewer-2', '--reason', 'failed review']));
+    assert.equal(abandonOf(buildBlockedReport(dir, { code: 'attempt-active', attempt: attemptOf('implementing') })).supported, false);
   } finally {
     cleanup(dir);
   }

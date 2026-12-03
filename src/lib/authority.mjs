@@ -7,7 +7,7 @@ export const ENFORCEMENTS = Object.freeze(['none', 'identity', 'principal']);
 export const HUMAN_EXPECTATION = 'the factory expects a person and cannot verify one';
 
 /** Gates in the table that no blocked-state row uses yet. */
-export const RESERVED_GATES = Object.freeze(['attempt-repoint', 'method-review', 'red-invalidate', 'abandon-attempt']);
+export const RESERVED_GATES = Object.freeze(['attempt-repoint', 'method-review', 'red-invalidate']);
 
 function gate(level, enforcement, why, extra = {}) {
   return Object.freeze({ level, enforcement, why, ...extra });

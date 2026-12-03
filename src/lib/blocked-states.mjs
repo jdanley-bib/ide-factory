@@ -1,12 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { TRANSITIONS, getAttempt } from './attempt.mjs';
+import { REVIEW_REJECTION_CAP, TRANSITIONS, getAttempt } from './attempt.mjs';
+import { ABANDONABLE_STATES } from './attempt-abandon.mjs';
 import { openReopen } from './attempt-reopen.mjs';
 import { ACTORS, BlockedError, HALT_MESSAGE, INVALID_EVIDENCE_INPUT, RETRY_CLASSES } from './blocked-error.mjs';
 import { findEntry } from './command-help.mjs';
 import { appendControlEvent, readControlEvents } from './event-log.mjs';
 import { hasActiveLockout } from './govern.mjs';
 import { halted, readText, writeText } from './layout.mjs';
+import { retryKey } from './red-evidence.mjs';
 import { AUTHORITY, HUMAN_EXPECTATION, describeGate } from './authority.mjs';
 import { authorizes } from './risk-gates.mjs';
 import { verifyStatus } from './verification-status.mjs';
@@ -24,6 +26,16 @@ function option(id, key, command, requires, resolves, when = () => true) {
 const attemptIs = (...states) => (ctx) => Boolean(ctx.attempt) && states.includes(ctx.attempt.state);
 const hasItem = (ctx) => Boolean(ctx.change && ctx.task);
 const hasAttempt = (ctx) => Boolean(ctx.attempt);
+const reviewRetriesBelowCap = (attempt) => ((attempt?.evidence?.retryCounts || {})[retryKey('review-rejection')] || 0) < REVIEW_REJECTION_CAP;
+const ABANDON_ATTEMPT = option(
+  'abandon-attempt', ['attempt', 'abandon'],
+  'idefactory attempt abandon {attemptId} --by <id> --reason "<text>"',
+  'a live attempt, no reviewer lockout, no HALT, and the review retry cap not reached; an identity other than the implementer\'s', true,
+  (ctx) => attemptIs(...ABANDONABLE_STATES)(ctx)
+    && ctx.lockoutActive !== true
+    && !(ctx.project && halted(ctx.project))
+    && reviewRetriesBelowCap(ctx.attempt),
+);
 const PROPOSAL_STATES = ['planned', 'assigned', 'implementing'];
 const proposable = attemptIs(...PROPOSAL_STATES);
 const reopenedForMethod = (ctx) => attemptIs('awaiting-review')(ctx) && Boolean(openReopen(ctx.attempt));
@@ -82,6 +94,7 @@ export const BLOCKED_TABLE = {
     message: 'The work item\'s current attempt is live and has recorded evidence. Starting another attempt would orphan that evidence.',
     options: [
       option('continue-attempt', ['next'], 'idefactory next --change {change}', 'the named attempt is still the current attempt for its work item', true, hasAttempt),
+      ABANDON_ATTEMPT,
     ],
   },
   'approval-missing': {
