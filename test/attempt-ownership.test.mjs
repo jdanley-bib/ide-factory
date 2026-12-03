@@ -323,6 +323,24 @@ test('repoint apply refuses a stale digest, missing decision fields, and writes 
   }
 });
 
+test('repoint refuses an abandoned target and writes nothing', async () => {
+  const dir = tempProject();
+  try {
+    await seed(dir);
+    const first = JSON.parse(ok(await start(dir)).out);
+    rewriteAttempt(dir, first.id, { state: 'abandoned' });
+    const second = JSON.parse(ok(await start(dir)).out);
+    assert.notEqual(second.id, first.id);
+    const before = snapshot(dir);
+    const result = await idefactory(dir, ['attempt', 'repoint', 'demo', '1.1', '--attempt', first.id]);
+    assert.notEqual(result.code, 0);
+    assert.match(result.err, new RegExp(`Attempt ${first.id} is abandoned; start a new attempt`));
+    assert.deepEqual(snapshot(dir), before);
+  } finally {
+    cleanup(dir);
+  }
+});
+
 test('repoint over an attempt with evidence refuses the implementer as decider', async () => {
   const dir = tempProject();
   try {
