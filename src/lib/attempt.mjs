@@ -26,6 +26,9 @@ import {
   missingCheckReasons,
 } from './required-checks.mjs';
 
+/** Review rejections an attempt may take before the next one is refused with retry-cap. */
+export const REVIEW_REJECTION_CAP = 4;
+
 export const ATTEMPT_STATES = [
   'planned',
   'assigned',
@@ -238,7 +241,7 @@ export const SUPPLIED_EVIDENCE_TYPES = {
 export function reviewRejectionAtCap(attempt, nextState) {
   if (nextState !== 'rejected') return false;
   if (attempt.state !== 'awaiting-review' && attempt.state !== 'security-checking') return false;
-  return ((attempt.evidence?.retryCounts || {})[retryKey('review-rejection')] || 0) + 1 >= 4;
+  return ((attempt.evidence?.retryCounts || {})[retryKey('review-rejection')] || 0) + 1 >= REVIEW_REJECTION_CAP;
 }
 
 /**
@@ -274,7 +277,7 @@ export function transitionAttempt(project, attemptId, nextState, {
     const counts = { ...(attempt.evidence.retryCounts || {}) };
     counts[key] = (counts[key] || 0) + 1;
     attempt.evidence.retryCounts = counts;
-    if (counts[key] >= 4) {
+    if (counts[key] >= REVIEW_REJECTION_CAP) {
       attempt.updatedAt = new Date().toISOString();
       writeText(attemptPath(project, attemptId), JSON.stringify(attempt, null, 2));
       throw new Error('retry-cap: review rejection refused');
