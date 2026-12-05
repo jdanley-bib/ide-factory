@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
+import { digest } from '../src/lib/adapters.mjs';
 import { validateCheckRegistry } from '../src/lib/verification-evidence.mjs';
 import { currentRendering, legacyRelease } from './adapter-helpers.mjs';
 import { cleanup, idefactory, repoRoot, tempProject } from './helpers.mjs';
@@ -588,4 +589,50 @@ test('the cli profile is unit only in the shipped template and in this repositor
   const repo = JSON.parse(fs.readFileSync(path.join(repoRoot, '.factory/profiles.json'), 'utf8'));
   assert.deepEqual(template.cli, expected);
   assert.deepEqual(repo.cli, expected);
+});
+
+test('init writes governance through the adapter manifest and records its digest', async () => {
+  const dir = tempProject();
+  try {
+    assert.equal((await idefactory(dir, ['init', '--tools', 'grok-build'])).code, 0);
+    const template = fs.readFileSync(path.join(repoRoot, 'templates/factory/governance.md'), 'utf8');
+    assert.equal(read(dir, '.factory/governance.md'), template);
+    const manifest = JSON.parse(read(dir, '.factory/adapters.json'));
+    assert.equal(manifest.files['.factory/governance.md'].digest, digest(template));
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('init with an empty tool selection still writes governance', async () => {
+  const dir = tempProject();
+  try {
+    assert.equal((await idefactory(dir, ['init', '--tools', 'none'])).code, 0);
+    assert.equal(fs.existsSync(path.join(dir, '.factory/governance.md')), true);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('init --dry-run lists governance and writes nothing', async () => {
+  const dir = tempProject();
+  try {
+    const result = await idefactory(dir, ['init', '--dry-run']);
+    assert.equal(result.code, 0, result.err);
+    assert.match(result.out, /\.factory\/governance\.md/);
+    assert.deepEqual(fs.readdirSync(dir), []);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('doctor finds governance after init', async () => {
+  const dir = tempProject();
+  try {
+    assert.equal((await idefactory(dir, ['init', '--tools', 'grok-build'])).code, 0);
+    const result = await idefactory(dir, ['doctor']);
+    assert.doesNotMatch(result.out, /governance\.md.*missing|missing.*governance\.md/);
+  } finally {
+    cleanup(dir);
+  }
 });

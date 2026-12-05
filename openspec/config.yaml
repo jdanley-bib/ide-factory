@@ -13,6 +13,7 @@ context: |
 rules:
   proposal:
     - State what is out of scope
+    - A proposal that adds a gate, check, or lockout states the observed friction or outcome it serves and the cost it adds, under a `## Outcome and cost` section. A proposal that adds none says so in one line under that heading.
   tasks:
     - Each checkbox must say how to verify it
     - Do not add a task that launches a model or researches the web for ideas

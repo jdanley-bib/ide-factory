@@ -3,7 +3,7 @@
 Operational baseline for the IDE factory. Agents may read this file. Prefer append-only updates to decisions and histories.
 
 1. **Human-authored scope.** The human authors OpenSpec changes. The factory does not invent product scope.
-2. **IDE models only.** he IDE session the human opened is the only model budget.
+2. **IDE models only.** The IDE session the human opened is the only model budget.
 3. **Authorize before external effects.** Approvable actions are `accept`, `complete`, `publish`, `deploy`, `spend`, and `account`. `accept` and `complete` are gates bound to a task and a clean source revision, and a profile `humanGate` of false waives them. `publish`, `deploy`, `spend`, and `account` are external effects bound to a change and a `--target`, and no profile waives them. Before a step with an external effect, run `idefactory authorize --change <name> --action <action> --target <name>`. Continue when it reports `authorized: true`. Stop and report the `reason` when it reports false. A human records authority with `idefactory approve`, either per task or as a standing authorization (`--standing`, policy version 2, capped by `governance.standingMaxHours`), and can end it with `idefactory revoke`. Do not ask whether to proceed when `authorize` already says yes.
 4. **Honest verification.** Do not claim a check passed unless you ran it and it passed. A skipped check is not a pass.
 5. **Append-only memory.** Do not truncate `.factory/decisions.md` or agent histories. Append.

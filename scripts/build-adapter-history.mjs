@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { INSTRUCTION_FILES, digest } from '../src/lib/adapters.mjs';
+import { GOVERNANCE_PATH, INSTRUCTION_FILES, digest } from '../src/lib/adapters.mjs';
 import { SECTION_END, SECTION_START } from '../src/lib/layout.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -85,7 +85,7 @@ function sectionBlock(text) {
 function collect(project) {
   const found = new Map();
   for (const rel of walk(project)) {
-    if (!INSTRUCTION_FILES.includes(rel) && !ADAPTER_ROOTS.some((root) => rel.startsWith(root))) continue;
+    if (rel !== GOVERNANCE_PATH && !INSTRUCTION_FILES.includes(rel) && !ADAPTER_ROOTS.some((root) => rel.startsWith(root))) continue;
     if (rel.startsWith('.github/workflows/')) continue;
     const text = fs.readFileSync(path.join(project, rel), 'utf8');
     if (INSTRUCTION_FILES.includes(rel)) {

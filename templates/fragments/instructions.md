@@ -8,3 +8,4 @@ This project uses the IDE-native factory. Team memory is `.factory/`. The human 
 - Commands: `/factory-status`, `/factory-plan`, `/factory-build`, `/factory-run`, `/factory-full`, `/factory-review`
 - Read `.factory/governance.md` for the operational baseline.
 - Append to `.factory/decisions.md` and agent histories. Do not truncate them.
+- Gate freeze: do not add a gate, check, or lockout without a statement, in the proposal that adds it, of the observed friction or outcome it serves and the cost it adds, under `## Outcome and cost`. Existing gates stay as they are.

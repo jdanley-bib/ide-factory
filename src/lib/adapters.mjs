@@ -18,6 +18,8 @@ export const SKILL_DIRS = [
   '.cline/skills',
 ];
 
+export const GOVERNANCE_PATH = '.factory/governance.md';
+
 export const INSTRUCTION_FILES = [
   'AGENTS.md',
   'CLAUDE.md',
@@ -229,6 +231,13 @@ export function renderAdapters(project, options = {}) {
   for (const file of layout.instructions) {
     entries.push(entry(file, block, 'instructions', 'instructions', 'section'));
   }
+
+  entries.push(entry(
+    GOVERNANCE_PATH,
+    readText(path.join(templates, 'factory/governance.md')),
+    'governance',
+    'governance',
+  ));
 
   return entries;
 }

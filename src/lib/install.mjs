@@ -24,7 +24,6 @@ const STATE_FILES = [
   'routing.md',
   'decisions.md',
   'config.json',
-  'governance.md',
   'ceremonies.md',
   'profiles.json',
   'checks.json',
@@ -92,6 +91,7 @@ function plannedState(project) {
     if (!fs.existsSync(path.join(factory, rel))) missing.push(rel);
   };
   for (const rel of STATE_FILES) consider(rel);
+  consider('governance.md');
   for (const role of ROLES) {
     for (const leaf of ['charter.md', 'history.md']) consider(path.join('agents', role, leaf));
   }
