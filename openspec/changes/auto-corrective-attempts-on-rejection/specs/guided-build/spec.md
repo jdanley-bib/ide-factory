@@ -84,7 +84,7 @@ A rejection MAY carry `findings`, a list of at most 50 records. Each record SHAL
 - **THEN** the attempt moves to `rejected` with the notes stored
 
 ### Requirement: Work item rejection count
-The rejection count of a work item SHALL be the number of its attempts, for the same change and task, whose state is `rejected`. An abandoned attempt SHALL NOT count. The cap SHALL be the existing review rejection cap of 4, and the rejection that makes the count equal the cap SHALL be the capping rejection.
+The rejection count of a work item SHALL be the number of its attempts, for the same change and task, whose state is `rejected`. An abandoned attempt SHALL NOT count. The cap SHALL be the existing review rejection cap of 4, and a rejection that makes the count reach or exceed the cap SHALL be a capping rejection.
 
 #### Scenario: Rejections across attempts
 - **WHEN** three attempts of one work item have each been rejected
@@ -133,7 +133,7 @@ When a clean rejection leaves the work item's rejection count below the cap, the
 - **AND** no new attempt is opened and no new lockout is written
 
 ### Requirement: The capping rejection writes a lockout
-The rejection that makes the work item's rejection count equal the cap SHALL be recorded first. The factory SHALL then write a lockout with cause `retry-cap` that names the implementer as the locked agent, SHALL open no attempt, and SHALL close the latest run session for the change with stop reason `retry-cap`. `run` SHALL then stop on the lockout.
+A rejection that makes the work item's rejection count reach or exceed the cap SHALL be recorded first. The factory SHALL then write a lockout with cause `retry-cap` that names the implementer as the locked agent, SHALL open no attempt, and SHALL close the latest run session for the change with stop reason `retry-cap`. `run` SHALL then stop on the lockout.
 
 #### Scenario: Fourth rejection
 - **WHEN** three attempts of a work item have been rejected and a clean rejection of the fourth is recorded
@@ -141,6 +141,11 @@ The rejection that makes the work item's rejection count equal the cap SHALL be 
 - **AND** one active lockout with cause `retry-cap` names its implementer
 - **AND** the work item's current attempt is still the fourth attempt
 - **AND** the command exits 0 and prints the lockout id and cause
+
+#### Scenario: Rejection after a resolved cap lockout
+- **WHEN** the `retry-cap` lockout was resolved, `attempt start` opened a fifth attempt, and a clean rejection of it is recorded
+- **THEN** the rejection count is 5 and a new lockout with cause `retry-cap` is written
+- **AND** no attempt is opened
 
 #### Scenario: Cap closes the run session
 - **WHEN** the capping rejection is recorded

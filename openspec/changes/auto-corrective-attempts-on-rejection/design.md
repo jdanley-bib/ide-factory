@@ -29,7 +29,7 @@ What the code does now, which this design depends on:
 
 ### D1. The cap counts rejections per work item
 
-A work item's rejection count is the number of attempts of that change and task whose state is `rejected`. It is read from the attempt files named by the item's attempt history, plus the current attempt, so it needs no new stored counter. The cap stays `REVIEW_REJECTION_CAP` (4). Rejections 1 to 3 are below the cap. The fourth is the cap rejection.
+A work item's rejection count is the number of attempts of that change and task whose state is `rejected`. It is read from the attempt files named by the item's attempt history, plus the current attempt, so it needs no new stored counter. The cap stays `REVIEW_REJECTION_CAP` (4). Rejections 1 to 3 are below the cap. The fourth and every later rejection is a capping rejection.
 
 Abandoned attempts do not count. The existing per-attempt `retryCounts` check stays as it is, so a reopened attempt is still refused at its own fourth rejection, and the existing tests that edit the counter keep their meaning.
 
@@ -55,7 +55,7 @@ A rejection that fails 1 or 2 is recorded, opens no attempt, and writes a lockou
 
 ### D4. A lockout at the cap is recorded after the rejection, with a cause
 
-When the rejection makes the count equal the cap, the rejection is recorded in full, then a lockout with cause `retry-cap` is written for the implementer, and no attempt is opened. Recording the rejection first keeps its findings, which the person deciding will need. The command exits 0, prints the lockout id and cause in its result, and closes the latest run session for the change with `retry-cap`, as the thrown refusal does today.
+When the rejection makes the count reach or exceed the cap, the rejection is recorded in full, then a lockout with cause `retry-cap` is written for the implementer, and no attempt is opened. Recording the rejection first keeps its findings, which the person deciding will need. The command exits 0, prints the lockout id and cause in its result, and closes the latest run session for the change with `retry-cap`, as the thrown refusal does today.
 
 `createLockout` takes an optional internal `cause`. The field is added to `created.json` only when it is set, so a lockout written by `idefactory lockout create` has the same bytes as before and old lockouts stay valid. `lockout.created` events gain the same `cause` code.
 
@@ -110,11 +110,12 @@ The reviewer and security-reviewer charters, the review skill and command, and `
 
 No data migration. An existing `rejected` current attempt keeps its manual path. An existing lockout has no `cause` and keeps `independent` resolution. The new fields are optional. The help text and templates ship with the change, and `idefactory upgrade` updates a consumer's adapter copies as for any template change.
 
-## Open Questions
+## Decisions from Jason
 
-For Jason, before implementation:
+Jason answered the five questions in the proposal PR.
 
-1. Should a lockout at the cap need a person (`human`, new gate `resolve-capped-lockout`), or the existing `independent` level? The issue says "human-level blocked state", so this design chooses `human`, with the enforcement caveat in D5.
-2. Is "the cap-reaching rejection is recorded, then locks out" right, or should the fourth rejection be refused as the per-attempt cap is today? Refusing loses the findings and does not leave a lockout, so this design records it.
-3. Should `identity-conflict` and `untrusted-evidence` lockouts be written automatically, as here, or only reported while the reviewer's command fails? The issue says to keep a hard lockout for them, which the code does not do today.
-4. Is a notes-only rejection still allowed to open a corrective attempt? This design says yes, so that nothing existing breaks and findings can be adopted by guidance first.
+1. The cap needs human review, and the aim is still less human intervention without token burn. The design keeps the `human` level for a `retry-cap` lockout and keeps enforcement `none`. A person is asked once per round past the cap, not for each rejection below it. Resolving the lockout does not grant a block of attempts: the next attempt is started by hand, and a rejection of it locks again (count 5 or more is a capping rejection). Rejections 1 to 3 cost no human step, and no rejection past the cap opens an attempt without a person, so no run loops unattended.
+2. Record the capping rejection, then write the lockout. D4 stands.
+3. The factory writes the `identity-conflict` and `untrusted-evidence` lockouts automatically. D3 stands.
+4. A notes-only rejection still opens a corrective attempt.
+5. The cap becomes reachable for the first time, and a work item rejected four times across attempts now stops for a person. Confirmed as intended.
