@@ -7,7 +7,13 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { attemptPath, getAttempt } from '../src/lib/attempt.mjs';
 import { renderWorkPacket } from '../src/lib/queue.mjs';
-import { readRunSession, validateRunSession } from '../src/lib/run-session.mjs';
+import {
+  newRunRefusal,
+  readRunSession,
+  resolveIdleAbandonMs,
+  validateRunSession,
+  writeRunSession,
+} from '../src/lib/run-session.mjs';
 import { listWorkItems, updateWorkItem } from '../src/lib/work.mjs';
 import { cleanup, idefactory, repoRoot, tempProject } from './helpers.mjs';
 
@@ -473,7 +479,7 @@ test('max-tasks counts only tasks finalized during the session; baseline done id
   }
 });
 
-test('session past maxWallClockMs exits 0 with wall-clock and no orchestration request', async () => {
+test('session past maxWallClockMs pauses with exit 0 and no orchestration request', async () => {
   const dir = tempProject();
   const maxWallClockMs = 60_000;
   try {
@@ -497,14 +503,16 @@ test('session past maxWallClockMs exits 0 with wall-clock and no orchestration r
 
     const capped = spawnRun(dir, ['--max-tasks', '1']);
     assert.equal(capped.status, 0, capped.stderr + capped.stdout);
+    assert.match(`${capped.stderr}\n${capped.stdout}`, /paused/);
     assert.match(`${capped.stderr}\n${capped.stdout}`, /wall-clock/);
     assert.doesNotMatch(`${capped.stderr}\n${capped.stdout}`, /# Orchestration request/);
     assert.doesNotMatch(`${capped.stderr}\n${capped.stdout}`, /"action": "agent-step"/);
 
     const finalSession = readRunSession(files[0]);
     assert.equal(finalSession.runId, created.runId);
-    assert.equal(finalSession.stopReason, 'wall-clock');
-    assert.equal(finalSession.status, 'closed');
+    assert.equal(finalSession.stopReason, 'paused');
+    assert.equal(finalSession.status, 'paused');
+    assert.equal(finalSession.pauseCause, 'wall-clock');
   } finally {
     cleanup(dir);
   }
@@ -1272,7 +1280,7 @@ const FACTORY_RUN_SKILL_COPIES = [
 const BOUNDED_RUN_SKILL_STOPS = [
   'max-agent-steps',
   'max-tasks',
-  'wall-clock',
+  'paused',
   'max-failures',
   'unchanged-state',
   'vacuous-red',
@@ -1467,4 +1475,90 @@ test('the fourth identical infrastructure failure sticks at retry-cap and an ear
   } finally {
     cleanup(retry);
   }
+});
+
+test('an old session file still validates and the lifecycle fields round-trip', () => {
+  const old = validateRunSession(validSession());
+  for (const key of ['checkpoint', 'resumeCount', 'segmentStartedAt', 'resumedFrom', 'openedBy', 'pauseCause', 'abandonedAt', 'successorRunId']) {
+    assert.equal(Object.hasOwn(old, key), false, key);
+  }
+
+  const checkpoint = {
+    writtenAt: '2026-10-21T17:06:00.000Z',
+    trigger: 'pause',
+    change: 'persist-bounded-run-sessions',
+    taskId: '1.1',
+    attemptId: 'a-1',
+    attemptState: 'implementing',
+    role: 'engineer',
+    fingerprint: { action: 'agent-step', role: 'engineer', taskId: '1.1', attemptId: 'a-1', attemptState: 'implementing', workItemStatus: 'in_progress' },
+    agentSteps: 2,
+    completedTasks: 1,
+    failureCount: 0,
+    branch: 'main',
+    commit: 'abc123',
+  };
+  const input = validSession({
+    status: 'paused',
+    stopReason: 'paused',
+    pauseCause: 'wall-clock',
+    checkpoint,
+    resumeCount: 2,
+    segmentStartedAt: '2026-10-21T18:00:00.000Z',
+    resumedFrom: 'run-older',
+    openedBy: 'resume',
+    abandonedAt: '2026-10-21T19:00:00.000Z',
+    successorRunId: 'run-next',
+  });
+  const out = validateRunSession(input);
+  assert.deepEqual(out.checkpoint, checkpoint);
+  assert.equal(out.status, 'paused');
+  assert.equal(out.resumeCount, 2);
+  assert.equal(out.segmentStartedAt, input.segmentStartedAt);
+  assert.equal(out.resumedFrom, 'run-older');
+  assert.equal(out.openedBy, 'resume');
+  assert.equal(out.pauseCause, 'wall-clock');
+  assert.equal(out.successorRunId, 'run-next');
+  assert.equal(validateRunSession(validSession({ status: 'abandoned' })).status, 'abandoned');
+});
+
+test('an unknown status is rejected and an unreadable checkpoint is dropped', () => {
+  assert.throws(() => validateRunSession(validSession({ status: 'sleeping' })), /status/);
+  const dropped = validateRunSession(validSession({ checkpoint: { trigger: 'nonsense', writtenAt: 1 } }));
+  assert.equal(Object.hasOwn(dropped, 'checkpoint'), false);
+});
+
+test('the new-run cap counts only sessions not opened by a resume', () => {
+  const dir = tempProject();
+  try {
+    const stopped = (index, extra = {}) => ({
+      ...validSession({ status: 'closed', stopReason: 'max-agent-steps', ...extra }),
+      runId: `run-${index}`,
+      change: 'demo',
+      startedAt: `2026-10-21T1${index}:00:00.000Z`,
+    });
+    for (let index = 0; index < 4; index += 1) {
+      writeRunSession(dir, stopped(index, index === 0 ? {} : { openedBy: 'resume' }));
+    }
+    const latest = readRunSession(path.join(dir, '.factory', 'orchestration', 'runs', 'run-3.json'));
+    assert.equal(newRunRefusal(dir, 'demo', latest, { run: { maxNewRuns: 3 } }), null);
+
+    writeRunSession(dir, { ...stopped(4), runId: 'run-4' });
+    writeRunSession(dir, { ...stopped(5), runId: 'run-5' });
+    writeRunSession(dir, { ...stopped(6), runId: 'run-6' });
+    const refused = newRunRefusal(dir, 'demo', readRunSession(path.join(dir, '.factory', 'orchestration', 'runs', 'run-6.json')), { run: { maxNewRuns: 3 } });
+    assert.equal(refused.stopReason, 'new-run-cap');
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('run.idleAbandonAfterMs defaults to two hours and keeps its range', () => {
+  assert.equal(resolveIdleAbandonMs({}), 7_200_000);
+  assert.equal(resolveIdleAbandonMs({ run: { idleAbandonAfterMs: 3_600_000 } }), 3_600_000);
+  assert.equal(resolveIdleAbandonMs({ run: { idleAbandonAfterMs: 60_000 } }), 60_000);
+  assert.equal(resolveIdleAbandonMs({ run: { idleAbandonAfterMs: 604_800_000 } }), 604_800_000);
+  assert.equal(resolveIdleAbandonMs({ run: { idleAbandonAfterMs: 10 } }), 7_200_000);
+  assert.equal(resolveIdleAbandonMs({ run: { idleAbandonAfterMs: 604_800_001 } }), 7_200_000);
+  assert.equal(resolveIdleAbandonMs({ run: { idleAbandonAfterMs: '3600000' } }), 7_200_000);
 });

@@ -87,6 +87,10 @@ function sanitizeEvent(event) {
     'fingerprint',
     'detector',
     'issue',
+    'resumeCount',
+    'previousStatus',
+    'successorRunId',
+    'idleMs',
   ];
   const clean = {};
   for (const key of allowed) {

@@ -215,11 +215,15 @@ idefactory lockout resolve <id> --resolver <id> --reason "what changed"
 
 `HALT` in the project root stops mutating factory commands. `idefactory resume` clears it.
 
-`idefactory run` persists a session for the change. Exit `2` means one IDE role should take the printed request. Exit `0` is a clean stop: the queue is done, a human gate is waiting, or a budget stop was reached. Exit `1` is an error such as an active lockout, a rejected attempt, or a blocked dependency. Sticky stops, including max agent steps, max tasks, wall-clock, max failures, and unchanged state, stay in force until a human starts a new session:
+`idefactory run` persists a session for the change. Exit `2` means one IDE role should take the printed request. Exit `0` is a clean stop: the queue is done, a human gate is waiting, or a budget stop was reached. Exit `1` is an error such as an active lockout, a rejected attempt, or a blocked dependency. Sticky stops, including max agent steps, max tasks, max failures, and unchanged state, stay in force until a human starts a new session:
 
 ```bash
 idefactory run --change <name> --new-run
 ```
+
+The wall-clock budget (`run.defaultMaxWallClockMs`, 4 hours) is not a sticky stop. It measures one working segment, and when it is reached the session is `paused` with a checkpoint: the work item, attempt, role, last request, budgets used, and the git branch and commit. Run `idefactory run --change <name>` again, in a new chat or a later day, and the same session continues with a fresh wall-clock window. No `--new-run` is needed, no new-run cap is spent, and resumes are counted (the session records `resumeCount`) but not capped. The agent-step, task, and failure budgets stay lifetime totals, so a resumed session is still bounded. The first request after a resume is emitted again, and the output names any state change since the checkpoint. `run --resume` states that intent: it continues an open, paused, or abandoned session, and it refuses, creating nothing, when there is no session or the session stopped for a budget. It cannot be combined with `--new-run`.
+
+An open session with no attempt state change for `run.idleAbandonAfterMs` (default 7200000, between 60000 and 604800000) is marked `abandoned` by the next `run`. Its file and checkpoint are kept, and a successor session continues from the checkpoint with the counters carried over. Sessions opened this way do not count toward `run.maxNewRuns`. The checkpoint is a field of the run session, so it lives wherever run state lives: in the git common directory store under `state.location` `local`, shared by linked worktrees and never tracked, or under `.factory/` under `project`. It does not reach another clone, and a resume reads live state, so a missing or stale checkpoint is harmless. Pause, resume, and abandonment each append one `run.paused`, `run.resumed`, or `run.abandoned` event with codes only.
 
 Mutating commands take a single writer lease at `orchestration/writer.lease` in the run-state location above. A second writer is told the lease is held. `status`, `doctor`, and `attempt show` do not take it.
 

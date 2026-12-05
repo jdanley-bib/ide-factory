@@ -67,7 +67,7 @@ A resume SHALL take its next request from the live queue and attempt state. It S
 - **THEN** the run resumes and writes a checkpoint at its next request
 
 ### Requirement: Explicit resume
-`idefactory run --change <name> --resume` SHALL continue the latest session when it is open, paused, abandoned, or a legacy `wall-clock` session. Otherwise it SHALL exit with the error exit code, name the latest stop, and create no session. It SHALL NOT be combined with `--new-run`. Plain `run` SHALL continue the same sessions without the flag.
+`idefactory run --change <name> --resume` SHALL continue the latest session when plain `run` would continue it: an open, paused, or abandoned session, a legacy `wall-clock` session, or a session closed for a stop that clears. Otherwise it SHALL exit with the error exit code, name the latest stop, and create no session. It SHALL NOT be combined with `--new-run`.
 
 #### Scenario: Nothing to resume
 - **WHEN** the change has no session and `--resume` is passed
@@ -76,6 +76,10 @@ A resume SHALL take its next request from the live queue and attempt state. It S
 #### Scenario: Resume after a budget stop
 - **WHEN** the latest session is closed with `max-agent-steps` and `--resume` is passed
 - **THEN** the command refuses, names `max-agent-steps`, and points to `--new-run`
+
+#### Scenario: Resume after a condition stop
+- **WHEN** the latest session is closed with `unchanged-state` and `--resume` is passed
+- **THEN** the command is not refused and continues as plain `run` does
 
 #### Scenario: Flags combined
 - **WHEN** both `--resume` and `--new-run` are passed

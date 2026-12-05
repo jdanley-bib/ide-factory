@@ -116,5 +116,5 @@ Passing `--new-run` after a stop for `max-agent-steps`, `max-tasks`, `max-failur
 - **THEN** the cap used is 3
 
 #### Scenario: Resumed sessions are not counted
-- **WHEN** the change has three session files, two of them opened by a resume, and `run.maxNewRuns` is 3
+- **WHEN** the change has four session files, three of them opened by a resume, and `run.maxNewRuns` is 3
 - **THEN** `--new-run` after `max-agent-steps` creates a session
