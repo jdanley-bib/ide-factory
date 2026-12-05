@@ -110,22 +110,41 @@ Both runs use this recipe, so their counts are comparable. The run is allowed as
 
 ## Options for the fix
 
-Task 2.1 chooses one, after 1.4 names the cause:
+Task 2.1 chose B1; the options are kept for the record:
 
 - **A. Batch state commits at run stop.** One state commit when a run stops. Smallest change. Fits a cause in agent habit or skill wording. Keeps evidence tracked.
-- **B. Keep run state out of the source history.** Run state (attempts, the work queue, run sessions, observability, the ledger, and agent histories) moves to a store the CLI reads and writes but that is not a path in the worktree. Two variants are in "Option B, explored". Removes state commits by construction; needs a migration that keeps every tracked record and changes the requirements in `shared-team-state` and `verification-evidence` that name `.factory/` paths.
+- **B. Keep run state out of the source history.** Run state (attempts, the work queue, run sessions, observability, and the ledger; agent histories stay tracked) moves to a store the CLI reads and writes but that is not a path in the worktree. Two variants are in "Option B, explored". Removes state commits by construction; needs a migration that keeps every tracked record and changes the requirements in `shared-team-state` and `verification-evidence` that name `.factory/` paths.
 - **C. State in guidance only.** Skills say state is committed once per run. No code change. Cheapest, but it depends on agent compliance, so the acceptance test would be a skill check, not a behavior check.
+
+## Decision
+
+Option B1, chosen after review of "Option B, explored": run state moves to a machine-local store in the git common directory, and agent histories stay tracked as team memory. B2 (a side ref) is not built; it is the follow-up if cloud or cross-machine handoff turns out to be needed.
+
+Why not the others. The cause measured in 1.4 is the agent committing records that no tool rule requires. Option A (batch at run stop) and option C (guidance) both leave those records in the worktree and depend on the agent not committing them, which is the behavior that failed in the trader history. B1 removes the target: a state path that is not in the worktree cannot be staged. B2 does the same but adds a fetch and push step and a second history that this change does not need yet.
+
+What B1 costs, stated so a reviewer can decide: a second clone, another machine, or a cloud run does not see the attempts, queue, and run sessions of a local run, and a `rm -r` of the clone loses them. The ledger and event log remain readable on the machine that ran. Approvals, decisions, exceptions, reconciliation decisions, agent histories, methods, boards, pull-request records, MCP plans, and reflections stay tracked, so the human-facing record and the handoff to the board and pull request are unchanged.
+
+Moved set (the tool writes it during a run): `attempts/`, `work/index.json`, `work/items/`, `work/pending/`, `orchestration/` (runs, finalizations, lockouts, the writer lease), `observability/`, `ledger.jsonl`, `active-change.json`, `identity/now.md`, and `blocked/`. Everything else under `.factory/` is unchanged.
+
+Resolver rules:
+
+- `state.location` in `.factory/config.json` is `local` or `project`. A missing value means `project`, so existing projects behave as before until `upgrade --state local`.
+- `init` records `local` for a new project inside a git worktree and `project` outside git. `IDEFACTORY_STATE` (`local` or `project`) overrides that default for a new project only; the test environment sets `project` so the legacy fixtures keep their layout.
+- The store is `<git common dir>/idefactory/`, with the same relative layout as `.factory/`. Linked worktrees of one clone share it, so the writer lease covers them together. A `$TMPDIR` location is not used, because the record of an unfinished change must outlast the session.
+- A project whose location is `local` but that is no longer a git worktree stops with a message that names the store path; it never falls back silently.
+- The run-state exemption list in `verification-evidence.mjs` stays, because projects on the `project` location still use it.
 
 ## Decisions
 
-- No fix is chosen in this proposal. Section 2 of `tasks.md` lists the tasks for whichever option 1.4 supports, and is rewritten by task 2.1 before any code changes.
 - The clean-HEAD binding for source files stays as it is, and so does `complete` failing closed.
 - Approval and decision logs stay committed, as the issue requires.
-- No history rewrite of any consumer repo.
+- `openspec/changes/<change>/tasks.md` is written by `complete` and stays a product file. After `complete` it is the one dirty path, and it is committed with the next product change.
+- No history rewrite of any consumer repo. `upgrade --state local` stages the removal of tracked run state, and the human commits it once.
+- The upgrade does not run on its own. A project moves only when a person runs `idefactory upgrade --state local`.
 
 ## Option B, explored
 
-Requested direction: run state and history leave the repository, to a temporary or log location. The reason to keep them as repo files was to evaluate what the factory did after a run. The request is that a record during a run is enough, and that a successful run needs none afterwards. The code and the trader history were read to test that.
+Requested direction (the decision is above): run state and history leave the repository, to a temporary or log location. The reason to keep them as repo files was to evaluate what the factory did after a run. The request is that a record during a run is enough, and that a successful run needs none afterwards. The code and the trader history were read to test that.
 
 **What moves and what stays.** Under B, these leave the worktree: `.factory/attempts`, `.factory/work` (the queue and index), `.factory/orchestration`, `.factory/observability`, `.factory/ledger.jsonl`, `.factory/active-change.json`, `.factory/identity/now.md`, and agent histories. Three things should stay tracked, and the temporary-location idea does not fit them:
 
@@ -153,10 +172,7 @@ Requested direction: run state and history leave the repository, to a temporary 
 
 **Against the measured cause.** The cause is agent habit: nothing in the tool requires a state commit, and the agents made 138 of them anyway. Option B does not change the habit. It makes the habit harmless, because there is no state path in the tree to stage. An agent could still write a state file into the repo by hand, so a test should check that `complete` leaves no tracked state path changed.
 
-**Open decisions for the human** (not decided here):
-
-1. B1 or B2. B1 is the smaller change and loses cloud and team handoff. B2 keeps handoff and adds a sync step.
-2. Whether agent histories move with the rest or stay tracked as team memory.
+**Decided:** B1, with agent histories staying tracked (see "Decision").
 
 ## Risks
 

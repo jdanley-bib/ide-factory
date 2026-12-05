@@ -4,8 +4,7 @@
 Recording a passing check, a red record, or an acceptance bound to the current revision SHALL NOT require a commit of factory run state. Every required check recorded at one source revision SHALL be accepted without an intermediate commit, and `complete` SHALL still refuse when any required check has no record bound to the current HEAD.
 
 #### Scenario: Two checks on one revision
-- **WHEN** two required checks pass at the same HEAD
-- **AND** the only uncommitted paths are under `.factory/attempts/` and `.factory/work/`
+- **WHEN** two required checks pass at the same HEAD in a project with the local location
 - **THEN** both results are recorded against that HEAD
 - **AND** no commit is created between them
 
