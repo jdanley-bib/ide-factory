@@ -1,10 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { factoryPath } from './layout.mjs';
 
 let pendingEventWarning = null;
 
 export function eventLogPath(project) {
-  return path.join(project, '.factory', 'observability', 'events.jsonl');
+  return factoryPath(project, 'observability', 'events.jsonl');
 }
 
 export function consumeEventWarning() {

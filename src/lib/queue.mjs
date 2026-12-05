@@ -8,7 +8,7 @@ import { describeReopens } from './attempt-reopen.mjs';
 import { latestRunSession } from './run-session.mjs';
 import { classifyTask, defaultAcceptanceCriteria, parseFactoryBlock } from './classify.mjs';
 import { describeException, listAttemptExceptions } from './red-exceptions.mjs';
-import { halted, ledger, readText, writeText } from './layout.mjs';
+import { halted, ledger, readText, writeText, factoryPath } from './layout.mjs';
 import { describeProblems, resolveRequirements } from './required-checks.mjs';
 import { describeAttemptMethod, describeCoverage, describeMethod } from './red-method.mjs';
 import {
@@ -209,7 +209,7 @@ function applyTitleAndProvenance(project, change, pairs) {
 }
 
 function renumberJournalPath(project, change) {
-  return path.join(project, '.factory', 'work', 'pending', `${change}.renumber.json`);
+  return factoryPath(project, 'work', 'pending', `${change}.renumber.json`);
 }
 
 function applyRenumbers(project, change, tasks, pairs, hooks = {}) {
@@ -301,7 +301,7 @@ export function writeNewWorkItem(project, change, task) {
 
 function finishSync(project, change, created, skipped, drift = []) {
   writeText(
-    path.join(project, '.factory', 'active-change.json'),
+    factoryPath(project, 'active-change.json'),
     JSON.stringify({ change, updatedAt: new Date().toISOString() }, null, 2),
   );
   ledger(project, 'sync-tasks', { change, created, skipped });
@@ -590,7 +590,7 @@ export function renderWorkPacket(project, item, role) {
 }
 
 function readActiveChange(project) {
-  const file = path.join(project, '.factory', 'active-change.json');
+  const file = factoryPath(project, 'active-change.json');
   if (!fs.existsSync(file)) return '';
   try {
     return JSON.parse(fs.readFileSync(file, 'utf8')).change || '';

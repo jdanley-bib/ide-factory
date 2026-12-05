@@ -2,7 +2,7 @@ import { listReopenLines } from './attempt-reopen.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROLES, ledger, readText, writeText } from './layout.mjs';
+import { ROLES, factoryPath, ledger, readText, resolveProjectRel, writeText } from './layout.mjs';
 import { getAttempt, orphanAttempts, recordedAttemptIdentities } from './attempt.mjs';
 import { redStates } from './verification-status.mjs';
 import { appendControlEvent } from './event-log.mjs';
@@ -84,7 +84,7 @@ export function doctor(project, env = process.env) {
   const warnings = [];
   const layout = requiredFor(project);
   for (const rel of layout.required) {
-    if (!fs.existsSync(path.join(project, rel))) errors.push(`missing ${rel}`);
+    if (!fs.existsSync(resolveProjectRel(project, rel))) errors.push(`missing ${rel}`);
   }
   warnings.push(...layout.warnings);
   if (layout.legacy) {
@@ -121,12 +121,12 @@ export function doctor(project, env = process.env) {
 
 export function status(project, _env) {
   const halt = fs.existsSync(path.join(project, 'HALT'));
-  const active = readJson(path.join(project, '.factory', 'active-change.json'));
+  const active = readJson(factoryPath(project, 'active-change.json'));
   const team = fs.existsSync(path.join(project, '.factory', 'team.md'))
     ? readText(path.join(project, '.factory', 'team.md')).trim()
     : '(not installed)';
-  const now = fs.existsSync(path.join(project, '.factory', 'identity', 'now.md'))
-    ? readText(path.join(project, '.factory', 'identity', 'now.md')).trim()
+  const now = fs.existsSync(factoryPath(project, 'identity', 'now.md'))
+    ? readText(factoryPath(project, 'identity', 'now.md')).trim()
     : '(none)';
   const changes = listChanges(project);
   const change = active?.change || '';
@@ -473,7 +473,7 @@ export function resolveLockout(project, id, { resolver, reason }) {
  * is present under `.factory/orchestration/`.
  */
 export function hasActiveLockout(project) {
-  const orch = path.join(project, '.factory', 'orchestration');
+  const orch = factoryPath(project, 'orchestration');
   if (!fs.existsSync(orch)) return false;
 
   const lockoutsDir = path.join(orch, 'lockouts');
@@ -578,7 +578,7 @@ function writeOrMatchResolution(project, id, resolvedPath, resolution) {
 
 function findLegacyLockout(project, id) {
   if (id.includes('/') || id.includes('\\') || id === '..' || id === '.') return null;
-  const orch = path.join(project, '.factory', 'orchestration');
+  const orch = factoryPath(project, 'orchestration');
   if (!id.includes('lockout') || !id.endsWith('.md')) return null;
   const absPath = path.join(orch, id);
   if (!fs.existsSync(absPath) || !fs.statSync(absPath).isFile()) return null;
@@ -597,7 +597,7 @@ function findLegacyLockout(project, id) {
 }
 
 function legacyLockoutResolved(project, basename) {
-  const absPath = path.join(project, '.factory', 'orchestration', basename);
+  const absPath = factoryPath(project, 'orchestration', basename);
   if (!fs.existsSync(absPath)) return false;
   const body = fs.readFileSync(absPath, 'utf8');
   const digest = contentDigest(body);
@@ -656,11 +656,11 @@ function isValidResolvedRecord(record) {
 }
 
 function lockoutCreatedPath(project, id) {
-  return path.join(project, '.factory', 'orchestration', 'lockouts', id, 'created.json');
+  return factoryPath(project, 'orchestration', 'lockouts', id, 'created.json');
 }
 
 function lockoutResolvedPath(project, id) {
-  return path.join(project, '.factory', 'orchestration', 'lockouts', id, 'resolved.json');
+  return factoryPath(project, 'orchestration', 'lockouts', id, 'resolved.json');
 }
 
 function contentDigest(text) {

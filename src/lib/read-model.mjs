@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { readText } from './layout.mjs';
+import { readText, factoryPath } from './layout.mjs';
 import { listAllExceptions } from './red-exceptions.mjs';
 import { listAllMethods } from './red-method.mjs';
 import { runsDir } from './run-session.mjs';
@@ -20,7 +20,7 @@ export function buildStatusDocument(project) {
   }
 
   const attemptCounts = {};
-  const attemptsDir = path.join(project, '.factory', 'attempts');
+  const attemptsDir = factoryPath(project, 'attempts');
   if (fs.existsSync(attemptsDir)) {
     for (const name of fs.readdirSync(attemptsDir)) {
       if (!name.endsWith('.json')) continue;
@@ -58,7 +58,7 @@ export function buildStatusDocument(project) {
     }
   }
 
-  const activePath = path.join(project, '.factory', 'active-change.json');
+  const activePath = factoryPath(project, 'active-change.json');
   const active = fs.existsSync(activePath) ? readJson(activePath) : null;
 
   return {

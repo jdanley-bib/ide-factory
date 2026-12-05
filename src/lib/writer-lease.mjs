@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { factoryPath } from './layout.mjs';
 
 export const WRITER_LEASE_SCHEMA_VERSION = 1;
 export const WRITER_LEASE_TTL_MS = 5 * 60 * 1000;
@@ -89,8 +90,12 @@ const MUTATING = new Set([
  * @returns {string}
  */
 export function writerLeaseDir(project) {
-  return path.join(project, '.factory', 'orchestration', 'writer.lease');
+  return pinnedLeaseDirs.get(path.resolve(project)) ?? factoryPath(project, 'orchestration', 'writer.lease');
 }
+
+// A command such as `init` can change where run state lives while it holds the lease, so the
+// directory is fixed when the lease is acquired and used until it is released.
+const pinnedLeaseDirs = new Map();
 
 /**
  * Resolve the canonical lease command key for a CLI invocation.
@@ -221,7 +226,7 @@ export function readWriterLease(project) {
  */
 export function acquireWriterLease(project, command, options = {}) {
   const nowMs = typeof options.now === 'function' ? options.now() : Date.now();
-  const orchestration = path.join(project, '.factory', 'orchestration');
+  const orchestration = factoryPath(project, 'orchestration');
   fs.mkdirSync(orchestration, { recursive: true });
 
   const leaseDir = writerLeaseDir(project);
@@ -317,7 +322,17 @@ export function releaseWriterLease(project, leaseId) {
  * @returns {Promise<T>}
  */
 export async function withWriterLease(project, command, fn, options = {}) {
-  const lease = acquireWriterLease(project, command, options);
+  const key = path.resolve(project);
+  const pinned = !pinnedLeaseDirs.has(key);
+  const acquiredDir = writerLeaseDir(project);
+  if (pinned) pinnedLeaseDirs.set(key, acquiredDir);
+  let lease;
+  try {
+    lease = acquireWriterLease(project, command, options);
+  } catch (error) {
+    if (pinned) pinnedLeaseDirs.delete(key);
+    throw error;
+  }
   let ownershipLost = false;
   const intervalMs = Number.isFinite(options.heartbeatIntervalMs)
     ? options.heartbeatIntervalMs
@@ -340,6 +355,19 @@ export async function withWriterLease(project, command, fn, options = {}) {
   } finally {
     clear(timer);
     releaseWriterLease(project, lease.leaseId);
+    if (pinned) {
+      pinnedLeaseDirs.delete(key);
+      removeAbandonedLeaseParent(project, acquiredDir);
+    }
+  }
+}
+
+function removeAbandonedLeaseParent(project, acquiredDir) {
+  if (writerLeaseDir(project) === acquiredDir) return;
+  try {
+    fs.rmdirSync(path.dirname(acquiredDir));
+  } catch {
+    // The directory is not empty or already gone.
   }
 }
 

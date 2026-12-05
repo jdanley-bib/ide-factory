@@ -5,7 +5,7 @@ import { attemptPath, getAttempt } from './attempt.mjs';
 import { attestationFailureReason } from './required-checks.mjs';
 import { confirmPrincipal, readPolicyVersion } from './principal.mjs';
 import { appendControlEvent } from './event-log.mjs';
-import { ledger, readText, writeText } from './layout.mjs';
+import { ledger, readText, writeText, factoryPath } from './layout.mjs';
 import { isFailingRed, redForKind, redHistoryFor, retryKey } from './red-evidence.mjs';
 import { redKindsFor } from './required-checks.mjs';
 import { methodCovers } from './red-method.mjs';
@@ -602,7 +602,7 @@ function laterRedRow(attempt, kind, record) {
 
 /** Every valid exception on every attempt in the project, ordered by attempt id. */
 export function listAllExceptions(project) {
-  const root = path.join(project, '.factory', 'attempts');
+  const root = factoryPath(project, 'attempts');
   if (!fs.existsSync(root)) return [];
   const rows = [];
   for (const name of fs.readdirSync(root).sort()) {

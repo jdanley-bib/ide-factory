@@ -6,7 +6,7 @@ import { attemptPath, getAttempt } from './attempt.mjs';
 import { openReopen } from './attempt-reopen.mjs';
 import { appendControlEvent } from './event-log.mjs';
 import { assertIdentity } from './identity.mjs';
-import { ledger, readText, writeText } from './layout.mjs';
+import { ledger, readText, writeText, factoryPath } from './layout.mjs';
 import { confirmPrincipal, readPolicyVersion } from './principal.mjs';
 import { isFailingRed, redForKind } from './red-evidence.mjs';
 import { redInvalidated } from './red-invalidation.mjs';
@@ -125,7 +125,7 @@ function isTracked(project, relPath) {
 }
 
 function attemptsOfItem(project, change, taskId) {
-  const root = path.join(project, '.factory', 'attempts');
+  const root = factoryPath(project, 'attempts');
   if (!fs.existsSync(root)) return [];
   const rows = [];
   for (const name of fs.readdirSync(root).sort()) {
@@ -540,7 +540,7 @@ export function describeAttemptMethod(project, attempt) {
 
 /** Every valid method on every attempt, ordered by attempt id. */
 export function listAllMethods(project) {
-  const root = path.join(project, '.factory', 'attempts');
+  const root = factoryPath(project, 'attempts');
   if (!fs.existsSync(root)) return [];
   const rows = [];
   for (const name of fs.readdirSync(root).sort()) {

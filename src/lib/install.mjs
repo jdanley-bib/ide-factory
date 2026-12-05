@@ -2,8 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   ROLES,
+  defaultStateLocation,
+  factoryPath,
   ledger,
   readText,
+  stateLocation,
   templatesRoot,
   writeIfMissing,
   writeText,
@@ -12,6 +15,7 @@ import {
   CONSUMER_WORKFLOW_RELATIVE,
   writeConsumerWorkflowIfAbsent,
 } from './ci-scaffold.mjs';
+import { workIndexPath, workItemsDir } from './work.mjs';
 import { syncAdapters } from './adapter-sync.mjs';
 import { runOpenspec } from './openspec-cli.mjs';
 import { writeShareSetting } from './reflection-consent.mjs';
@@ -88,7 +92,7 @@ function plannedState(project) {
   const factory = path.join(project, '.factory');
   const missing = [];
   const consider = (rel) => {
-    if (!fs.existsSync(path.join(factory, rel))) missing.push(rel);
+    if (!fs.existsSync(factoryPath(project, rel))) missing.push(rel);
   };
   for (const rel of STATE_FILES) consider(rel);
   consider('governance.md');
@@ -98,8 +102,8 @@ function plannedState(project) {
   return missing;
 }
 
-function configWithShare(template, share) {
-  return JSON.stringify({ ...JSON.parse(template), reflection: { share } }, null, 2);
+function configWithShare(template, share, location) {
+  return JSON.stringify({ ...JSON.parse(template), reflection: { share }, state: { location } }, null, 2);
 }
 
 function writeState(project, options) {
@@ -109,10 +113,10 @@ function writeState(project, options) {
   const force = Boolean(options.forceRoster);
   for (const rel of STATE_FILES) {
     const from = path.join(templatesRoot, 'factory', rel);
-    const to = path.join(factory, rel);
+    const to = factoryPath(project, rel);
     if (rel === 'config.json') {
       const chosen = options.share === 'off' ? 'off' : 'on';
-      if (writeIfMissing(to, configWithShare(readText(from), chosen))) {
+      if (writeIfMissing(to, configWithShare(readText(from), chosen, defaultStateLocation(project, options.env || process.env)))) {
         created.push(rel);
         share = chosen;
       }
@@ -139,16 +143,16 @@ function writeState(project, options) {
     }
   }
   writeIfMissing(path.join(factory, 'approvals', '.gitkeep'), '');
-  writeIfMissing(path.join(factory, 'orchestration', '.gitkeep'), '');
   ensureWorkScaffold(project);
   return { created, share };
 }
 
 function ensureWorkScaffold(project) {
-  const work = path.join(project, '.factory', 'work');
-  writeIfMissing(path.join(work, 'index.json'), JSON.stringify({ version: 1, items: [] }, null, 2));
-  writeIfMissing(path.join(work, 'items', '.gitkeep'), '');
-  writeIfMissing(path.join(project, '.factory', 'attempts', '.gitkeep'), '');
+  const dirs = [workItemsDir(project), factoryPath(project, 'attempts'), factoryPath(project, 'orchestration')];
+  for (const dir of dirs) fs.mkdirSync(dir, { recursive: true });
+  writeIfMissing(workIndexPath(project), JSON.stringify({ version: 1, items: [] }, null, 2));
+  if (stateLocation(project) === 'local') return;
+  for (const dir of dirs) writeIfMissing(path.join(dir, '.gitkeep'), '');
 }
 
 export function openspecToolsFor(selection) {

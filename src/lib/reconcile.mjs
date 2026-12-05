@@ -20,6 +20,7 @@ import { attemptsRoot } from './attempt.mjs';
 import { readJsonFile } from './json-input-file.mjs';
 import {
   isHeld,
+  itemPath,
   listWorkItems,
   removeWorkItemFile,
   upsertWorkItem,
@@ -265,7 +266,7 @@ function titleHistoryEntry(item) {
 }
 
 function itemDigest(project, change, id) {
-  const file = path.join(workRoot(project), 'items', `${change}--${id}.json`);
+  const file = itemPath(project, change, id);
   if (!fs.existsSync(file)) return null;
   return sha256Json(JSON.parse(readText(file)));
 }
