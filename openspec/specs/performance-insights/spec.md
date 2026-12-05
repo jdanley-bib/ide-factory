@@ -78,7 +78,7 @@ The report SHALL give the number of verification runs, the median runs per attem
 - **THEN** it contributes three runs and two failed runs
 
 ### Requirement: Friction metrics
-The report SHALL give stops by invariant code and by run-session stop reason, red exceptions by type, red invalidations, lockouts created, attempt repoints, attempt reopens, and failures with no blocked-state code by command name, from the control event log and the run sessions, and SHALL include the human-intervention counts that `idefactory autonomy report` gives for the same range.
+The report SHALL give stops by invariant code and by run-session stop reason, red exceptions by type, red invalidations, lockouts created, lockouts per completed item, corrective attempts opened, attempt repoints, attempt reopens, and failures with no blocked-state code by command name, from the control event log, the attempt records, and the run sessions, and SHALL include the human-intervention counts that `idefactory autonomy report` gives for the same range.
 
 #### Scenario: Stops by code
 - **WHEN** the log holds three `blocked.recorded` events with code `vacuous-red` and one with `approval-missing`
@@ -91,6 +91,18 @@ The report SHALL give stops by invariant code and by run-session stop reason, re
 #### Scenario: Intervention counts agree
 - **WHEN** both reports run over the same range
 - **THEN** the intervention counts match
+
+#### Scenario: Lockouts per completed item
+- **WHEN** the range holds two `lockout.created` events and four work items with a finalized attempt
+- **THEN** the report gives 2 lockouts, 4 completed items, and 0.5 lockouts per completed item
+
+#### Scenario: No completed item
+- **WHEN** the range holds a lockout and no finalized attempt
+- **THEN** the report gives 1 lockout, 0 completed items, and no per-item value
+
+#### Scenario: Corrective attempts
+- **WHEN** the log holds three `attempt.corrective-opened` events in the range
+- **THEN** the report lists 3 corrective attempts
 
 ### Requirement: Cost metrics and tokens
 The report SHALL give agent steps and completed tasks per run session and in total. It SHALL report tokens as `observable: false` unless a run session recorded host token usage, in which case it SHALL report the total with `source: host` and the number of sessions it came from. It SHALL NOT estimate tokens or cost.
