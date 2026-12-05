@@ -185,8 +185,9 @@ export const COMMANDS = [
         JSON_FLAG('Print the adapter sync report as JSON.'),
         { name: 'replace', value: '<path>', required: false, repeatable: true, description: 'Replace this generated file with the new rendering. The old file is saved under backups.' },
         { name: 'force', value: null, required: false, description: 'Replace every preserved generated file, with backups. Takes no value.' },
+        { name: 'state', value: 'local', required: false, description: 'Move run state out of the worktree into the git common directory, instead of refreshing adapters. Prints the plan first, copies byte for byte, stages the removal of tracked files, and commits nothing. Needs a git worktree.' },
       ],
-      examples: ['idefactory upgrade --dry-run', 'idefactory upgrade --replace .cursor/skills/factory-build/SKILL.md'],
+      examples: ['idefactory upgrade --dry-run', 'idefactory upgrade --replace .cursor/skills/factory-build/SKILL.md', 'idefactory upgrade --state local --dry-run'],
       notes: [
         'Exits 3 when a file is preserved or malformed.',
         '.factory/governance.md is generated like the other files. An edited copy is never overwritten: when the shipped governance has changed, it is reported as preserved and the run exits 3. Replace it with --replace .factory/governance.md, which keeps a backup, or pin it with idefactory adapters pin.',

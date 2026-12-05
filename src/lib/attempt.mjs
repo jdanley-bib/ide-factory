@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { classifyHandoffRefusal } from './handoff.mjs';
 import { BlockedError, evidenceInputError } from './blocked-error.mjs';
 import { assertIdentity } from './identity.mjs';
-import { ledger, writeText } from './layout.mjs';
+import { ledger, writeText, factoryPath } from './layout.mjs';
 import {
   commentOnPullRequest,
   forgeDefersWrites,
@@ -60,7 +60,7 @@ export const TRANSITIONS = {
 };
 
 export function attemptsRoot(project) {
-  return path.join(project, '.factory', 'attempts');
+  return factoryPath(project, 'attempts');
 }
 
 export function attemptPath(project, attemptId) {

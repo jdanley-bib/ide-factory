@@ -4,7 +4,7 @@ import path from 'node:path';
 import { attemptsRoot } from './attempt.mjs';
 import { noteStop } from './blocked-states.mjs';
 import { appendControlEvent } from './event-log.mjs';
-import { ledger } from './layout.mjs';
+import { ledger, factoryPath } from './layout.mjs';
 import { runtimeTool } from './tools.mjs';
 import { listWorkItems } from './work.mjs';
 
@@ -171,7 +171,7 @@ export function readRunSession(filePath) {
 }
 
 export function runsDir(project) {
-  return path.join(project, '.factory', 'orchestration', 'runs');
+  return factoryPath(project, 'orchestration', 'runs');
 }
 
 export function runSessionPath(project, runId) {
@@ -412,7 +412,7 @@ export function checkHostUsageBudgets(session, { hostTokens, hostCost } = {}) {
  * @returns {object[]}
  */
 export function readLedgerEvents(project) {
-  const file = path.join(project, '.factory', 'ledger.jsonl');
+  const file = factoryPath(project, 'ledger.jsonl');
   if (!fs.existsSync(file)) return [];
   try {
     const text = fs.readFileSync(file, 'utf8');

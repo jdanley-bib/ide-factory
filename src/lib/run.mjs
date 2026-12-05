@@ -39,6 +39,7 @@ import { answerHelp } from './command-help.mjs';
 import { resolveRequirements } from './required-checks.mjs';
 import { listWorkItems } from './work.mjs';
 import { renderRequirementsText, requirementsDocument } from './requirements-command.mjs';
+import { applyStateMove, describeStateMove, planStateMove } from './state-migration.mjs';
 import { cliCommandKey, isMutatingCommand, withWriterLease } from './writer-lease.mjs';
 import { appendControlEvent, consumeEventWarning } from './event-log.mjs';
 import { closeLatestRunSession } from './run-session.mjs';
@@ -242,6 +243,18 @@ async function dispatchCommand(cmd, ctx) {
     }
     case 'upgrade': {
       const dryRun = Boolean(parsed.flags['dry-run']);
+      if (parsed.flags.state !== undefined) {
+        if (parsed.flags.state !== 'local') throw new Error('Usage: idefactory upgrade --state local [--dry-run] [path]');
+        const plan = planStateMove(project);
+        for (const line of describeStateMove(plan)) out(line);
+        if (dryRun) {
+          out('Dry run: nothing was written.');
+          return 0;
+        }
+        const done = applyStateMove(project, plan);
+        out(`Moved ${done.moved} file(s) to ${plan.store}; staged removal of ${done.tracked} tracked file(s). Review with git status, then commit.`);
+        return 0;
+      }
       const asked = await askUpgradeShare(project, parsed, isTTY, dryRun, ask);
       const { sync, reflection } = upgradeProject(project, { dryRun, share: asked, ...adapterOptions(parsed) });
       if (parsed.flags.json) {

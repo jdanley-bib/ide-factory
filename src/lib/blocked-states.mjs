@@ -7,7 +7,7 @@ import { ACTORS, BlockedError, HALT_MESSAGE, INVALID_EVIDENCE_INPUT, RETRY_CLASS
 import { findEntry } from './command-help.mjs';
 import { appendControlEvent, readControlEvents } from './event-log.mjs';
 import { hasActiveLockout } from './govern.mjs';
-import { halted, readText, writeText } from './layout.mjs';
+import { halted, readText, writeText, factoryPath } from './layout.mjs';
 import { retryKey } from './red-evidence.mjs';
 import { AUTHORITY, HUMAN_EXPECTATION, describeGate } from './authority.mjs';
 import { authorizes } from './risk-gates.mjs';
@@ -498,7 +498,7 @@ export function blockedReportForStop(project, result, scope = {}) {
 }
 
 export function blockedDir(project) {
-  return path.join(project, '.factory', 'blocked');
+  return factoryPath(project, 'blocked');
 }
 
 export function blockedRecordPath(project, change, task) {
@@ -597,7 +597,7 @@ export function noteStop(project, { stopReason, code, change, attemptId, message
 }
 
 function latestLockoutResolution(project) {
-  const dir = path.join(project, '.factory', 'orchestration', 'lockouts');
+  const dir = factoryPath(project, 'orchestration', 'lockouts');
   if (!fs.existsSync(dir)) return null;
   let best = null;
   for (const name of fs.readdirSync(dir)) {

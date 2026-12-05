@@ -16,7 +16,7 @@ This skill only staffs a change the human already authored.
 
 ## Load the change
 
-1. Use the change the human named, or `.factory/active-change.json` if it is set.
+1. Use the change the human named, or the active change that `idefactory status` reports (`.factory/active-change.json`, or `active-change.json` under `idefactory/` in the git common directory when `state.location` is `local`).
 2. Read `openspec/changes/<name>/proposal.md`, `design.md`, `tasks.md`, and `specs/`.
 3. Ignore `openspec/changes/archive/`. If the name is missing, stop. Do not create a change.
 4. If the human wants a new product idea, stop and point them at the OpenSpec propose skill (`openspec-propose`, `/opsx-propose`, or `/opsx:propose`). That skill owns authoring.

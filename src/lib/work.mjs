@@ -1,21 +1,28 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { writeText } from './layout.mjs';
+import { writeText, factoryPath } from './layout.mjs';
 
 const STATUSES = new Set(['todo', 'in_progress', 'done', 'blocked']);
 
 export function workRoot(project) {
-  return path.join(project, '.factory', 'work');
+  return factoryPath(project, 'work');
+}
+
+export function workItemsDir(project) {
+  return factoryPath(project, 'work', 'items');
+}
+
+export function workIndexPath(project) {
+  return factoryPath(project, 'work', 'index.json');
 }
 
 export function itemPath(project, change, id) {
-  return path.join(workRoot(project), 'items', `${change}--${id}.json`);
+  return path.join(workItemsDir(project), `${change}--${id}.json`);
 }
 
 export function ensureWorkDirs(project) {
-  const root = workRoot(project);
-  fs.mkdirSync(path.join(root, 'items'), { recursive: true });
-  const indexPath = path.join(root, 'index.json');
+  fs.mkdirSync(workItemsDir(project), { recursive: true });
+  const indexPath = workIndexPath(project);
   if (!fs.existsSync(indexPath)) {
     writeText(indexPath, JSON.stringify({ version: 1, items: [] }, null, 2));
   }
@@ -23,7 +30,7 @@ export function ensureWorkDirs(project) {
 
 export function listWorkItems(project, change) {
   ensureWorkDirs(project);
-  const dir = path.join(workRoot(project), 'items');
+  const dir = workItemsDir(project);
   if (!fs.existsSync(dir)) return [];
   const prefix = change ? `${change}--` : '';
   return fs.readdirSync(dir)
@@ -182,7 +189,7 @@ export function workCounts(project, change) {
 function refreshIndex(project) {
   const items = listWorkItems(project);
   writeText(
-    path.join(workRoot(project), 'index.json'),
+    workIndexPath(project),
     JSON.stringify({
       version: 1,
       updatedAt: new Date().toISOString(),

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { factoryPath, resolveProjectRel } from './layout.mjs';
 
 const SUPPORTED_SCHEMA_VERSION = 1;
 const ALLOWED_PHASES = new Set(['prepared', 'ready-to-commit']);
@@ -476,7 +477,7 @@ export function compareAndApplyTarget(project, target) {
   }
   assertSafeRelativePath(target.path, path.resolve(project));
 
-  const absolute = path.join(project, target.path);
+  const absolute = resolveProjectRel(project, target.path);
   const currentBytes = fs.existsSync(absolute) ? fs.readFileSync(absolute, 'utf8') : '';
   const currentDigest = contentDigest(currentBytes);
 
@@ -684,7 +685,7 @@ export function recoverFinalization(project, options = {}) {
   }
 
   const hadPartialProgress = targets.some((target) => {
-    const absolute = path.join(project, target.path);
+    const absolute = resolveProjectRel(project, target.path);
     const current = fs.existsSync(absolute) ? fs.readFileSync(absolute, 'utf8') : '';
     return contentDigest(current) === target.afterDigest;
   }) || attempt.state === 'finalized';
@@ -758,7 +759,7 @@ export function createFinalizationJournal(project, journal, options = {}) {
     projectRoot: project,
   });
 
-  const dir = path.join(project, '.factory', 'orchestration', 'finalizations');
+  const dir = factoryPath(project, 'orchestration', 'finalizations');
   fs.mkdirSync(dir, { recursive: true });
   const target = finalizationJournalPath(project, validated.attemptId);
   const tmp = path.join(
@@ -811,13 +812,7 @@ export function readFinalizationJournal(project, attemptId, options = {}) {
  * @returns {string}
  */
 export function finalizationJournalPath(project, attemptId) {
-  return path.join(
-    project,
-    '.factory',
-    'orchestration',
-    'finalizations',
-    `${attemptId}.json`,
-  );
+  return factoryPath(project, 'orchestration', 'finalizations', `${attemptId}.json`);
 }
 
 function validateTarget(target, expectedPath, projectRoot, index) {
@@ -975,7 +970,7 @@ function requireOptionString(options, field) {
 }
 
 function readProjectText(project, relPath, { required }) {
-  const absolute = path.join(project, relPath);
+  const absolute = resolveProjectRel(project, relPath);
   if (!fs.existsSync(absolute)) {
     if (required) {
       throw new Error(`finalization plan missing required target: ${relPath}`);
@@ -1028,7 +1023,7 @@ function atomicWriteText(absolutePath, bytes) {
 }
 
 function readJsonObject(project, relPath, label) {
-  const absolute = path.join(project, relPath);
+  const absolute = resolveProjectRel(project, relPath);
   let text;
   try {
     text = fs.readFileSync(absolute, 'utf8');
@@ -1112,12 +1107,12 @@ function isFinalizationCommitted(project, journal, item, targets, commit) {
     }
   }
   for (const target of targets) {
-    const absolute = path.join(project, target.path);
+    const absolute = resolveProjectRel(project, target.path);
     const current = fs.existsSync(absolute) ? fs.readFileSync(absolute, 'utf8') : '';
     if (contentDigest(current) !== target.afterDigest) return false;
   }
   if (commit) {
-    const absolute = path.join(project, commit.path);
+    const absolute = resolveProjectRel(project, commit.path);
     const current = fs.existsSync(absolute) ? fs.readFileSync(absolute, 'utf8') : '';
     if (contentDigest(current) !== commit.afterDigest) return false;
   }

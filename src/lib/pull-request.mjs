@@ -22,7 +22,7 @@ import {
 import { forgeConfigErrors, readForgeConfig } from './integration-config.mjs';
 import { createPlan, mcpOrgName } from './mcp-plan.mjs';
 import { readJsonFile } from './json-input-file.mjs';
-import { halted, writeText } from './layout.mjs';
+import { halted, writeText, factoryPath } from './layout.mjs';
 
 const CHANGE_NAME = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
 
@@ -402,7 +402,7 @@ function resolveSourceRevision(project, change) {
 }
 
 function listAttemptsForChange(project, change) {
-  const root = path.join(project, '.factory', 'attempts');
+  const root = factoryPath(project, 'attempts');
   if (!fs.existsSync(root)) return [];
   const attempts = [];
   for (const name of fs.readdirSync(root)) {

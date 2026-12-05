@@ -381,3 +381,16 @@ Each `redFailures` entry SHALL also carry `commandDigest`, the digest of the reg
 #### Scenario: No git history
 - **WHEN** a red run exits zero where git has no commit
 - **THEN** the entry's `sourceRevision` is null
+
+### Requirement: Recording evidence does not need a commit per step
+Recording a passing check, a red record, or an acceptance bound to the current revision SHALL NOT require a commit of factory run state. Every required check recorded at one source revision SHALL be accepted without an intermediate commit, and `complete` SHALL still refuse when any required check has no record bound to the current HEAD.
+
+#### Scenario: Two checks on one revision
+- **WHEN** two required checks pass at the same HEAD in a project with the local location
+- **THEN** both results are recorded against that HEAD
+- **AND** no commit is created between them
+
+#### Scenario: Missing check still blocks complete
+- **WHEN** one required check has no record bound to the current HEAD
+- **THEN** `complete` refuses
+- **AND** the refusal names the missing check
