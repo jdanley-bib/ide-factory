@@ -5,24 +5,32 @@
 Part of #66, under the epic #65. `scenario-driven-build` made red optional: governance rules 12 and 13 say no transition, handoff, acceptance, or completion requires one, and the code agrees. The prose has not caught up in two places.
 
 - README step 5 of "How a change gets built" still says completion fails closed unless "test checks have a recorded red failure". Step 4 of the same list says "A failing test is optional". An agent that reads the README gets both. The same README names `red-missing` as a live unmet invariant, but that code is retired in `src/lib/blocked-states.mjs` and no gate emits it.
-- Governance rule 2 in `templates/factory/governance.md` reads "he IDE session the human opened", with a lost first letter. Every project installed from the template gets the typo.
+- Governance rule 2 in `templates/factory/governance.md` reads "he IDE session the human opened", with a lost first letter.
 
-Nothing keeps these from drifting again. `test/red-not-required-text.test.mjs` scans the packets and the shipped templates for four stale phrases, but not the README and not the sentence in step 5, and it does not compare any text with what governance says. A gate-adding proposal also has no stated reason to exist. The red gate was added and then removed after it cost more than it protected, and the next gate proposal should have to say what friction it serves and what it costs before it is accepted.
+Two things keep fixes like these from reaching anyone or lasting.
+
+- `idefactory init` writes `.factory/governance.md` only when it is missing, and `upgrade` never touches it. A fix to the template reaches new projects only, and every older install keeps whatever it was given. Governance is the operational baseline, so it is the one file that most needs to follow the factory. Skills, rules, and the shared instruction sections already refresh safely through the adapter sync, which updates an unmodified file and preserves and reports an edited one.
+- Nothing checks the README against governance. `test/red-not-required-text.test.mjs` scans the packets and the shipped templates for four stale phrases, not the README, and it does not compare any text with what governance says. A gate-adding proposal also has no stated reason to exist. The red gate was added and then removed after it cost more than it protected. The next gate proposal should have to say what friction it serves and what it costs.
 
 ## What Changes
 
-- README: rewrite step 5 so completion requires a passing CLI record for every required check bound to the current clean HEAD, a reviewer who differs from the implementer, and nothing about red. Remove `red-missing` from the list of live invariants, and say in one clause that it is retired where the list needs to mention it. Fix any other sentence that states a mandatory red; the survey found only these two.
-- `templates/factory/governance.md`: fix the rule 2 typo to "The IDE session the human opened is the only model budget."
-- New test `test/docs-agree-on-red.test.mjs`. It reads governance rules 12 and 13 and, while they say red is optional, fails when the README, a shipped skill, a charter, a command template, or a rule says red or a failing test is required. It reuses the phrase list of `red-not-required-text.test.mjs`, adds the README phrasing found above, and proves the detector by feeding it the old step 5 sentence. It also asserts that rule 2 of the template reads "The IDE session the human opened".
-- `openspec/config.yaml`: a second `proposal` rule saying a proposal that adds a gate, a check, or a lockout states the observed friction or outcome it serves and the cost it adds.
-- New test `test/proposal-outcome.test.mjs`: every active proposal created on or after 2026-12-05 (the `created` date in its `.openspec.yaml`) has a `## Outcome and cost` section that either states an outcome and a cost or states that it adds no gate, check, or lockout. Proposals created earlier are exempt, so the twelve open changes are untouched.
-- `AGENTS.md`: a short "Gate freeze" section outside the managed `idefactory:start`/`idefactory:end` block, so `idefactory upgrade` keeps it. It says no new gate machinery without the outcome and cost statement.
+- README: rewrite step 5 so completion requires a passing CLI record for every required check bound to the current clean HEAD and a reviewer who differs from the implementer, with nothing about red. Remove `red-missing` from the list of live invariants. Fix any other sentence that states a mandatory red; the survey found only these two.
+- `templates/factory/governance.md`: fix rule 2 to "The IDE session the human opened is the only model budget."
+- `.factory/governance.md` becomes a generated file. `init` and `upgrade` write it through the adapter sync, so an unmodified copy is updated, a missing copy is created, and a copy with custom content is not overwritten. The report names it as preserved, stages the incoming rendering and a diff beside the run, and prints the commands to resolve it (`idefactory adapters pin`, `idefactory upgrade --replace .factory/governance.md`, or edit and run again). `--replace` keeps a backup. `scripts/build-adapter-history.mjs` records past governance renderings so installs that never edited the file are recognized as unmodified and updated.
+- Gate freeze: a short statement in `templates/fragments/instructions.md`, the shared section the sync writes between the `idefactory:start` and `idefactory:end` markers of `AGENTS.md`, `.github/copilot-instructions.md`, and `CLAUDE.md`. It says no new gate, check, or lockout is added without a statement of the observed friction or outcome it serves and the cost it adds, and that existing gates stay. Because it is in the template, `init` and `upgrade` put it in every project, and this repository's own files are regenerated by running `upgrade`.
+- `openspec/config.yaml`: a second `proposal` rule saying a proposal that adds a gate, a check, or a lockout states the observed friction or outcome it serves and the cost it adds, under a `## Outcome and cost` heading.
+- New test `test/proposal-outcome.test.mjs`: every active proposal created on or after 2026-12-05 (the `created` date in its `.openspec.yaml`) has a `## Outcome and cost` section that either states an outcome and a cost or states that it adds no gate, check, or lockout. Earlier proposals are exempt, so the twelve open changes are untouched.
+- New test `test/docs-agree-on-red.test.mjs`. It reads governance rules 12 and 13 and, while they say red is optional, fails when the README, a shipped skill, a charter, a command template, or a rule says red or a failing test is required. It shares the phrase list of `red-not-required-text.test.mjs`, adds the README phrasing found above, and proves the detector by feeding it the old step 5 sentence. It also asserts that rule 2 of the template reads "The IDE session the human opened".
 
 ## Outcome and cost
 
-Outcome: an agent that reads the README, a skill, or a rule gets one answer on red, and a reviewer of a gate-adding proposal has the friction and the cost in front of them. The #65 epic exists because gates piled up faster than evidence that they helped.
+Outcome: an agent that reads the README, a skill, or a rule gets one answer on red. A fix to governance reaches existing projects instead of only new ones. A reviewer of a gate-adding proposal has the friction and the cost in front of them. The #65 epic exists because gates piled up faster than evidence that they helped.
 
-Cost: two small tests that run in `npm test`, one extra section in each new proposal, and one rule an author has to follow. No gate, check, lockout, or command is added to the factory itself, and no existing gate is removed.
+Cost:
+- `upgrade` and `init` now manage one more file. A project whose `.factory/governance.md` has custom content gets a preserved report and exit code 3 (the existing conflict code) until the owner pins the file, replaces it, or makes it match. Nothing is overwritten without that choice.
+- The gate-freeze text is added to the shared instruction section of every project that upgrades, which is a few lines of agent context.
+- Two tests that run in `npm test`, one extra section in each new proposal, and one rule for authors.
+- No gate, check, lockout, or command is added to the factory's behavior, and no existing gate is removed.
 
 ## Capabilities
 
@@ -32,24 +40,29 @@ None.
 
 ### Modified Capabilities
 
-- `human-governance`: the governance baseline's rule 2 reads correctly; proposals that add gate machinery state an outcome and a cost, and the repository records the freeze.
-- `guided-build`: shipped documentation agrees with governance that red is optional.
+- `guided-build`: shipped documentation agrees with governance that red is optional, and the README lists only live blocked-state codes.
+- `human-governance`: the governance baseline's rule 2 reads correctly, and proposals state an outcome and a cost.
+- `adapter-ownership`: the governance baseline is a generated file with the same protection as other generated files.
+- `ide-adapters`: the shared instruction section carries the gate freeze.
 
 ## Overlap with open changes
 
-Checked against the twelve open changes listed in the issue. None edits the README step 5 sentence, rule 2, `openspec/config.yaml`, or the repository's `AGENTS.md`, so none conflicts on the files this change edits.
+Checked against the twelve open changes listed in the issue. None edits README step 5, rule 2, `openspec/config.yaml`, or `templates/fragments/instructions.md`, and none changes how the adapter sync treats `.factory/governance.md`.
 
-- `disclose-effective-requirements`, `red-method-selection`, `actionable-blocked-states`: modify `guided-build`. Their requirements are about packets, methods, and standing decisions. This change adds one separate `guided-build` requirement and modifies none of theirs. `disclose-effective-requirements` MODIFIES a requirement named "Packet states the red requirement", which is no longer in the main spec (the main spec has "Packet states the task class and required checks"). That is a stale delta in that change, not caused by this one.
+- `disclose-effective-requirements`, `red-method-selection`, `actionable-blocked-states`: modify `guided-build`. Their requirements are about packets, methods, and standing decisions. This change adds separate `guided-build` requirements and modifies none of theirs. `disclose-effective-requirements` MODIFIES a requirement named "Packet states the red requirement", which is no longer in the main spec (the main spec has "Packet states the task class and required checks"). That is a stale delta in that change, not caused by this one.
 - `align-approval-actions`, `add-cloud-board-factory`: modify `human-governance`. Requirements "Approval record", "Action lists agree", "Approve help lists every action", and "Doctor checks optional integrations" are untouched here. "Action lists agree" is already in the main spec, so that change appears partly applied but unarchived.
-- `append-red-records`, `accepted-attempt-evidence-recovery`, `red-method-selection`: their tasks touch README and `governance.md` for red reuse, waive, invalidate, and method wording. They describe red as optional already. This change edits only README step 5, the `red-missing` mention, and rule 2, so the edits do not overlap line for line, but a rebase may be needed if any of those changes later edits the same README paragraph.
-- The rest (`agent-judged-operation-retries`, `cover-routine-steps-on-request`, `measure-autonomy`, `preserve-check-argv`, `reconcile-changed-tasks`): no shared capability or file.
-- Archived `scenario-driven-build` and `single-source-agent-guidance` are the base this builds on.
+- `cover-routine-steps-on-request`, `add-cloud-board-factory`: modify `ide-adapters`. This change adds one requirement there and touches none of theirs.
+- `append-red-records`, `accepted-attempt-evidence-recovery`, `red-method-selection`: their tasks edit README and `governance.md` for red wording. They describe red as optional already. Once `governance.md` is generated, those edits will also reach existing installs. This change edits only README step 5, the `red-missing` mention, and rule 2, so there is no line overlap, but a rebase may be needed if any of them edits the same README paragraph. Every change that edits a template also changes `templates/adapter-history.json`, which `scripts/build-adapter-history.mjs` rebuilds, so rebase conflicts in that file are resolved by rerunning it.
+- The rest (`agent-judged-operation-retries`, `measure-autonomy`, `preserve-check-argv`, `reconcile-changed-tasks`): no shared capability or file.
+- Archived `scenario-driven-build`, `single-source-agent-guidance`, and `preserve-adapter-customizations` are the base this builds on.
 
 Out of scope:
 
 - Removing, weakening, or changing any existing gate, check, or lockout. The new rule and the freeze apply to new proposals only.
 - Rewriting, reordering, or splitting the README.
 - Retiring or renaming the `red-missing` blocked-state code or any command.
-- Refreshing existing installs. `.factory/governance.md` is written only when missing, so projects installed before this fix keep their copy; this repository's own `.factory/governance.md` already reads correctly and is left as is.
-- Generating guidance from tables, which `single-source-agent-guidance` already does.
+- Making other `.factory/` state files generated (`team.md`, `routing.md`, `decisions.md`, `config.json`, `profiles.json`, agent charters and histories). Only `governance.md` changes.
+- An interactive confirmation prompt. The existing report, staged diff, backup, and `--replace` flow is the warning.
+- Extension points for governance. `.factory/extensions/` stays as it is.
+- Writing the outcome-and-cost rule into other projects' `openspec/config.yaml`, which `init` leaves alone once it exists.
 - Changing `openspec validate` itself or the pinned OpenSpec version.

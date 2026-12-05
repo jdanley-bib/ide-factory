@@ -2,15 +2,15 @@
 
 ### Requirement: Governance baseline names the IDE session as the model budget
 
-The installed governance baseline SHALL state in rule 2 that the IDE session the human opened is the only model budget, and the shipped template SHALL read "The IDE session the human opened is the only model budget." A test SHALL fail when the template's rule 2 reads otherwise.
+The shipped governance baseline SHALL state in rule 2 that the IDE session the human opened is the only model budget, and SHALL read "The IDE session the human opened is the only model budget." A test SHALL fail when the template's rule 2 reads otherwise.
 
 #### Scenario: Rule 2 reads correctly
 - **WHEN** a project is initialized from the shipped template
 - **THEN** rule 2 of `.factory/governance.md` begins "IDE models only. The IDE session the human opened"
 
-#### Scenario: Existing installs are not rewritten
-- **WHEN** a project that already has `.factory/governance.md` is upgraded
-- **THEN** the file is not rewritten by this requirement
+#### Scenario: Template typo
+- **WHEN** the template's rule 2 reads "he IDE session"
+- **THEN** the test fails
 
 ### Requirement: Proposal rule asks for an outcome and a cost
 
@@ -39,11 +39,3 @@ Every active proposal created on or after 2026-12-05 SHALL contain a `## Outcome
 #### Scenario: Missing creation date
 - **WHEN** an active proposal's `.openspec.yaml` has no readable `created` date and no section
 - **THEN** the test fails and names the change
-
-### Requirement: Gate freeze is recorded for agents
-
-The repository's `AGENTS.md` SHALL record, outside the managed factory block, that no new gate, check, or lockout machinery is added without the outcome and cost statement of the preceding requirement. Upgrading the factory's managed block SHALL preserve it.
-
-#### Scenario: Freeze survives upgrade
-- **WHEN** `idefactory upgrade` rewrites the managed block of `AGENTS.md`
-- **THEN** the gate-freeze section outside the markers is unchanged
