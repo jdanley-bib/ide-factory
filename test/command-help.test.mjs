@@ -25,7 +25,7 @@ import { parseArgs, run } from '../src/lib/run.mjs';
 import { cliCommandKey, isMutatingCommand } from '../src/lib/writer-lease.mjs';
 import { cleanup, idefactory, repoRoot, tempProject } from './helpers.mjs';
 
-const GLOBAL_HELP_DIGEST = 'c31d77f91c84e7cfe683e0ec67c23ba01e54be8e7eb07228cbf6729ff36dcf32';
+const GLOBAL_HELP_DIGEST = 'fabd287de0c3ebc0edd1318ec2ed1044d6a25ef9950f0fe150c5a637379faae4';
 
 async function cli(args, cwd = os.tmpdir()) {
   let out = '';

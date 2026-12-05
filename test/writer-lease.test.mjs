@@ -665,3 +665,34 @@ test('release uses rename so a concurrent stale takeover cannot delete the succe
     cleanup(dir);
   }
 });
+
+test('checks add is mutating and checks preview is read-only', () => {
+  assert.equal(cliCommandKey('checks', ['add', 'sast'], {}), 'checks add');
+  assert.equal(isMutatingCommand('checks add'), true);
+  assert.equal(isReadOnlyCommand('checks add'), false);
+  assert.equal(cliCommandKey('checks', ['preview'], {}), 'checks preview');
+  assert.equal(isReadOnlyCommand('checks preview'), true);
+  assert.equal(isMutatingCommand('checks preview'), false);
+});
+
+test('checks add fails with the lease-held error while another writer holds the lease and leaves checks.json unchanged', async () => {
+  const dir = tempProject();
+  try {
+    assert.equal((await idefactory(dir, ['init'])).code, 0);
+    const registry = path.join(dir, '.factory', 'checks.json');
+    const before = fs.readFileSync(registry, 'utf8');
+    const lease = acquireWriterLease(dir, 'complete');
+    try {
+      const blocked = await idefactory(dir, ['checks', 'add', 'sast', '--argv', 'semgrep']);
+      assert.notEqual(blocked.code, 0, blocked.out);
+      assert.match(blocked.err, /lease/i);
+      assert.equal(fs.readFileSync(registry, 'utf8'), before);
+      const preview = await idefactory(dir, ['checks', 'preview']);
+      assert.equal(preview.code, 0, preview.err);
+    } finally {
+      releaseWriterLease(dir, lease.leaseId);
+    }
+  } finally {
+    cleanup(dir);
+  }
+});

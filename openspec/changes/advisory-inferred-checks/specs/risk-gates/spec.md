@@ -22,7 +22,7 @@ Moving from `security-checking` to `awaiting-review` SHALL require a passing CLI
 
 #### Scenario: Explicit security profile still needs threat review
 - **WHEN** an item's factory block sets `securityProfile` to `security-sensitive` and lists no security-patterned check
-- **THEN** a passing `threat-review` record is required, and the item has a requirement problem while `threat-review` has no registered command
+- **THEN** the transition from `security-checking` to `awaiting-review` is rejected until a passing `threat-review` record exists
 
 #### Scenario: Registered security kind is required
 - **WHEN** an item's `securityProfile` was inferred and `sast` is registered and in its required checks

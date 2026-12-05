@@ -237,6 +237,38 @@ test('run emits one-role orchestration request without launching a model', async
     assert.equal(request.role, 'engineer');
     assert.ok(request.modelProfile);
     assert.equal(Object.keys(request).filter((key) => key === 'role').length, 1);
+    assert.deepEqual(request.checks, ['unit']);
+    assert.deepEqual(request.advisoryChecks, []);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('run request lists registered kinds as checks and unregistered inferred kinds as advisoryChecks', async () => {
+  const dir = tempProject();
+  try {
+    assert.equal((await idefactory(dir, ['init'])).code, 0);
+    setPolicyVersion(dir, 1);
+    fs.mkdirSync(path.join(dir, 'openspec/changes/demo'), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, 'openspec/changes/demo/tasks.md'),
+      [
+        '- [ ] 1.1 Add parser',
+        '  factory:',
+        '    kind: general',
+        '    checks: [unit]',
+        '    roles: [engineer, reviewer, scribe]',
+        '',
+      ].join('\n'),
+    );
+    assert.equal((await idefactory(dir, ['sync-tasks', 'demo'], {}, { rawRegistry: true })).code, 0);
+    writeCheckRegistry(dir, { unit: 0 });
+    const result = await idefactory(dir, ['run', '--change', 'demo', '--max-tasks', '1']);
+    assert.equal(result.code, 2, result.err + result.out);
+    const request = parseOrchestrationJson(result.out);
+    assert.deepEqual(request.checks, ['unit']);
+    assert.ok(request.advisoryChecks.includes('build'), JSON.stringify(request));
+    assert.ok(!request.checks.includes('build'));
   } finally {
     cleanup(dir);
   }

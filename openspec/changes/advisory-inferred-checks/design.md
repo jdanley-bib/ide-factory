@@ -9,7 +9,7 @@ See proposal.md for why. What the code does today, read from `main`:
 - A title with "security" infers kind `security`, risk `high`, the `security-sensitive` profile (`unit`, `build`, `dependency-audit`, `secret-scan`, `sast`, `threat-review`), the item checks `unit`, `build`, `dependency-audit`, `threat-review`, and `securityProfile: security-sensitive`. This repository registers only `unit`, so such a task cannot start.
 - `requiresSecurityStage` and `requiredSecurityKinds` (`src/lib/risk-gates.mjs`) read the stored fields. The required security kinds fall back to `threat-review`.
 - `sync-tasks` already prints `warning: requirement problem ...` lines. `doctor` already warns `unmapped check kind: <kind>` for every profile kind with no entry. `checks preview` prints only missing registry entries for every profile kind. No command registers a single check: `idefactory setup --map` rewrites governance and, under strict governance, asks for the verifier again.
-- Drift detection (`gateShape` in `src/lib/reconcile-diff.mjs`) digests `checks`, `verificationProfile`, `route`, `taskType`, and dependencies for attempted items only. An item with no attempt is silently re-classified on each sync.
+- `sync-tasks` re-classifies an item only when its wording changed and it has no attempt. When the wording is unchanged it compares the stored classification with the plan (`gateShape` in `src/lib/reconcile-diff.mjs`: `checks`, `verificationProfile`, `route`, `taskType`, dependencies) and reports drift, which a person resolves with `sync-tasks --apply` and an `adopt-classification` decision.
 
 ## Goals / Non-Goals
 
@@ -73,7 +73,9 @@ The `agent-step` request's `checks` becomes the required kinds, and a new `advis
 
 ### D8. Drift ignores a missing record
 
-`gateShape` adds the inferred list only when the stored item has one. Without that, every attempted item would report drift on the first sync after the upgrade. Unattempted items are rewritten silently on sync today, so they pick up the record and the new advisory behavior with no action.
+`gateShape` adds the inferred list only when the stored item has one. Without that, every item would report drift on the first sync after the upgrade, and an attempted item could never be quiet again.
+
+A missing record is filled in by `sync-tasks` for an item with no attempt, when its stored classification equals the plan's. The plan comes from the current `tasks.md`, so the record it gives is accurate. This is how existing items gain the advisory behavior without a drift report. An attempted item keeps no record and stays fully explicit, so an attempt in flight is never weakened. A human promotes a check by editing the task's `factory` block; the existing drift report and `adopt-classification` decision then rewrite the item, record included.
 
 ### D9. Where each rule is specified
 
@@ -85,10 +87,10 @@ The issue lists `risk-gates` and `spec-to-backlog`. The required set lives in `g
 - [An inferred check someone relied on being ignored now shows as advisory noise] → It is one line per kind in the packet and in `sync-tasks` output, with the promote hint. It is not an error.
 - [`doctor` can newly exit non-zero] → Only when an open item is stranded by a required kind with no command, which already stops every attempt. The error names the item and the command.
 - [`checks preview` exits 1 in the case where people most use it] → It prints the same JSON as before plus the new lists. Scripts that ignore the exit code are unaffected. If the maintainer prefers a report that always exits zero, drop the exit rule and keep `doctor` as the failing check.
-- [A stored item with no record never becomes advisory until its task is synced again, and an attempted item never] → This is deliberate: fail-closed, no silent weakening of an in-flight attempt.
+- [An attempted item with no record never becomes advisory] → This is deliberate: fail-closed, no silent weakening of an in-flight attempt.
 - [Inferred security with nothing registered runs the security stage with no required CLI record] → The security reviewer still reviews. A kind that is registered later becomes required through D2.
 - [The frozen global help digest changes] → One usage line is added with its command help line, as the digest and usage-line tests require.
 
 ## Migration Plan
 
-No migration step. New items carry `inferred`. An existing item without a record keeps its behavior. An unattempted existing item is rewritten with a record on the next `sync-tasks`. `requirements --json` keeps `schemaVersion` 1 and only gains fields. Rollback is a revert: the extra `factory.inferred` field is ignored by older code, which then treats every stored check as required, as it does today.
+No migration step. New items carry `inferred`. An existing item without a record keeps its behavior until the next `sync-tasks` with no drift fills in its record, which happens only for an item with no attempt. `requirements --json` keeps `schemaVersion` 1 and only gains fields. Rollback is a revert: the extra `factory.inferred` field is ignored by older code, which then treats every stored check as required, as it does today.

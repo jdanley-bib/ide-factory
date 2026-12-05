@@ -118,7 +118,7 @@ export function completeWorkItem(project, change, taskId, attemptId, options = {
     allowDirtyWorktree: Boolean(resumeJournal),
     expectedSourceRevision: resumeJournal?.sourceRevision,
   });
-  assertPassingCliSecurityEvidence(project, attempt, item);
+  assertPassingCliSecurityEvidence(project, attempt, item, requiredChecks);
 
   const faultHook = typeof options.faultHook === 'function' ? options.faultHook : null;
   const completionDate = typeof options.completionDate === 'string' && options.completionDate.length > 0

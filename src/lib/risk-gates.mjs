@@ -371,17 +371,18 @@ export function requiresSecurityStage(item) {
 }
 
 /**
- * Required CLI security evidence kinds for security-stage work.
- * When the profile is security-sensitive and no check is security-patterned,
- * the required kind is threat-review.
+ * Required CLI security evidence kinds for security-stage work: the security-patterned kinds
+ * among the item's required checks. With none, an explicit security-sensitive profile still
+ * requires threat-review; an inferred one requires nothing.
  */
-export function requiredSecurityKinds(item) {
+export function requiredSecurityKinds(item, requiredKinds = item?.factory?.checks || []) {
   if (!requiresSecurityStage(item)) return [];
-  const patterned = [...new Set(
-    (item.factory?.checks || []).filter((check) => isSecurityPatternedCheck(check)),
-  )];
+  const patterned = [...new Set(requiredKinds.filter((check) => isSecurityPatternedCheck(check)))];
   if (patterned.length > 0) return patterned;
-  return ['threat-review'];
+  const inferred = Array.isArray(item.factory?.inferred) ? item.factory.inferred : [];
+  const explicitProfile = item.factory?.securityProfile === 'security-sensitive'
+    && !inferred.includes('securityProfile');
+  return explicitProfile ? ['threat-review'] : [];
 }
 
 /**
@@ -389,8 +390,8 @@ export function requiredSecurityKinds(item) {
  * bound to this attempt and the current clean HEAD. Red and unverified
  * caller-written rows do not count.
  */
-export function assertPassingCliSecurityEvidence(project, attempt, item) {
-  const required = requiredSecurityKinds(item);
+export function assertPassingCliSecurityEvidence(project, attempt, item, requiredKinds) {
+  const required = requiredSecurityKinds(item, requiredKinds);
   if (required.length === 0) return;
 
   const registryPath = path.join(project, '.factory', 'checks.json');

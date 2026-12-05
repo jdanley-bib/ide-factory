@@ -1131,3 +1131,73 @@ test('implementation notes record strict validate, npm test, and doctor', () => 
   assert.match(notes, /npm test/);
   assert.match(notes, /node src\/cli\.mjs doctor/);
 });
+
+async function seedInferredSecurityChange(dir, {
+  kind = 'general',
+  checksLine = '    checks: [unit]',
+  profileLine = '    verificationProfile: cli',
+} = {}) {
+  assert.equal((await idefactory(dir, ['init'])).code, 0);
+  setPolicyVersion(dir, 1);
+  fs.mkdirSync(path.join(dir, 'openspec/changes/demo'), { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, 'openspec/changes/demo/tasks.md'),
+    [
+      '- [ ] 3.1 Security stage fixture',
+      '  factory:',
+      `    kind: ${kind}`,
+      '    dependencies: []',
+      ...(checksLine ? [checksLine] : []),
+      ...(profileLine ? [profileLine] : []),
+      '    roles: [engineer, security-reviewer, reviewer, scribe]',
+      '',
+    ].join('\n'),
+  );
+  assert.equal((await idefactory(dir, ['sync-tasks', 'demo'], {}, { rawRegistry: true })).code, 0);
+}
+
+test('an inferred security profile with nothing registered needs no CLI security record', async () => {
+  const dir = tempProject();
+  try {
+    await seedInferredSecurityChange(dir);
+    writeCheckRegistry(dir, { unit: 0 });
+    const item = JSON.parse(fs.readFileSync(path.join(dir, '.factory/work/items/demo--3.1.json'), 'utf8'));
+    assert.equal(item.factory.securityProfile, 'security-sensitive');
+    assert.ok(item.factory.inferred.includes('securityProfile'));
+    const started = await idefactory(dir, ['attempt', 'start', 'demo', '3.1']);
+    assert.equal(started.code, 0, started.err + started.out);
+    const attemptId = JSON.parse(started.out).id;
+    await advanceToSecurityChecking(dir, attemptId);
+    await recordPassingSecurityCheck(dir, attemptId, 'unit');
+    const ok = await idefactory(dir, [
+      'attempt', 'transition', attemptId, 'awaiting-review',
+      '--evidence', JSON.stringify({ verdict: 'ACCEPT', securityReviewerId: SECURITY_REVIEWER }),
+    ]);
+    assert.equal(ok.code, 0, ok.err + ok.out);
+    assert.equal(getAttempt(dir, attemptId).state, 'awaiting-review');
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('a registered security kind is required to leave security-checking even when the profile was inferred', async () => {
+  const dir = tempProject();
+  try {
+    await seedInferredSecurityChange(dir, { kind: 'security', checksLine: '', profileLine: '' });
+    const started = await idefactory(dir, ['attempt', 'start', 'demo', '3.1']);
+    assert.equal(started.code, 0, started.err + started.out);
+    const attemptId = JSON.parse(started.out).id;
+    await advanceToSecurityChecking(dir, attemptId);
+    writeCheckRegistry(dir, { unit: 0, sast: 0 });
+    const evidence = JSON.stringify({ verdict: 'ACCEPT', securityReviewerId: SECURITY_REVIEWER });
+    const early = await idefactory(dir, ['attempt', 'transition', attemptId, 'awaiting-review', '--evidence', evidence]);
+    assert.notEqual(early.code, 0, early.out);
+    assert.match(early.err, /sast/);
+    assert.equal(getAttempt(dir, attemptId).state, 'security-checking');
+    await recordPassingSecurityCheck(dir, attemptId, 'sast');
+    const ok = await idefactory(dir, ['attempt', 'transition', attemptId, 'awaiting-review', '--evidence', evidence]);
+    assert.equal(ok.code, 0, ok.err + ok.out);
+  } finally {
+    cleanup(dir);
+  }
+});

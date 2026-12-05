@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Classification records what it inferred
-`sync-tasks` SHALL store with each work item which of `checks`, `verificationProfile`, and `securityProfile` it inferred from the task text. Values from the task's own `factory` block SHALL NOT be recorded as inferred. A later sync that refreshes an item with no attempt SHALL rewrite the record. An item that has an attempt SHALL keep its stored record. Drift detection SHALL compare the record only when the stored item has one.
+`sync-tasks` SHALL store with each work item which of `checks`, `verificationProfile`, and `securityProfile` it inferred from the task text. Values from the task's own `factory` block SHALL NOT be recorded as inferred.
 
 #### Scenario: Plain task
 - **WHEN** a task has no `factory` block and sync-tasks creates its work item
@@ -11,11 +11,19 @@
 - **WHEN** a task's `factory` block sets `checks` and `verificationProfile` but not `securityProfile`
 - **THEN** the item records only `securityProfile` as inferred
 
-#### Scenario: Refresh promotes a value
-- **WHEN** a human adds `checks: [threat-review]` to a task whose item has no attempt and syncs again
+### Requirement: The inferred record is kept in step by sync
+A sync with no drift SHALL fill in a missing record for an item that has no attempt. Adopting a changed classification SHALL rewrite the record. An item that has an attempt SHALL keep its stored record, or its lack of one. Drift detection SHALL compare the record only when the stored item has one.
+
+#### Scenario: Existing item without a record
+- **WHEN** sync-tasks runs for an item with no attempt and no inferred record, and its stored classification equals the plan's
+- **THEN** the item gains the record the plan gives
+- **AND** its other fields are unchanged
+
+#### Scenario: Adopting a promotion
+- **WHEN** a human adds `checks: [threat-review]` to the `factory` block of a synced task, sync-tasks reports drift, and `--apply` adopts the classification
 - **THEN** the item no longer records `checks` as inferred
 
-#### Scenario: Stored item without a record
+#### Scenario: Attempted item without a record
 - **WHEN** sync-tasks runs for a change whose attempted item has no inferred record
 - **THEN** it reports no drift because of the missing record
 - **AND** the item is unchanged

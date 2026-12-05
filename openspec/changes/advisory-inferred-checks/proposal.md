@@ -8,7 +8,7 @@ So the fix is narrow. A check a human registered or required keeps blocking. A c
 
 ## What Changes
 
-- Classification records which of `checks`, `verificationProfile`, and `securityProfile` it inferred, on the work item (`factory.inferred`). A value from the task's own `factory` block is explicit and is never recorded as inferred. A stored item with no record is treated as fully explicit, so its behavior does not change until its task is synced again.
+- Classification records which of `checks`, `verificationProfile`, and `securityProfile` it inferred, on the work item (`factory.inferred`). A value from the task's own `factory` block is explicit and is never recorded as inferred. A stored item with no record is treated as fully explicit, so its behavior does not change until a sync fills in its record, which it does only for an item that has no attempt.
 - The resolved requirement set splits into required and advisory checks:
   - A check is required when the task's own `factory.checks` or an explicitly named verification profile lists it, or when its kind has a registered command.
   - A check that is inferred and has no registered command is advisory. It is listed with the reason and never blocks an attempt, the review handoff, or completion.
@@ -18,7 +18,7 @@ So the fix is narrow. A check a human registered or required keeps blocking. A c
 - Plan time reports the same set. `sync-tasks`, `idefactory checks preview`, and `idefactory doctor` separate checks that block (required, no command) from advisory ones, and give the registering command for each blocking kind. `doctor` fails, and `checks preview` exits non-zero, only when an open work item is blocked this way. A kind that no open item needs stays a warning.
 - The work packet, the reviewer packet, the run request, and `idefactory requirements` list advisory checks apart from required ones and say how a human promotes one: list it in the task's `factory` block.
 - New command `idefactory checks add <kind> --argv <part>...` registers one check without the setup dialog and without changing governance or the test decision. It never replaces an entry that already exists.
-- Drift detection (`sync-tasks`) includes the inferred record, but a stored item with no record never reports drift for the missing record.
+- Drift detection (`sync-tasks`) includes the inferred record, but a stored item with no record never reports drift for the missing record. A sync with no drift fills in the record for an item that has no attempt.
 
 ## Outcome and cost
 

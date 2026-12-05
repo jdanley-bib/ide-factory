@@ -10,6 +10,7 @@ import { assertIdentity } from './identity.mjs';
 import { describeException, listAllExceptions } from './red-exceptions.mjs';
 import { describeCoverage, describeMethod, listAllMethods } from './red-method.mjs';
 import { confirmPrincipal, configuredPrincipalProvider, readPolicyVersion } from './principal.mjs';
+import { checkReport } from './check-report.mjs';
 import { formatArgv, registeredArgv } from './checks-preview.mjs';
 import { setupReadinessErrors } from './setup.mjs';
 import { layoutFor, malformedAdapterNotes } from './adapters.mjs';
@@ -113,8 +114,21 @@ export function doctor(project, env = process.env) {
   const policyVersion = readPolicyVersion(project);
   for (const item of setupReadinessErrors(project)) errors.push(item);
   for (const note of malformedAdapterNotes(project)) warnings.push(note);
+  const report = checkReport(project);
+  const reported = new Set([...report.blocking, ...report.advisory].map((row) => row.kind));
+  for (const row of report.blocking) {
+    errors.push(`${row.change}/${row.task} requires check kind ${row.kind} with no registered command; register it with: ${row.command}`);
+  }
+  const advisoryBy = new Map();
+  for (const row of report.advisory) {
+    if (!advisoryBy.has(row.kind)) advisoryBy.set(row.kind, []);
+    advisoryBy.get(row.kind).push(`${row.change}/${row.task}`);
+  }
+  for (const [kind, items] of advisoryBy) {
+    warnings.push(`advisory check kind ${kind} for ${items.join(', ')} is inferred and has no registered command, so it is not enforced`);
+  }
   for (const kind of unmappedCheckKinds(project)) {
-    warnings.push(`unmapped check kind: ${kind}`);
+    if (!reported.has(kind)) warnings.push(`unmapped check kind: ${kind}`);
   }
   return { errors, warnings, policyVersion };
 }

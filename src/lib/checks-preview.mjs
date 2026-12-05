@@ -1,12 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { checkReport } from './check-report.mjs';
 import { readText } from './layout.mjs';
+import { registerCommand } from './required-checks.mjs';
 
 /**
  * Print-only preview of missing registry entries.
  * Infers unit from package.json scripts.test. Does not write or spawn checks.
+ * Exits non-zero only when a kind blocks an open work item.
  * @param {string} project
- * @returns {string}
+ * @returns {{ text: string, code: number }}
  */
 export function previewChecks(project) {
   const profiles = readJson(path.join(project, '.factory', 'profiles.json')) || {};
@@ -21,7 +24,7 @@ export function previewChecks(project) {
   }
   const packageJson = readJson(path.join(project, 'package.json'));
   const hasTestScript = typeof packageJson?.scripts?.test === 'string' && packageJson.scripts.test.length > 0;
-  const preview = { missing: [] };
+  const preview = { missing: [], blocking: [], advisory: [] };
   for (const kind of [...required].sort()) {
     if (mapped.has(kind)) continue;
     if (kind === 'unit' && hasTestScript) {
@@ -31,14 +34,20 @@ export function previewChecks(project) {
         cwdPolicy: 'project',
         timeoutMs: 120000,
         artifacts: [],
+        command: 'idefactory checks add unit --argv npm --argv test',
       });
     } else {
-      preview.missing.push({ kind });
+      preview.missing.push({ kind, command: registerCommand(kind) });
     }
   }
+  const report = checkReport(project);
+  preview.blocking = report.blocking.map(({ change, task, kind, command }) => ({ change, task, kind, command }));
+  preview.advisory = report.advisory.map(({ change, task, kind, reason, command }) => ({
+    change, task, kind, reason, command,
+  }));
   const registered = registeredArgv(project);
   if (Object.keys(registered).length) preview.registered = registered;
-  return stringifyWithCompactArgv(preview);
+  return { text: stringifyWithCompactArgv(preview), code: preview.blocking.length ? 1 : 0 };
 }
 
 /**

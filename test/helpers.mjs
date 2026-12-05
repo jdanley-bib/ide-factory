@@ -26,9 +26,11 @@ export function cleanup(dir) {
 export function mapMissingCheckKinds(dir, change) {
   const missing = new Set();
   for (const item of listWorkItems(dir, change)) {
-    for (const problem of resolveRequirements(dir, item).problems) {
+    const resolved = resolveRequirements(dir, item);
+    for (const problem of resolved.problems) {
       if (problem.id.startsWith('unmapped-kind:')) missing.add(problem.id.slice('unmapped-kind:'.length));
     }
+    for (const entry of resolved.advisory) missing.add(entry.kind);
   }
   if (missing.size === 0) return;
   const file = path.join(dir, '.factory', 'checks.json');

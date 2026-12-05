@@ -91,10 +91,11 @@ test('the resolver lists item, profile, and shared checks with their sources', a
     const item = getWorkItem(dir, 'demo', '1.1');
     const resolved = resolveRequirements(dir, item);
     assert.deepEqual(resolved.checks, [
-      { kind: 'contract', sources: ['profile'] },
-      { kind: 'build', sources: ['profile', 'item'] },
-      { kind: 'unit', sources: ['item'] },
+      { kind: 'contract', sources: ['profile'], basis: 'explicit' },
+      { kind: 'build', sources: ['profile', 'item'], basis: 'explicit' },
+      { kind: 'unit', sources: ['item'], basis: 'explicit' },
     ]);
+    assert.deepEqual(resolved.advisory, []);
     assert.deepEqual(resolved.redKinds, ['contract', 'unit']);
     assert.deepEqual(resolved.problems, []);
     assert.deepEqual(requiredChecksFor(dir, item), ['contract', 'build', 'unit']);
@@ -358,6 +359,36 @@ test('the review handoff names every missing check in one message', async () => 
   }
 });
 
+test('requirements lists advisory checks apart from required ones and writes nothing', async () => {
+  const dir = tempProject();
+  try {
+    const tasks = [
+      '- [ ] 1.1 Add parser',
+      '  factory:',
+      '    kind: general',
+      '    dependencies: []',
+      '    checks: [unit]',
+      '    roles: [engineer, reviewer, scribe]',
+      '',
+    ].join('\n');
+    await seed(dir, tasks, { registry: registryOf(['unit', 'sast']) });
+    const before = digestOf(dir);
+    const result = await idefactory(dir, ['requirements', 'demo', '1.1', '--json']);
+    assert.equal(result.code, 0, result.err);
+    const doc = JSON.parse(result.out);
+    assert.equal(doc.schemaVersion, 1);
+    assert.deepEqual(doc.checks.map((entry) => [entry.kind, entry.basis]), [['unit', 'explicit']]);
+    assert.deepEqual(doc.advisory.map((entry) => [entry.kind, entry.basis]), [['build', 'inferred']]);
+    assert.match(doc.advisory[0].reason, /no registered command/);
+    assert.deepEqual(doc.problems, []);
+    const text = await idefactory(dir, ['requirements', 'demo', '1.1']);
+    assert.match(text.out, /^Advisory checks \(not enforced\):\n- build /m);
+    assert.equal(digestOf(dir), before);
+  } finally {
+    cleanup(dir);
+  }
+});
+
 test('requirements prints one JSON document and writes nothing', async () => {
   const dir = tempProject();
   try {
@@ -371,9 +402,10 @@ test('requirements prints one JSON document and writes nothing', async () => {
     const doc = JSON.parse(result.out);
     assert.equal(doc.schemaVersion, 1);
     assert.deepEqual(doc.checks, [
-      { kind: 'contract', sources: ['profile'] },
-      { kind: 'unit', sources: ['item'] },
+      { kind: 'contract', sources: ['profile'], basis: 'explicit' },
+      { kind: 'unit', sources: ['item'], basis: 'explicit' },
     ]);
+    assert.deepEqual(doc.advisory, []);
     assert.deepEqual(doc.redKinds, ['contract', 'unit']);
     assert.deepEqual(doc.humanDecisions.map((entry) => entry.action), ['accept', 'complete']);
     assert.ok(doc.problems.some((problem) => problem.id === 'unmapped-kind:contract'));

@@ -170,7 +170,25 @@ function applyTitleAndProvenance(project, change, pairs) {
         && existingProv.algorithm === provenance.algorithm
         && existingProv.text === provenance.text
         && existingProv.digest === provenance.digest;
-      if (!provenanceEqual) upsertWorkItem(project, { ...item, provenance });
+      const backfill = !found && !attempted && !Array.isArray(item.factory?.inferred);
+      if (!provenanceEqual || backfill) {
+        upsertWorkItem(project, {
+          ...item,
+          provenance,
+          ...(backfill ? {
+            factory: {
+              ...item.factory,
+              inferred: classifyTask({
+                id: task.id,
+                title: task.title,
+                body: task.title,
+                factory: task.factory,
+                routeDefault: task.changeRoute,
+              }).inferred,
+            },
+          } : {}),
+        });
+      }
       if (found) drift.push(found);
       continue;
     }
@@ -392,7 +410,7 @@ Status: ${item.status}
 Change: ${item.change}
 Roles pipeline: ${roles || role}
 Verification profile: ${item.factory?.verificationProfile || '(default)'}
-Checks: ${(item.factory?.checks || []).join(', ') || '(default)'}
+Checks: ${checksLine(project, item)}
 ${requirementLines(project, item)}Task class: ${taskClassOf(item)}
 ${whyBlock(project, item)}${scenarioBlock(project, item)}
 Description:
@@ -520,11 +538,24 @@ function reopenBlock(project, item, role) {
   return `\nReopened attempt (the earlier verdict does not cover the amended evidence):\n${lines.map((line) => `- ${line}`).join('\n')}\n`;
 }
 
+function checksLine(project, item) {
+  if (!project) return (item.factory?.checks || []).join(', ') || '(default)';
+  const { checks } = resolveRequirements(project, item);
+  return checks.map((entry) => entry.kind).join(', ') || '(none)';
+}
+
 function requirementLines(project, item) {
   if (!project) return '';
-  const { checks, problems } = resolveRequirements(project, item);
+  const { checks, advisory, problems } = resolveRequirements(project, item);
   const listed = checks.map((entry) => `${entry.kind} (${entry.sources.join(', ')})`).join(', ');
   const lines = [`Required checks: ${listed || 'none'}`];
+  if (advisory.length) {
+    const kinds = advisory.map((entry) => entry.kind).join(', ');
+    lines.push(
+      `Advisory checks: ${kinds} (inferred from the task text, no registered command; not enforced)`,
+      'A human promotes an advisory check by listing it in the task factory block, or registers a command with idefactory checks add.',
+    );
+  }
   if (problems.length) {
     lines.push('Requirement problems (no attempt can start until fixed):', ...describeProblems(problems));
   }

@@ -28,6 +28,11 @@ export function readProfiles(project) {
 }
 
 const REQUIREMENTS_SCHEMA_VERSION = 1;
+
+/** The command that registers one check kind. */
+export function registerCommand(kind) {
+  return `idefactory checks add ${kind} --argv <part>...`;
+}
 const GATE_ACTIONS = ['accept', 'complete'];
 
 function tryReadRegistry(project) {
@@ -62,11 +67,14 @@ function gateSatisfiable(project) {
 export function resolveRequirements(project, item) {
   const problems = [];
   const profileName = item?.factory?.verificationProfile || DEFAULT_PROFILE;
+  const inferred = new Set(Array.isArray(item?.factory?.inferred) ? item.factory.inferred : []);
+  const profileInferred = inferred.has('verificationProfile');
+  const checksInferred = inferred.has('checks');
   const profiles = readProfiles(project);
   const fromProfile = Object.prototype.hasOwnProperty.call(profiles, profileName)
     ? profiles[profileName]?.checks
     : undefined;
-  if (!Array.isArray(fromProfile)) {
+  if (!Array.isArray(fromProfile) && !profileInferred) {
     problems.push({
       id: `undefined-profile:${profileName}`,
       invariant: `the verification profile "${profileName}" must be defined`,
@@ -76,15 +84,32 @@ export function resolveRequirements(project, item) {
   }
   const own = Array.isArray(item?.factory?.checks) ? item.factory.checks : [];
   const byKind = new Map();
-  const add = (kind, source) => {
-    if (!byKind.has(kind)) byKind.set(kind, []);
-    if (!byKind.get(kind).includes(source)) byKind.get(kind).push(source);
+  const add = (kind, source, explicit) => {
+    if (!byKind.has(kind)) byKind.set(kind, { sources: [], explicit: false });
+    const entry = byKind.get(kind);
+    if (!entry.sources.includes(source)) entry.sources.push(source);
+    if (explicit) entry.explicit = true;
   };
-  for (const kind of Array.isArray(fromProfile) ? fromProfile : []) add(kind, 'profile');
-  for (const kind of own) add(kind, 'item');
-  const checks = [...byKind].map(([kind, sources]) => ({ kind, sources }));
+  for (const kind of Array.isArray(fromProfile) ? fromProfile : []) add(kind, 'profile', !profileInferred);
+  for (const kind of own) add(kind, 'item', !checksInferred);
 
   const registry = tryReadRegistry(project);
+  const registered = (kind) => !registry.error && argvMapped(registry.checks[kind]);
+  const checks = [];
+  const advisory = [];
+  for (const [kind, entry] of byKind) {
+    if (entry.explicit) checks.push({ kind, sources: entry.sources, basis: 'explicit' });
+    else if (registered(kind)) checks.push({ kind, sources: entry.sources, basis: 'registered' });
+    else {
+      advisory.push({
+        kind,
+        sources: entry.sources,
+        basis: 'inferred',
+        reason: 'inferred from the task text and has no registered command',
+      });
+    }
+  }
+
   if (registry.error) {
     problems.push({
       id: 'check-registry',
@@ -94,12 +119,12 @@ export function resolveRequirements(project, item) {
     });
   } else {
     for (const { kind } of checks) {
-      if (!argvMapped(registry.checks[kind])) {
+      if (!registered(kind)) {
         problems.push({
           id: `unmapped-kind:${kind}`,
           invariant: `the required check kind ${kind} must have a registered argv`,
           fix: '.factory/checks.json',
-          message: `required check kind ${kind} has no argv in the check registry; map it in .factory/checks.json`,
+          message: `required check kind ${kind} has no argv in the check registry; register it with: ${registerCommand(kind)}`,
         });
       }
     }
@@ -147,6 +172,7 @@ export function resolveRequirements(project, item) {
     taskClass: lightweight ? 'lightweight' : 'code',
     verificationProfile: profileName,
     checks,
+    advisory,
     redKinds,
     humanDecisions,
     dependencies,

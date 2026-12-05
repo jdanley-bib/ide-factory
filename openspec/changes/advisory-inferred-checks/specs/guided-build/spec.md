@@ -84,7 +84,7 @@ The work packet, the reviewer packet, the run request, and `idefactory requireme
 #### Scenario: Requirements document
 - **WHEN** the user runs `idefactory requirements <change> <task> --json` for an item with advisory checks
 - **THEN** the document lists them under `advisory` with `basis` `inferred`
-- **AND** each required check has a `basis` of `explicit`, `inferred`, or `registered`
+- **AND** each required check has a `basis` of `explicit` or `registered`
 - **AND** nothing is written
 
 ### Requirement: Blocking problems name the registering command
