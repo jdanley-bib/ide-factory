@@ -76,6 +76,11 @@ export function classifyTask({ id, title, body = '', factory, routeDefault = nul
     }
   }
 
+  const inferred = [];
+  if (!(Array.isArray(base.checks) && base.checks.length)) inferred.push('checks');
+  if (!base.verificationProfile) inferred.push('verificationProfile');
+  if (!base.securityProfile) inferred.push('securityProfile');
+
   return {
     kind,
     risk,
@@ -88,6 +93,7 @@ export function classifyTask({ id, title, body = '', factory, routeDefault = nul
     taskType,
     taskTypeSource,
     route,
+    inferred,
   };
 }
 

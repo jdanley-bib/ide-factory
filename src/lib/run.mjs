@@ -11,6 +11,8 @@ import { authorizeRequest, renderAuthorizeText } from './authorize.mjs';
 import { handleReflect } from './reflect-command.mjs';
 import { readShareSetting, shareNoticeLines } from './reflection-consent.mjs';
 import { buildStatusDocument } from './read-model.mjs';
+import { addCheck } from './checks-add.mjs';
+import { syncCheckLines } from './check-report.mjs';
 import { previewChecks } from './checks-preview.mjs';
 import readline from 'node:readline/promises';
 import { formatReport } from './adapter-sync.mjs';
@@ -22,7 +24,7 @@ import { buildPacket, syncTasks } from './queue.mjs';
 import { scaffoldConsumerCi } from './ci-scaffold.mjs';
 import { capturePullRequestComments, commentOnPullRequest, openPullRequest } from './pull-request.mjs';
 import { mapsFromSequence, setupProject, setupReadinessErrors, setupStopGaps, setupStopMessage } from './setup.mjs';
-import { LOCKOUT_CREATE_USAGE, LOCKOUT_RESOLVE_USAGE } from './usage-lines.mjs';
+import { CHECKS_ADD_USAGE, LOCKOUT_CREATE_USAGE, LOCKOUT_RESOLVE_USAGE } from './usage-lines.mjs';
 import { TRANSITION_USAGE, readTransitionEvidence } from './evidence-input.mjs';
 import { preflightTransition } from './transition-preflight.mjs';
 import { reopenAttempt } from './attempt-reopen.mjs';
@@ -36,8 +38,6 @@ import { describeAttemptMethod, describeCoverage, describeMethod, proposeMethod,
 import { verifyImport, verifyRun } from './verification-evidence.mjs';
 import { renderVerifyStatusText, verifyStatus } from './verification-status.mjs';
 import { answerHelp } from './command-help.mjs';
-import { resolveRequirements } from './required-checks.mjs';
-import { listWorkItems } from './work.mjs';
 import { renderRequirementsText, requirementsDocument } from './requirements-command.mjs';
 import { applyStateMove, describeStateMove, planStateMove } from './state-migration.mjs';
 import { cliCommandKey, isMutatingCommand, withWriterLease } from './writer-lease.mjs';
@@ -64,6 +64,7 @@ Usage:
   idefactory doctor [path]
   idefactory status [--json] [path]
   idefactory checks preview [--path dir]
+  ${CHECKS_ADD_USAGE}
   idefactory sync-tasks <change> [--path dir]
   idefactory next [--change name] [--path dir]
   idefactory run --change <name> [--until human-gate] [--max-tasks N] [--max-agent-steps N] [--new-run] [--accept-baseline] [--path dir]
@@ -193,18 +194,6 @@ function recordFailure(project, commandKey, parsed, error) {
   return BLOCKED_COMMANDS.has(commandKey) ? report : null;
 }
 
-function requirementWarnings(project, change) {
-  const byMessage = new Map();
-  for (const item of listWorkItems(project, change)) {
-    if (item.status !== 'todo') continue;
-    for (const problem of resolveRequirements(project, item).problems) {
-      if (!byMessage.has(problem.message)) byMessage.set(problem.message, []);
-      byMessage.get(problem.message).push(item.id);
-    }
-  }
-  return [...byMessage].map(([message, ids]) => `warning: requirement problem for ${ids.join(', ')}: ${message}`);
-}
-
 async function dispatchCommand(cmd, ctx) {
   const { project, parsed, env, out, err, isTTY, cwd, ask } = ctx;
   switch (cmd) {
@@ -295,12 +284,18 @@ async function dispatchCommand(cmd, ctx) {
       }
       out(status(project, env));
       return 0;
-    case 'checks':
-      if (parsed.rest[0] !== 'preview') {
-        throw new Error('Usage: idefactory checks preview');
+    case 'checks': {
+      if (parsed.rest[0] === 'add') {
+        out(addCheck(project, parsed.rest[1], parsed.sequence || []));
+        return 0;
       }
-      out(previewChecks(project));
-      return 0;
+      if (parsed.rest[0] !== 'preview') {
+        throw new Error(`Usage: idefactory checks preview [--path dir]\n       ${CHECKS_ADD_USAGE}`);
+      }
+      const preview = previewChecks(project);
+      out(preview.text);
+      return preview.code;
+    }
     case 'autonomy': {
       if (parsed.rest[0] !== 'report') throw new Error('Usage: idefactory autonomy report [--change <name>] [--since <iso>] [--json]');
       const report = buildAutonomyReport(project, {
@@ -367,7 +362,7 @@ async function dispatchCommand(cmd, ctx) {
       out(`Synced ${result.change}: created ${result.created}, skipped ${result.skipped}.`);
       for (const line of result.suggestions || []) out(line);
       for (const row of result.drift || []) out(describeDrift(row));
-      for (const line of requirementWarnings(project, result.change)) err(line);
+      for (const line of syncCheckLines(project, result.change)) err(line);
       return 0;
     }
     case 'next': {

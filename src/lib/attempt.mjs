@@ -24,6 +24,7 @@ import {
   MISSING_RECORD_PREFIX,
   assertNoRequirementProblems,
   missingCheckReasons,
+  requiredChecksFor,
 } from './required-checks.mjs';
 
 /** Review rejections an attempt may take before the next one is refused with retry-cap. */
@@ -443,7 +444,7 @@ function validateEvidence(project, attempt, nextState, evidence) {
   }
   if (nextState === 'awaiting-review' && attempt.state === 'security-checking') {
     const item = getWorkItem(project, attempt.change, attempt.taskId);
-    assertPassingCliSecurityEvidence(project, attempt, item);
+    assertPassingCliSecurityEvidence(project, attempt, item, requiredChecksFor(project, item));
     if (requiresSecurityStage(item)) {
       assertSecurityReviewerVerdict(attempt, evidence, 'ACCEPT');
     }

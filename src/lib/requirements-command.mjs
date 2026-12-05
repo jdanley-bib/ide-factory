@@ -15,7 +15,11 @@ export function renderRequirementsText(doc) {
     `Verification profile: ${doc.verificationProfile}`,
     'Checks:',
     ...(doc.checks.length
-      ? doc.checks.map((entry) => `- ${entry.kind} (${entry.sources.join(', ')})`)
+      ? doc.checks.map((entry) => `- ${entry.kind} (${entry.sources.join(', ')}) [${entry.basis}]`)
+      : ['- none']),
+    'Advisory checks (not enforced):',
+    ...(doc.advisory.length
+      ? doc.advisory.map((entry) => `- ${entry.kind} (${entry.sources.join(', ')}): ${entry.reason}`)
       : ['- none']),
     `Red may be recorded for: ${doc.redKinds.join(', ') || 'none'}`,
     'Human decisions:',

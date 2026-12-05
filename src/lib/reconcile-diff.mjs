@@ -59,14 +59,16 @@ function classifiedFor(task) {
   });
 }
 
-function gateShape(factory, dependencies) {
-  return {
+function gateShape(factory, dependencies, withInferred = Array.isArray(factory?.inferred)) {
+  const shape = {
     taskType: factory?.taskType ?? null,
     checks: [...(factory?.checks || [])].map(String).sort(),
     verificationProfile: factory?.verificationProfile ?? null,
     route: factory?.route ?? null,
     dependencies: [...(dependencies || [])].map(String).sort(),
   };
+  if (withInferred) shape.inferred = [...(factory?.inferred || [])].map(String).sort();
+  return shape;
 }
 
 export function classificationDigest(factory, dependencies) {
@@ -87,8 +89,9 @@ function requiredKinds(project, item, factory, dependencies) {
  */
 export function driftFor(project, item, task) {
   const classified = classifiedFor(task);
-  const stored = gateShape(item.factory, item.dependencies);
-  const next = gateShape(classified, classified.dependencies);
+  const withInferred = Array.isArray(item.factory?.inferred);
+  const stored = gateShape(item.factory, item.dependencies, withInferred);
+  const next = gateShape(classified, classified.dependencies, withInferred);
   if (sha256Json(stored) === sha256Json(next)) return null;
   return {
     id: item.id,

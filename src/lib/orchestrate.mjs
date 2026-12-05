@@ -396,6 +396,7 @@ function runFactoryCore(project, env, {
           };
         }
       }
+      const resolved = resolveRequirements(project, item);
       const request = {
         action: 'agent-step',
         role: stage.role,
@@ -407,7 +408,8 @@ function runFactoryCore(project, env, {
         modelProfile: item.factory?.modelProfile || profileForRole(config, stage.role),
         charter: `.factory/agents/${stage.role}/charter.md`,
         history: `.factory/agents/${stage.role}/history.md`,
-        checks: item.factory?.checks || [],
+        checks: resolved.checks.map((entry) => entry.kind),
+        advisoryChecks: resolved.advisory.map((entry) => entry.kind),
         verificationProfile: item.factory?.verificationProfile,
       };
       const fingerprint = {
@@ -732,6 +734,7 @@ function renderRequest(request) {
       nextState: request.nextState,
       modelProfile: request.modelProfile,
       checks: request.checks,
+      advisoryChecks: request.advisoryChecks,
       verificationProfile: request.verificationProfile,
     }, null, 2),
     '```',

@@ -239,6 +239,12 @@ Sharing is a consent setting, `reflection.share` in `.factory/config.json`: `on`
 
 A cloud run runs `reflect run` and commits the findings; it never runs `reflect submit`. A local session where `gh` is signed in submits the findings that reached it through the repository. The installed skills tell the agent to run `reflect run` when a run stops, and not to run `reflect share on` for itself.
 
+### Advisory checks
+
+`sync-tasks` infers `checks`, `verificationProfile`, and `securityProfile` from the task title for every field the task's `factory:` block does not set, and records which fields it inferred on the work item. An inferred check kind that has no registered command is advisory: packets, run requests, `idefactory requirements`, `idefactory checks preview`, and `idefactory doctor` list it as advisory, and it blocks nothing. A kind is required when the task's `factory:` block lists it (in `checks:`, or through an explicit `verificationProfile` or `securityProfile`) or when a command is registered for it. A required kind with no command is a requirement problem that names `idefactory checks add <kind> --argv <part>...`; `sync-tasks` warns about it, `checks preview` exits 1, `doctor` reports an error, and no attempt can start until it is fixed. A human promotes an advisory check by listing it in the task's `factory:` block. An inferred security profile does not by itself require threat-review evidence; an explicit one does. The security reviewer still runs for work whose security profile is inferred as `security-sensitive`.
+
+`idefactory checks add <kind> --argv <part>...` registers one kind with the project working directory and the default timeout. It takes `--argv-file` and `--argv-json` as `setup` does, refuses a shell command string, never replaces an existing entry, and changes no governance setting. Work items synced before the record existed keep every kind required until a `sync-tasks` run fills in the record for an item that has no attempt.
+
 ### Reusing passing checks
 
 A passing `verify run` record stays valid across commits that change only factory run-state, such as attempts, the work queue, observability, and orchestration files under `.factory/`. Any other change since the record makes it stale, and the reason names the first changed path. A changed registry entry, timeout, or `.factory/checks.json` also makes it stale. Review handoff, `complete`, and the security gate use this one rule.

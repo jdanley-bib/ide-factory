@@ -22,6 +22,7 @@ const READ_ONLY = new Set([
   'sync-tasks plan',
   'red list',
   'requirements',
+  'checks preview',
   'authorize',
   'autonomy report',
   'insights',
@@ -77,6 +78,7 @@ const MUTATING = new Set([
   'lockout resolve',
   'resume',
   'setup',
+  'checks add',
   'reflect run',
   'reflect decline',
   'reflect share on',
@@ -176,6 +178,10 @@ export function cliCommandKey(cmd, rest = [], flags = {}) {
     }
     if (sub === 'submit' && flags['dry-run']) return 'reflect submit dry-run';
     return sub ? `reflect ${sub}` : 'reflect';
+  }
+  if (head === 'checks') {
+    const sub = String(rest[0] || '').trim();
+    return sub ? `checks ${sub}` : 'checks';
   }
   if (head === 'autonomy') return 'autonomy report';
   if (head === 'sync-tasks' && flags.plan) return 'sync-tasks plan';

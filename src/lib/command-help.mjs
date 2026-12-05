@@ -2,7 +2,12 @@ import { actionHelpLines, actionIds, AUTHORIZATION_REASONS } from './approval-ac
 import { gateLabel } from './authority.mjs';
 import { ACTORS, RETRY_CLASSES } from './blocked-error.mjs';
 import { IDENTITY_FORMAT_TEXT } from './identity.mjs';
-import { LOCKOUT_CREATE_ALIAS_USAGE, LOCKOUT_CREATE_USAGE, LOCKOUT_RESOLVE_USAGE } from './usage-lines.mjs';
+import {
+  CHECKS_ADD_USAGE,
+  LOCKOUT_CREATE_ALIAS_USAGE,
+  LOCKOUT_CREATE_USAGE,
+  LOCKOUT_RESOLVE_USAGE,
+} from './usage-lines.mjs';
 import { ATTEMPT_STATES, SUPPLIED_EVIDENCE_TYPES, TRANSITIONS } from './attempt.mjs';
 
 export const HELP_SCHEMA_VERSION = 1;
@@ -402,11 +407,34 @@ export const COMMANDS = [
       ],
     },
   ),
-  group(['checks'], 'Inspect the registered checks.', 'idefactory checks preview [--path dir]'),
-  leaf(['checks', 'preview'], 'Preview the checks the registry would run.', 'idefactory checks preview [--path dir]', {
+  group(['checks'], 'Inspect and register checks.', 'idefactory checks preview [--path dir]'),
+  leaf(['checks', 'preview'], 'Preview the registry entries missing for the profiles, and list the kinds that block or only advise open work.', 'idefactory checks preview [--path dir]', {
     effects: READ_ONLY,
     flags: [PATH_FLAG],
     examples: ['idefactory checks preview'],
+    notes: [
+      'Read-only: it never writes checks.json, replaces an entry, or runs a check.',
+      'The JSON has missing (profile kinds with no entry, each with its checks add command), blocking (open work items that require a kind with no registered command), and advisory (inferred kinds with no registered command).',
+      'It exits 1 only when the blocking list is not empty. Advisory kinds alone exit zero.',
+    ],
+  }),
+  leaf(['checks', 'add'], 'Register one check kind in the check registry.', CHECKS_ADD_USAGE, {
+    arguments: [{ name: 'kind', required: true, description: 'Check kind to register, such as sast or threat-review.' }],
+    flags: [
+      { name: 'argv', value: '<part>', required: false, repeatable: true, description: 'One argument of the command. Repeat for each part. To pass a part that begins with "--", use the equals form: --argv=--filter.' },
+      { name: 'argv-file', value: '<path>', required: false, description: 'Path to a file that holds the whole command as one JSON array of strings, stored exactly as given. Not with --argv or --argv-json.' },
+      { name: 'argv-json', value: '<json-array>', required: false, description: 'The same JSON array given inline. A shell can remove its quotation marks, so prefer --argv-file. Not with --argv or --argv-file.' },
+      PATH_FLAG,
+    ],
+    examples: [
+      'idefactory checks add sast --argv semgrep --argv scan',
+      'idefactory checks add dependency-audit --argv-file argv.json',
+    ],
+    notes: [
+      'It adds one entry with the project working directory, a 120000 ms timeout, and no artifacts, and checks it with the same rules as setup.',
+      'An existing entry is not replaced. The command fails and leaves checks.json unchanged.',
+      'An argv of one element that contains whitespace is refused as a shell string. It changes no governance setting and not the test decision.',
+    ],
   }),
   leaf(
     ['requirements'],
@@ -416,12 +444,13 @@ export const COMMANDS = [
       effects: READ_ONLY,
       arguments: [CHANGE_ARG, { name: 'task', required: true, description: 'Work item id, such as 1.1.' }],
       flags: [
-        JSON_FLAG('Print one JSON document with schemaVersion 1: checks, redKinds, humanDecisions, dependencies, and problems.'),
+        JSON_FLAG('Print one JSON document with schemaVersion 1: checks, advisory, redKinds, humanDecisions, dependencies, and problems.'),
         PATH_FLAG,
       ],
       examples: ['idefactory requirements my-change 1.1', 'idefactory requirements my-change 1.1 --json'],
       notes: [
-        'checks lists every required check with its sources: profile, item, or both.',
+        'checks lists every required check with its sources (profile, item, or both) and its basis: explicit (the task or an explicit profile names it) or registered (a command is registered).',
+        'advisory lists inferred kinds with no registered command, each with its reason. They are not enforced and are not problems.',
         'redKinds lists the test kinds a failing red may be recorded for. Red is optional evidence: no gate needs it.',
         'humanDecisions lists the accept and complete gates and whether the policy can satisfy them.',
         'problems lists what would stop an attempt from starting: an undefined profile, an unmapped check kind, an unsatisfiable gate, or a missing dependency. Each names the file that fixes it.',

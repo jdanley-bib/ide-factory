@@ -126,14 +126,14 @@ export async function setupProject(project, options = {}) {
   return { wrote: true, text: 'Recorded factory setup.' };
 }
 
-const SHELL_STRING_MESSAGE = 'setup rejects a shell command string; pass an argv array';
+export const SHELL_STRING_MESSAGE = 'setup rejects a shell command string; pass an argv array';
 
 /**
  * A shell string is an argv of exactly one element that contains whitespace.
  * Later elements may hold whitespace, pipes, and quotes.
  * @param {string[]} argv
  */
-function isShellString(argv) {
+export function isShellString(argv) {
   return argv.length === 1 && /\s/.test(argv[0]);
 }
 
