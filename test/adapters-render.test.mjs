@@ -113,3 +113,19 @@ test('digest ignores line endings and trailing newlines', () => {
   assert.notEqual(digest('a\nb\n'), digest('a\nc\n'));
   assert.match(digest('x'), /^[0-9a-f]{64}$/);
 });
+
+test('renderAdapters writes governance from the shipped template for every tool selection', () => {
+  const dir = tempProject();
+  try {
+    const template = fs.readFileSync(path.join(repoRoot, 'templates/factory/governance.md'), 'utf8');
+    for (const selection of [undefined, [], ['grok-build']]) {
+      const entry = renderAdapters(dir, { selection }).find((item) => item.key === '.factory/governance.md');
+      assert.ok(entry, String(selection));
+      assert.equal(entry.kind, 'governance');
+      assert.equal(entry.scope, 'file');
+      assert.equal(entry.content, template);
+    }
+  } finally {
+    cleanup(dir);
+  }
+});

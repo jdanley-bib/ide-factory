@@ -9,7 +9,7 @@ import {
   renderAdapters,
 } from '../src/lib/adapters.mjs';
 import { acquireWriterLease } from '../src/lib/writer-lease.mjs';
-import { cleanup, idefactory, tempProject } from './helpers.mjs';
+import { cleanup, idefactory, repoRoot, tempProject } from './helpers.mjs';
 import { SUITE_SKILL_DIRS, currentRendering, hashTree, installLegacyRelease } from './adapter-helpers.mjs';
 
 const REVIEW = '.cursor/commands/factory-review.md';
@@ -675,3 +675,124 @@ for (const crlf of [false, true]) {
     }
   });
 }
+
+const GOVERNANCE = '.factory/governance.md';
+
+function shippedGovernance() {
+  return fs.readFileSync(path.join(repoRoot, 'templates/factory/governance.md'), 'utf8');
+}
+
+function governanceBeforeTypoFix() {
+  return fs.readFileSync(path.join(repoRoot, 'test/fixtures/governance-shipped-before-typo-fix.md'), 'utf8');
+}
+
+/** An install from before this change: its governance copy and recorded baseline are the older shipped text, and the local copy has project edits. */
+function seedCustomGovernance(dir, text) {
+  const manifest = readManifest(dir);
+  manifest.files[GOVERNANCE] = { digest: digest(governanceBeforeTypoFix()) };
+  fs.writeFileSync(manifestPath(dir), `${JSON.stringify(manifest, null, 2)}\n`);
+  fs.writeFileSync(path.join(dir, GOVERNANCE), text);
+}
+
+test('an unmodified older governance file is replaced by upgrade', async () => {
+  const dir = tempProject();
+  try {
+    assert.equal((await idefactory(dir, ['init'])).code, 0);
+    fs.writeFileSync(path.join(dir, GOVERNANCE), governanceBeforeTypoFix());
+    const manifest = readManifest(dir);
+    delete manifest.files[GOVERNANCE];
+    fs.writeFileSync(manifestPath(dir), `${JSON.stringify(manifest, null, 2)}\n`);
+    const result = await idefactory(dir, ['upgrade']);
+    assert.equal(result.code, 0, result.err + result.out);
+    assert.equal(read(dir, GOVERNANCE), shippedGovernance());
+    assert.match(result.out, /update\s+\.factory\/governance\.md/);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('custom governance content is preserved, reported, and staged for review', async () => {
+  const dir = tempProject();
+  try {
+    assert.equal((await idefactory(dir, ['init'])).code, 0);
+    const custom = 'Our own governance rules.\n';
+    seedCustomGovernance(dir, custom);
+    const result = await idefactory(dir, ['upgrade']);
+    assert.equal(result.code, 3, result.err + result.out);
+    assert.equal(read(dir, GOVERNANCE), custom);
+    assert.match(result.out, /preserved\s+\.factory\/governance\.md/);
+    assert.match(result.out, /incoming:/);
+    assert.match(result.out, /diff:/);
+    assert.match(result.out, /idefactory adapters pin/);
+    assert.match(result.out, /idefactory upgrade --replace/);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('custom governance content under an unchanged template is left alone and reported as modified', async () => {
+  const dir = tempProject();
+  try {
+    assert.equal((await idefactory(dir, ['init'])).code, 0);
+    const custom = 'Our own governance rules.\n';
+    const manifest = readManifest(dir);
+    manifest.files[GOVERNANCE] = { digest: digest(shippedGovernance()) };
+    fs.writeFileSync(manifestPath(dir), `${JSON.stringify(manifest, null, 2)}\n`);
+    fs.writeFileSync(path.join(dir, GOVERNANCE), custom);
+    const result = await idefactory(dir, ['upgrade']);
+    assert.equal(result.code, 0, result.err + result.out);
+    assert.equal(read(dir, GOVERNANCE), custom);
+    assert.match(result.out, /modified\s+\.factory\/governance\.md/);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('upgrade --replace .factory/governance.md replaces custom content and keeps a backup', async () => {
+  const dir = tempProject();
+  try {
+    assert.equal((await idefactory(dir, ['init'])).code, 0);
+    const custom = 'Our own governance rules.\n';
+    seedCustomGovernance(dir, custom);
+    const result = await idefactory(dir, ['upgrade', '--replace', GOVERNANCE]);
+    assert.equal(result.code, 0, result.err + result.out);
+    assert.equal(read(dir, GOVERNANCE), shippedGovernance());
+    const runDir = runDirOf(result.out);
+    assert.equal(read(dir, `${runDir}/backups/${GOVERNANCE}`), custom);
+    assert.equal(readManifest(dir).files[GOVERNANCE].digest, digest(shippedGovernance()));
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('a pinned governance file is left alone by upgrade', async () => {
+  const dir = tempProject();
+  try {
+    assert.equal((await idefactory(dir, ['init'])).code, 0);
+    const custom = 'Our own governance rules.\n';
+    seedCustomGovernance(dir, custom);
+    assert.equal((await idefactory(dir, ['adapters', 'pin', GOVERNANCE])).code, 0);
+    const result = await idefactory(dir, ['upgrade']);
+    assert.equal(result.code, 0, result.err + result.out);
+    assert.equal(read(dir, GOVERNANCE), custom);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('upgrade --dry-run reports custom governance content and writes nothing', async () => {
+  const dir = tempProject();
+  try {
+    assert.equal((await idefactory(dir, ['init'])).code, 0);
+    const custom = 'Our own governance rules.\n';
+    seedCustomGovernance(dir, custom);
+    const before = hashTree(dir);
+    const result = await idefactory(dir, ['upgrade', '--dry-run']);
+    assert.equal(result.code, 3, result.err + result.out);
+    assert.match(result.out, /preserved\s+\.factory\/governance\.md/);
+    assert.equal(read(dir, GOVERNANCE), custom);
+    assert.deepEqual(hashTree(dir), before);
+  } finally {
+    cleanup(dir);
+  }
+});

@@ -43,7 +43,9 @@ test('the history table is sorted and holds only hex digests', () => {
 
 test('the history table does not list files the factory must not ship', () => {
   assert.equal(table.files['GOLDEN_RULES.md'], undefined);
-  assert.ok(!Object.keys(table.files).some((key) => key.startsWith('.factory/')));
+  const stateKeys = Object.keys(table.files).filter((key) => key.startsWith('.factory/') && key !== '.factory/governance.md');
+  assert.deepEqual(stateKeys, []);
+  assert.ok(table.files['.factory/governance.md'].length > 1);
 });
 
 test('the legacy release fixture is recognized by the shipped history table', () => {

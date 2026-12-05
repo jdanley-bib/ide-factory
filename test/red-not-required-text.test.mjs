@@ -6,18 +6,13 @@ import { renderWorkPacket } from '../src/lib/queue.mjs';
 import { getWorkItem } from '../src/lib/work.mjs';
 import { repoRoot, cleanup, idefactory, tempProject } from './helpers.mjs';
 import { commitAll, nodeCheck, writeJson } from './factory-project.mjs';
+import { findRedRequired } from './red-statements.mjs';
 
 const CHANGE = 'openspec/changes/demo';
 
-const RED_REQUIRED = [
-  /Red required for/,
-  /failing test before production code/i,
-  /propose a no-red method/i,
-  /red-first/i,
-];
-
 function assertNoRedRequirement(text, label) {
-  for (const pattern of RED_REQUIRED) assert.doesNotMatch(text, pattern, label);
+  const hits = findRedRequired(text);
+  assert.deepEqual(hits, [], label);
 }
 
 function write(dir, rel, text) {

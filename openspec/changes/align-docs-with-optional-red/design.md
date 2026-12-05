@@ -38,14 +38,15 @@ Because the entry goes through the existing planner, the behavior the maintainer
 | missing | created |
 | equals the new rendering | current |
 | equals the recorded baseline or a past rendering | replaced with the new rendering |
-| has custom content | left unchanged, reported `preserved` with the incoming copy and a diff, exit 3 |
+| has custom content, template changed since the recorded baseline or no baseline recorded | left unchanged, reported `preserved` with the incoming copy and a diff, exit 3 |
+| has custom content, recorded baseline still equals the template | left unchanged, reported `modified`, exit 0 |
 | pinned | left unchanged |
 
 The warning is the report, the staged diff under the run directory, and the printed resolution commands, shown before anything is overwritten, because a preserved file is never written. Overwriting takes `idefactory upgrade --replace .factory/governance.md`, which backs the file up first. `--dry-run` shows the same plan with no writes.
 
 **History.** An install made before this change has no manifest entry for governance, so the planner falls back to `templates/adapter-history.json`. `scripts/build-adapter-history.mjs` collects only instruction files and the adapter directories today. It gains `.factory/governance.md`, so the file's past renderings are in the table and an install that never edited it is recognized as unmodified and updated. An install that edited it is preserved. The table is regenerated, and the script only appends.
 
-**Exit code.** A project with a customized governance file now gets exit 3 from `upgrade` and `init` until it pins, replaces, or reconciles the file. That is the existing conflict code for the same situation on skills and rules. It is the one behavior change for existing projects, and the proposal states it as a cost.
+**Exit code.** A project with a customized governance file gets exit 3 from `upgrade` and `init` when the shipped template has changed since the file's recorded baseline, or when no baseline is recorded (an install from before this change). Until the owner pins the file, replaces it, or reconciles it, the exit stays 3. A customized file whose baseline still matches the template is left alone and reported `modified` with exit 0, so an unchanged template raises no alarm. That is the existing conflict code for the same situation on skills and rules. It is the one behavior change for existing projects, and the proposal states it as a cost.
 
 **Alternative:** keep `writeIfMissing` and add a separate "governance refresh" with its own confirmation prompt. Rejected. It would duplicate the preserve, stage, backup, pin, and history logic that exists and is tested, and the CLI is driven by agents that cannot answer a prompt.
 
@@ -80,7 +81,7 @@ The phrase list is exported from a small `test/red-statements.mjs` helper and im
 `openspec validate` does not read `rules`, so the acceptance criterion "validate flags a gate-adding proposal with no outcome or cost" cannot be met by `config.yaml` alone. This change does two things, as the maintainer directed.
 
 1. The rule goes in `config.yaml` under `proposal`, so `openspec instructions proposal` tells the authoring session to write a `## Outcome and cost` section.
-2. `test/proposal-outcome.test.mjs` fails for an active proposal that lacks the section. Detecting "adds a gate" from prose is unreliable, so the test does not try. Every active proposal created on or after the cutoff has the section, and the section either gives an outcome and a cost or says in one line that the change adds no gate, check, or lockout. The cutoff is the `created` date in `.openspec.yaml`, 2026-12-05, so existing changes are exempt and need no edit.
+2. `test/proposal-outcome.test.mjs` fails for an active proposal that lacks the section. A proposal is active when its `tasks.md` still has an unchecked box, so a finished change such as `add-cloud-board-factory`, which has no `.openspec.yaml`, is not checked. Detecting "adds a gate" from prose is unreliable, so the test does not try. Every active proposal created on or after the cutoff has the section, and the section either gives an outcome and a cost or says in one line that the change adds no gate, check, or lockout. The cutoff is the `created` date in `.openspec.yaml`, 2026-12-05, so existing changes are exempt and need no edit.
 
 The cost is one short section on every new proposal. A keyword detector for "gate", "check", "lockout" would fail on proposals that use the words innocently and pass ones that avoid them, which is worse than a flat rule.
 
@@ -94,7 +95,7 @@ The rule 2 fix is one letter, and it now reaches existing installs through the s
 
 ## Risks / Trade-offs
 
-- Existing projects with a customized `.factory/governance.md` see a preserved report and exit 3 on their next `upgrade`. They can pin the file, replace it, or edit it to match. Nothing is lost, and a CI that runs `upgrade` and treats exit 3 as failure has to be told once.
+- Existing projects with a customized `.factory/governance.md` see a preserved report and exit 3 on their next `upgrade`, because no baseline is recorded for it. They can pin the file, replace it, or edit it to match. Nothing is lost, and a CI that runs `upgrade` and treats exit 3 as failure has to be told once.
 - The past-rendering table must contain the governance renderings that real installs hold. The history script runs each past commit's own `init`, which wrote `.factory/governance.md` in every commit, so the shipped renderings are all collected. A hand-edited rendering is correctly preserved.
 - The sentence-local phrase heuristic can produce a false positive on future README text. It fails loudly with file and line, so the author rewrites the sentence or narrows the pattern.
 - The `created` cutoff depends on `.openspec.yaml` being present and well formed. The test treats a missing or unparsable date as "after the cutoff" so a proposal cannot dodge the section by omitting it.

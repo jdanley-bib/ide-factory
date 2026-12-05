@@ -239,11 +239,14 @@
     ".cursor/skills/factory-verify/SKILL.md": {
       "digest": "69e7094db171a6c6237be95e7bc200d6cb1ebcd3eccde6754f141980301cf367"
     },
+    ".factory/governance.md": {
+      "digest": "aadd90cc3ebc9713098d05c2dfe1a32d75321d2f2b0a50931ded31d1220fff86"
+    },
     ".github/agents/factory.agent.md": {
       "digest": "c286f0c05cd38fd9654c1424a9f2ac93e9cae3a929a243642f0c7ec8ed254045"
     },
     ".github/copilot-instructions.md#section": {
-      "digest": "e2a57ab24fd2298c72cabfaa282549d2461878206c6f66da19a729f100e214a4"
+      "digest": "2cdb39c6024b463cf32b5f30b5d03aa1ed0057f23f169d2683ed3d2660dea02c"
     },
     ".github/prompts/factory-build.prompt.md": {
       "digest": "02739b2d0dc8fcfa73677752a2bae5707f2dbbf45ecfcfb5fc743c594807336d"
@@ -309,10 +312,10 @@
       "digest": "69e7094db171a6c6237be95e7bc200d6cb1ebcd3eccde6754f141980301cf367"
     },
     "AGENTS.md#section": {
-      "digest": "e2a57ab24fd2298c72cabfaa282549d2461878206c6f66da19a729f100e214a4"
+      "digest": "2cdb39c6024b463cf32b5f30b5d03aa1ed0057f23f169d2683ed3d2660dea02c"
     },
     "CLAUDE.md#section": {
-      "digest": "e2a57ab24fd2298c72cabfaa282549d2461878206c6f66da19a729f100e214a4"
+      "digest": "2cdb39c6024b463cf32b5f30b5d03aa1ed0057f23f169d2683ed3d2660dea02c"
     }
   }
 }

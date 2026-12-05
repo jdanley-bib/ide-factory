@@ -189,6 +189,7 @@ export const COMMANDS = [
       examples: ['idefactory upgrade --dry-run', 'idefactory upgrade --replace .cursor/skills/factory-build/SKILL.md'],
       notes: [
         'Exits 3 when a file is preserved or malformed.',
+        '.factory/governance.md is generated like the other files. An edited copy is never overwritten: when the shipped governance has changed, it is reported as preserved and the run exits 3. Replace it with --replace .factory/governance.md, which keeps a backup, or pin it with idefactory adapters pin.',
         'When reflection.share is absent, a non-interactive upgrade leaves the project undecided and prints the notice and the commands that set it. An interactive upgrade asks once and records the answer; a recorded on or off is never asked again.',
       ],
     },
