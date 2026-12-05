@@ -164,6 +164,17 @@ flowchart TD
 
 Grok Build and Claude slash commands, and the Copilot skills of the same names, are `/factory-status`, `/factory-plan`, `/factory-build`, `/factory-run`, `/factory-full`, `/factory-review`, and `/factory-setup`. Cline workflows use the filename, for example `/factory-status.md`.
 
+## Where run state lives
+
+`.factory/config.json` records `state.location`, which is `local` or `project`.
+
+- `local` is the default for a new project inside a git worktree. The run state the tool writes (`.factory/attempts/`, `.factory/work/index.json`, `.factory/work/items/`, `.factory/work/pending/`, `.factory/orchestration/`, `.factory/observability/`, `.factory/ledger.jsonl`, `.factory/active-change.json`, `.factory/identity/now.md`, and `.factory/blocked/`) is kept under `idefactory/` in the git common directory instead. Linked worktrees of one clone share it. It is not part of any commit, so recording a check or a transition never needs one, and `complete` leaves only the change's `tasks.md` and the scribe's history dirty.
+- `project` keeps those paths under `.factory/`, as every project did before. A project outside git records `project`, and so does a project whose config has no `state.location`.
+
+Approvals, exceptions, `decisions.md`, reconciliations, agent histories, methods, and configuration stay in `.factory/` and in git under both locations. A cloud run or a second clone does not see another machine's local run state; the pushed branch carries the product and those tracked records.
+
+Move an existing project with `idefactory upgrade --state local --dry-run`, then without `--dry-run`. It prints each move first, copies the files byte for byte, stages the removal of the tracked ones, and commits nothing; you review and commit the removal once. `IDEFACTORY_STATE=project idefactory init` records `project` for a new project in git.
+
 ## Gates and stops
 
 `security-sensitive` and `release` profiles ship with `humanGate: true`. The other shipped profiles do not. A missing profile, or a `humanGate` value that is not a boolean, is treated as required. When the gate is required, accept and complete need a scoped approval for that change, task, action (`accept` or `complete`), and clean source revision. The approver is not the implementer, and the approval expires within 24 hours. `idefactory approve` records that decision. It does not publish, deploy, or spend.
@@ -210,7 +221,7 @@ idefactory lockout resolve <id> --resolver <id> --reason "what changed"
 idefactory run --change <name> --new-run
 ```
 
-Mutating commands take a single writer lease at `.factory/orchestration/writer.lease`. A second writer is told the lease is held. `status`, `doctor`, and `attempt show` do not take it.
+Mutating commands take a single writer lease at `orchestration/writer.lease` in the run-state location above. A second writer is told the lease is held. `status`, `doctor`, and `attempt show` do not take it.
 
 `idefactory verify run <attemptId> --check <kind>` stores the check result from the registry command. Completion does not accept a pass/fail flag supplied on the transition.
 

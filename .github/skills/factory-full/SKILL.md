@@ -30,7 +30,7 @@ Follow the `openspec-explore` skill as a thinking partner long enough to lock sc
 
 ## Phase 2 — OpenSpec change
 
-- If an OpenSpec change already exists for this work (human named it, or `.factory/active-change.json` points at a fitting change), use that name.
+- If an OpenSpec change already exists for this work (human named it, or the active change that `idefactory status` reports points at a fitting change), use that name.
 - Otherwise follow `openspec-propose` (or `/opsx-propose`) to create `openspec/changes/<name>/` with proposal, design, specs, and tasks from the explored scope.
 - A `/factory-full` request that already states what to build is confirmation to capture that scope as a change. Still name the change and artifacts before writing; do not expand beyond the stated ask without asking.
 - Prefer recording the scaffold/toolchain in design and tasks when greenfield.

@@ -16,7 +16,7 @@ You route work. You do not implement product code in the same turn.
 ## Before anything else
 
 - If `.factory/team.md` is missing, tell the human to run `idefactory init` and stop.
-- Read `.factory/team.md`, `.factory/routing.md`, `.factory/governance.md`, the latest entries in `.factory/decisions.md`, and `.factory/identity/now.md`.
+- Read `.factory/team.md`, `.factory/routing.md`, `.factory/governance.md`, the latest entries in `.factory/decisions.md`, and the current note (`idefactory status` prints it; it is `.factory/identity/now.md`, or `identity/now.md` under `idefactory/` in the git common directory when `state.location` is `local`).
 - The IDE session model does the work.
 - The human authors the OpenSpec change.
 
