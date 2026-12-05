@@ -25,7 +25,7 @@ Under the local location, the system SHALL keep these paths out of the worktree:
 #### Scenario: Run to completion leaves the worktree free of run state
 - **WHEN** one work item is taken from implementation to `complete` in a git project with the local location
 - **THEN** `git status --porcelain` lists no path from that set
-- **AND** the only changed tracked path that `complete` leaves is the change's `tasks.md`
+- **AND** the only changed tracked paths that `complete` leaves are the change's `tasks.md` and the scribe's agent history
 
 #### Scenario: No state-only commit
 - **WHEN** a work item is taken from implementation to completion in a throwaway project with the local location

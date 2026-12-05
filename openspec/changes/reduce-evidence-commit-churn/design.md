@@ -80,6 +80,15 @@ Who made them: no `idefactory` command runs `git commit` (a search of `src` find
 
 Steps run: `sync-tasks`; `run` six times (one per stop); five attempt transitions (`assigned`, `implementing`, `verifying`, `awaiting-review`, `accepted`); `verify run` for `unit` three times and `build` once; `complete`; `reflect run`. The first two `unit` runs were recorded with `passed: false` and `worktreeClean: false` because the new source files were untracked, so one product commit is required before verification. The reviewer role ran in this session under the identity `reviewer-1`, not as a separate subagent, to limit cost; that does not change the commit count. The only commit after the product commit was made at the end, as `factory-run` says to commit reflection findings with the rest of the work.
 
+**Post-fix throwaway run** (the same recipe on the fixed code, in a fresh git project with the default `init`, which recorded `state.location: local`): after the install commit the run made two commits, and none was state-only. A fresh `init` left no moved path under `.factory/`, and `git status --porcelain` stayed empty from `sync-tasks` through the last `verify run`.
+
+| Commit | Paths | State-only |
+| --- | --- | --- |
+| Product | `src/slugify.js`, `src/slugify.test.js` | No |
+| Final | `openspec/changes/slugify/tasks.md`, `.factory/agents/scribe/history.md` | No |
+
+Steps run: `sync-tasks`; `run` twice (the first request, and the stop after acceptance); `attempt transition` to `implementing`, `verifying`, `awaiting-review`, and `accepted`; `verify run` for `unit` and `build` once each, at one HEAD with no commit between them; `complete`; `reflect run`. The store under `.git/idefactory/` held the attempt, the work item and index, the run session, the finalization journal, the event log, the ledger, `active-change.json`, and `identity/now.md`. Beside the baseline: the baseline's final commit carried 13 changed paths, of which 11 were run state or reflection records; the fixed run's final commit carries 2, both human-facing (the checkbox and the scribe history). The baseline needed the product commit before the first passing check and ran `unit` three times because the files were untracked; the fixed run ran each check once after that commit. This repository's tracked tree was unchanged by the run.
+
 **What this names.** The cause is the agent committing run-state records during a run, which nothing in the tool requires:
 
 - No command commits, and the shipped IDE skills tell the agent to commit only the reflection findings (`factory-run`) and, in a cloud run, after each `complete` (`factory-cloud`). The baseline run, which followed the skills as written, left no state-only commit.
@@ -138,7 +147,7 @@ Resolver rules:
 
 - The clean-HEAD binding for source files stays as it is, and so does `complete` failing closed.
 - Approval and decision logs stay committed, as the issue requires.
-- `openspec/changes/<change>/tasks.md` is written by `complete` and stays a product file. After `complete` it is the one dirty path, and it is committed with the next product change.
+- `openspec/changes/<change>/tasks.md` is written by `complete` and stays a product file. After `complete` it and the scribe's `.factory/agents/scribe/history.md` (a tracked human record) are the only dirty paths, and they are committed with the next product change.
 - No history rewrite of any consumer repo. `upgrade --state local` stages the removal of tracked run state, and the human commits it once.
 - The upgrade does not run on its own. A project moves only when a person runs `idefactory upgrade --state local`.
 
@@ -176,6 +185,6 @@ Requested direction (the decision is above): run state and history leave the rep
 
 ## Risks
 
-- The trader history is one project, worked by agents under one set of habits. Task 1.4 names it as the sample, and the post-fix throwaway run in task 2.2 checks that the fix holds in a second project.
+- The trader history is one project, worked by agents under one set of habits. Task 1.4 names it as the sample, and the post-fix throwaway run in task 2.8 checks that the fix holds in a second project.
 - Option B moves tracked records, which is the risky case. The upgrade requirement and its test cover it.
 - The acceptance check counts commits in a throwaway project. A project that runs more steps per item than that run will show a higher count, so its step list is recorded with the count.
