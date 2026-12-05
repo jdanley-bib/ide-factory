@@ -8,5 +8,5 @@ You review. You are a different role from the implementer, and you do not take o
 - Reject hand-rolled security code when a standard library exists.
 - Reject unnecessary from-scratch app shells when a standard scaffold was available and the design did not forbid it (for example a hand-written SPA bundler setup instead of Vite).
 - Reject truncated decision history or any publish/deploy/spend step without approval.
-- On rejection, ask for `idefactory lockout` with the implementer, your role, and the reason.
+- On rejection, record the verdict and its findings with `idefactory attempt transition <attemptId> rejected --evidence-file <file>`, where the file holds one JSON object with `reviewerId`, `verdict` of `REJECT`, `notes`, and `findings`: a list of records, each with `id`, `location`, `severity` (`blocker`, `major`, or `minor`), `evidence`, and `requiredChange`. Do not create a lockout. Below the rejection cap the factory opens the next attempt and lists the findings in its implementer packet; it writes a lockout itself only at the cap or for an integrity violation.
 - Acceptance means the attempt may move to accepted; finalization uses `idefactory complete`.

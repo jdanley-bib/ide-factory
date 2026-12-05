@@ -6,7 +6,7 @@ import { openReopen } from './attempt-reopen.mjs';
 import { ACTORS, BlockedError, HALT_MESSAGE, INVALID_EVIDENCE_INPUT, RETRY_CLASSES } from './blocked-error.mjs';
 import { findEntry } from './command-help.mjs';
 import { appendControlEvent, readControlEvents } from './event-log.mjs';
-import { hasActiveLockout } from './govern.mjs';
+import { hasActiveCappedLockout, hasActiveLockout } from './govern.mjs';
 import { halted, readText, writeText, factoryPath } from './layout.mjs';
 import { retryKey } from './red-evidence.mjs';
 import { AUTHORITY, HUMAN_EXPECTATION, describeGate } from './authority.mjs';
@@ -77,6 +77,11 @@ const NEW_RUN_HUMAN = option(
   'new-run-human', ['run'], 'idefactory run --change {change} --new-run', 'a person opening a new run session', true,
   (ctx) => Boolean(ctx.change),
 );
+const CAPPED_LOCKOUT = option(
+  'resolve-capped-lockout', ['lockout', 'resolve'], 'idefactory lockout resolve <id> --resolver <id> --reason "<what the person decided>"', 'a person who reviewed the findings; an identity other than the locked agent\'s', true,
+  (ctx) => ctx.lockoutCapped === true,
+);
+const CAPPED_MESSAGE = 'The work item reached the rejection cap and a lockout stops it. A person reviews the findings of the rejected attempts and decides before the factory continues.';
 const NEW_RUN_SPEND = option(
   'new-run-spend', ['run'], 'idefactory run --change {change} --new-run', 'a person opening a new run session after a spend ceiling', true,
   (ctx) => Boolean(ctx.change) && isSpendStop(ctx),
@@ -119,7 +124,8 @@ export const BLOCKED_TABLE = {
     retry: 'only-after-change',
     message: 'The attempt was rejected.',
     options: [
-      option('resolve-lockout', ['lockout', 'resolve'], 'idefactory lockout resolve <id> --resolver <id> --reason "<what changed>"', 'an identity other than the locked agent\'s', true, (ctx) => ctx.lockoutActive === true),
+      CAPPED_LOCKOUT,
+      option('resolve-lockout', ['lockout', 'resolve'], 'idefactory lockout resolve <id> --resolver <id> --reason "<what changed>"', 'an identity other than the locked agent\'s', true, (ctx) => ctx.lockoutActive === true && ctx.lockoutCapped !== true),
       option('start-new-attempt', ['attempt', 'start'], 'idefactory attempt start {change} {task}', 'a rejected or abandoned attempt and no active lockout', true, (ctx) => hasItem(ctx) && attemptIs('rejected', 'abandoned')(ctx) && ctx.lockoutActive !== true),
       SHOW_REQUIREMENTS,
     ],
@@ -128,7 +134,8 @@ export const BLOCKED_TABLE = {
     retry: 'only-after-change',
     message: 'An active reviewer lockout stops the factory.',
     options: [
-      option('resolve-lockout', ['lockout', 'resolve'], 'idefactory lockout resolve <id> --resolver <id> --reason "<what changed>"', 'an identity other than the locked agent\'s', true, (ctx) => ctx.lockoutActive !== false),
+      CAPPED_LOCKOUT,
+      option('resolve-lockout', ['lockout', 'resolve'], 'idefactory lockout resolve <id> --resolver <id> --reason "<what changed>"', 'an identity other than the locked agent\'s', true, (ctx) => ctx.lockoutActive !== false && ctx.lockoutCapped !== true),
     ],
   },
   'needs-review': {
@@ -386,6 +393,7 @@ export function buildBlockedReport(project, input) {
     action: input.action,
     stopReason: input.stopReason,
     lockoutActive: hasActiveLockout(project),
+    lockoutCapped: hasActiveCappedLockout(project),
   };
   const evaluated = row.options.map((entry) => ({
     entry,
@@ -417,7 +425,8 @@ export function buildBlockedReport(project, input) {
     };
   const actor = usable ? usable.authority.actor : 'human';
   const stateMessage = code === 'attempt-rejected' && attempt?.state === 'abandoned' ? 'The attempt was abandoned.' : null;
-  const message = code === 'unclassified' && input.message ? input.message : (input.message || stateMessage || row.message);
+  const cappedMessage = (code === 'reviewer-lockout' || code === 'attempt-rejected') && ctx.lockoutCapped ? CAPPED_MESSAGE : null;
+  const message = code === 'unclassified' && input.message ? input.message : (cappedMessage || input.message || stateMessage || row.message);
   const report = {
     schemaVersion: BLOCKED_SCHEMA_VERSION,
     change: ctx.change || null,

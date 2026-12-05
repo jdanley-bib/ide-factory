@@ -42,6 +42,7 @@ A person is needed only for these gates, which the authority table marks `human`
 - `new-run-spend`: open a new run session after max-tokens or max-cost. Command: `idefactory run --change <change> --new-run`
 - `new-run-human`: open a new run session on a stop that a person must decide. Command: `idefactory run --change <change> --new-run`
 - `record-setup`: record the test command and governance mode, which are project decisions. Command: `idefactory setup --governance <lightweight|strict> --map unit --argv <part>... (or --no-test)`
+- `resolve-capped-lockout`: resolve a lockout written at the rejection cap; a person reviews the findings and decides. Command: `idefactory lockout resolve <id> --resolver <id> --reason "<what the person decided>"`
 
 Stop rules:
 - `retry: never`: stop and report. Do not retry.
@@ -111,7 +112,7 @@ Standing decisions in a packet are approvals, standing authorizations, red excep
 
 ## Lockout
 
-When the reviewer rejects an implementation, run:
+A rejection does not need a lockout. The reviewer records `findings` with the rejection, and below the rejection cap (4 rejected attempts of one work item) the factory opens the next attempt, whose implementer packet lists them. The factory writes a lockout itself, with a `cause`, in three cases: the rejection that reaches or passes the cap (`retry-cap`, resolved by a person), a reviewer identity equal to the implementer (`identity-conflict`), and a check record that is malformed, has an unknown issuer, or names another attempt (`untrusted-evidence`). A person can still create one by hand:
 
 ```bash
 idefactory lockout create --agent <implementer-id> --reviewer reviewer --reason "what failed"
@@ -125,7 +126,7 @@ Resolve an active lockout (or a legacy `*lockout*.md` basename) with a distinct 
 idefactory lockout resolve <id> --resolver <id> --reason "what changed"
 ```
 
-The resolver is any identity other than the locked agent. Under governance policy version 2 the resolver must be a verified principal, and `resolve` refuses one that is not. The factory does not verify that the resolver is a person, so the record names an identity.
+The resolver is any identity other than the locked agent. A `retry-cap` lockout is a human gate: the `run` report names a person, and an agent stops and quotes it. Resolving it does not grant new attempts; a person starts the next one, and a rejection of it locks again. Under governance policy version 2 the resolver must be a verified principal, and `resolve` refuses one that is not. The factory does not verify that the resolver is a person, so the record names an identity.
 
 The lead assigns a later attempt; the same session does not quietly continue as if the review passed.
 

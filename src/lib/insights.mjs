@@ -410,7 +410,18 @@ function interventionCounts(autonomy) {
   };
 }
 
-function frictionMetrics(events, sessions, autonomy) {
+function lockoutsPerCompletedItem(lockouts, described) {
+  const completed = new Set(
+    described.filter((attempt) => attempt.status === 'finalized').map((attempt) => `${attempt.change ?? '-'}/${attempt.taskId ?? '-'}`),
+  );
+  return {
+    lockouts,
+    completedItems: completed.size,
+    perItem: completed.size === 0 ? null : round(lockouts / completed.size),
+  };
+}
+
+function frictionMetrics(events, sessions, autonomy, described = []) {
   const ofType = (type) => events.filter((event) => event.type === type);
   return {
     eventsRead: events.length,
@@ -419,6 +430,8 @@ function frictionMetrics(events, sessions, autonomy) {
     redExceptionsByType: tally(ofType('red-exception.recorded').map((event) => labelOf(event.exceptionType))),
     redInvalidations: ofType('red.invalidated').length,
     lockouts: ofType('lockout.created').length,
+    lockoutsPerCompletedItem: lockoutsPerCompletedItem(ofType('lockout.created').length, described),
+    correctiveAttempts: ofType('attempt.corrective-opened').length,
     repoints: ofType('attempt.repointed').length,
     reopens: ofType('attempt.reopened').length,
     unclassifiedFailuresByCommand: tally(ofType('command.error').map((event) => labelOf(event.command, 'unknown'))),
@@ -468,7 +481,7 @@ export function computeMetrics(records, { idleGapMinutes = DEFAULT_IDLE_GAP_MINU
     flow: flowMetrics(described, limitMs),
     quality: qualityMetrics(described, limitMs),
     verification: verificationMetrics(described),
-    friction: frictionMetrics(records.events, records.sessions, autonomy),
+    friction: frictionMetrics(records.events, records.sessions, autonomy, described),
     cost: costMetrics(records.sessions),
   };
 }
@@ -715,6 +728,8 @@ function renderGroup(group, range) {
   lines.push(`  stops by session reason: ${describeTally(friction.stopsBySessionReason)}`);
   lines.push(`  red exceptions by type: ${describeTally(friction.redExceptionsByType)}`);
   lines.push(`  red invalidations: ${friction.redInvalidations}; lockouts: ${friction.lockouts}; repoints: ${friction.repoints}; reopens: ${friction.reopens}`);
+  const perItem = friction.lockoutsPerCompletedItem;
+  lines.push(`  lockouts per completed item: ${perItem.perItem === null ? 'n/a' : perItem.perItem} (${perItem.lockouts} lockouts, ${perItem.completedItems} completed items); corrective attempts: ${friction.correctiveAttempts}`);
   lines.push(`  unclassified failures by command: ${describeTally(friction.unclassifiedFailuresByCommand)}`);
   if (friction.interventions) {
     const { counts } = friction.interventions;

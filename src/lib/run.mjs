@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { getAttempt, startAttempt, transitionAttempt } from './attempt.mjs';
+import { getAttempt, rejectionOutcomeOf, startAttempt, transitionAttempt } from './attempt.mjs';
 import { REPOINT_USAGE, applyRepoint, repointPreview } from './attempt-repoint.mjs';
 import { completeWorkItem } from './complete.mjs';
 import { approve, createLockout, doctor, orphanAttemptLines, reject, resolveLockout, revokeApproval, status } from './govern.mjs';
@@ -634,7 +634,9 @@ function handleAttempt(project, parsed, env, out, cwd) {
       }
       throw error;
     }
-    out(JSON.stringify(attempt, null, 2));
+    const outcome = rejectionOutcomeOf(attempt);
+    if (outcome?.lockout?.cause === 'retry-cap') closeLatestRunSession(project, attempt.change, 'retry-cap');
+    out(JSON.stringify(outcome ? { ...attempt, ...outcome } : attempt, null, 2));
     return 0;
   }
   if (sub === 'abandon') {

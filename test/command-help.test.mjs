@@ -293,6 +293,17 @@ test('JSON help for attempt transition carries the lifecycle', async () => {
   );
 });
 
+test('help for attempt transition describes findings and what a rejection does', async () => {
+  const text = (await cli(['help', 'attempt', 'transition'])).out;
+  for (const word of ['findings', 'id', 'location', 'severity', 'evidence', 'requiredChange', 'blocker', 'major', 'minor']) {
+    assert.ok(text.includes(word), `help names ${word}`);
+  }
+  assert.match(text, /clean rejection below the rejection cap[^.]*opens the next attempt for the work item and needs no lockout/);
+  assert.match(text, /capping rejection[^.]*write a lockout/);
+  const doc = JSON.parse((await cli(['help', 'attempt', 'transition', '--json'])).out);
+  assert.deepEqual(doc.lifecycle.evidence.find((item) => item.key === 'findings'), { key: 'findings', type: 'finding[]' });
+});
+
 test('help works outside a project and creates nothing', async () => {
   const dir = emptyDir();
   try {

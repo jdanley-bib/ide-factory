@@ -96,10 +96,10 @@ The rejection count of a work item SHALL be the number of its attempts, for the 
 - **THEN** its rejection count is 1
 
 ### Requirement: A clean rejection is defined
-A rejection SHALL be clean when the rejecting identity differs from the attempt's implementer, no stored verification or security record of the attempt has the verdict kind `untrusted`, and no lockout is active.
+A rejection SHALL be clean when the rejecting identity differs from the attempt's implementer, no stored verification or security record of the attempt is malformed, has an issuer other than `cli` or `import`, or names another attempt, and no lockout is active.
 
 #### Scenario: Failing or stale checks are not integrity violations
-- **WHEN** an attempt has a failed or stale verification record and a reviewer with another identity rejects it
+- **WHEN** an attempt has a failed or stale verification record that is its own, and a reviewer with another identity rejects it
 - **THEN** the rejection is clean
 
 ### Requirement: A clean rejection below the cap opens the next attempt
@@ -122,10 +122,10 @@ When a clean rejection leaves the work item's rejection count below the cap, the
 - **THEN** the next attempt is opened as for a review rejection
 
 #### Scenario: Opening fails
-- **WHEN** the rejection is clean and below the cap and the next attempt cannot be started because the work item has a requirement problem
+- **WHEN** the rejection is clean and below the cap and the next attempt cannot be started because the work item is held
 - **THEN** the rejection stays recorded and the command exits 0
 - **AND** its printed result says no attempt was opened and names the reason
-- **AND** `run` stops with the `attempt-rejected` invariant until `attempt start` runs
+- **AND** once the hold is cleared, `attempt start` creates the next attempt with history cause `after-rejection`
 
 #### Scenario: Active lockout wins
 - **WHEN** a lockout is active and a reviewer rejects an attempt
@@ -152,7 +152,7 @@ A rejection that makes the work item's rejection count reach or exceed the cap S
 - **THEN** the latest run session for the change is closed with stop reason `retry-cap`
 
 ### Requirement: Integrity violations write a lockout
-A rejection whose rejecting identity equals the attempt's implementer SHALL write a lockout with cause `identity-conflict`. A rejection of an attempt with an `untrusted` verification or security record SHALL write a lockout with cause `untrusted-evidence`. The rejection SHALL be recorded first, no attempt SHALL be opened, and the lockout SHALL name the implementer as the locked agent.
+A rejection whose rejecting identity equals the attempt's implementer SHALL write a lockout with cause `identity-conflict`. A rejection of an attempt with a stored check record that is malformed, has an issuer other than `cli` or `import`, or names another attempt SHALL write a lockout with cause `untrusted-evidence`. The rejection SHALL be recorded first, no attempt SHALL be opened, and the lockout SHALL name the implementer as the locked agent.
 
 #### Scenario: Same identity rejects its own attempt
 - **WHEN** the reviewer id equals the attempt's implementer id on a rejection below the cap

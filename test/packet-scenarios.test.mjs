@@ -150,3 +150,50 @@ test('a specs key naming a capability with no delta spec says so', async () => {
     cleanup(dir);
   }
 });
+
+test('the implementer packet lists each finding of earlier rejections, blockers first, and other roles see none', async () => {
+  const dir = tempProject();
+  try {
+    assert.equal((await idefactory(dir, ['init'])).code, 0);
+    write(dir, `${CHANGE}/tasks.md`, task('1.1', 'Add parser'));
+    assert.equal((await idefactory(dir, ['sync-tasks', 'demo'])).code, 0);
+    const item = getWorkItem(dir, 'demo', '1.1');
+    const attempts = path.join(dir, '.factory/attempts');
+    fs.mkdirSync(attempts, { recursive: true });
+    const finding = (id, severity) => ({
+      id, location: `src/${id}.mjs:1`, severity, evidence: `ref-${id}`, requiredChange: `change ${id}`,
+    });
+    const put = (id, createdAt, evidence) => fs.writeFileSync(path.join(attempts, `${id}.json`), JSON.stringify({
+      id, change: 'demo', taskId: '1.1', state: 'rejected', createdAt, evidence,
+    }));
+    put('attempt-a', '2026-11-01T00:00:00.000Z', {
+      review: { verdict: 'REJECT', notes: 'see below', findings: [finding('M1', 'minor'), finding('B1', 'blocker'), finding('J1', 'major')] },
+    });
+    put('attempt-b', '2026-11-02T00:00:00.000Z', { review: { verdict: 'REJECT', notes: 'notes only' } });
+    put('attempt-c', '2026-11-03T00:00:00.000Z', {
+      review: { verdict: 'REJECT', notes: '', findings: [finding('R1', 'major')] },
+      securityReview: { verdict: 'REJECT', findings: [finding('S1', 'blocker')] },
+    });
+
+    const packet = renderWorkPacket(dir, item, 'engineer');
+    assert.match(packet, /- attempt-a: see below/);
+    assert.match(packet, /- attempt-a finding B1 \[blocker\] src\/B1\.mjs:1: change B1 \(evidence: ref-B1\)/);
+    assert.ok(packet.indexOf('finding B1') < packet.indexOf('finding J1'));
+    assert.ok(packet.indexOf('finding J1') < packet.indexOf('finding M1'));
+    assert.match(packet, /- attempt-b: notes only/);
+    assert.doesNotMatch(packet, /- attempt-c: /);
+    assert.match(packet, /- attempt-c finding R1 \[major\]/);
+    assert.match(packet, /- attempt-c security review finding S1 \[blocker\]/);
+    assert.doesNotMatch(packet, /- attempt-c security review: /);
+    assert.ok(packet.indexOf('attempt-a') < packet.indexOf('attempt-b'));
+    assert.ok(packet.indexOf('attempt-b') < packet.indexOf('attempt-c'));
+
+    for (const role of ['reviewer', 'security-reviewer']) {
+      const other = renderWorkPacket(dir, item, role);
+      assert.doesNotMatch(other, /Prior rejections/);
+      assert.doesNotMatch(other, /finding B1/);
+    }
+  } finally {
+    cleanup(dir);
+  }
+});

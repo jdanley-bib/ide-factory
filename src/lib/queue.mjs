@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { attemptsRoot, getAttempt } from './attempt.mjs';
+import { orderFindings } from './findings.mjs';
 import { describeReopens } from './attempt-reopen.mjs';
 import { latestRunSession } from './run-session.mjs';
 import { classifyTask, defaultAcceptanceCriteria, parseFactoryBlock } from './classify.mjs';
@@ -591,13 +592,22 @@ function priorRejections(project, change, taskId) {
   }
   rows.sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
   const lines = [];
+  const findingLines = (attempt, findings, prefix) => orderFindings(findings).map((finding) => (
+    `- ${attempt.id} ${prefix}finding ${finding.id} [${finding.severity}] ${finding.location}: ${finding.requiredChange} (evidence: ${finding.evidence})`
+  ));
+  const findingsOf = (record) => (Array.isArray(record?.findings) ? record.findings.filter((item) => item && typeof item === 'object') : []);
   for (const attempt of rows) {
     if (attempt.state === 'rejected' || attempt.evidence?.review?.verdict === 'REJECT') {
-      lines.push(`- ${attempt.id}: ${attempt.evidence?.review?.notes || ''}`);
+      const findings = findingsOf(attempt.evidence?.review);
+      const notes = attempt.evidence?.review?.notes || '';
+      if (notes || findings.length === 0) lines.push(`- ${attempt.id}: ${notes}`);
+      lines.push(...findingLines(attempt, findings, ''));
     }
     if (attempt.evidence?.securityReview?.verdict === 'REJECT') {
-      const note = attempt.evidence.securityReview.notes || attempt.evidence.securityReview.verdict;
-      lines.push(`- ${attempt.id} security review: ${note}`);
+      const findings = findingsOf(attempt.evidence.securityReview);
+      const note = attempt.evidence.securityReview.notes || (findings.length === 0 ? attempt.evidence.securityReview.verdict : '');
+      if (note) lines.push(`- ${attempt.id} security review: ${note}`);
+      lines.push(...findingLines(attempt, findings, 'security review '));
     }
   }
   return lines;

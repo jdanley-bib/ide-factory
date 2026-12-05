@@ -48,7 +48,7 @@ Alternative considered: let `run` or `next` open the attempt the first time it f
 A rejection is clean when all three hold:
 
 1. The rejecting identity (`reviewerId`, or `securityReviewerId`) differs from `attempt.implementerId`. The security path already refuses equal ids. The review path does not check at rejection today, only at `complete`, so this is new for review rejections.
-2. No stored verification or security record of the attempt has the verdict kind `untrusted`, as `verification-evidence.mjs` computes it (an attestation that names another attempt, or a command digest that no longer matches the registry). A `failed` or `stale` record is not an integrity violation. Those are the ordinary reasons for a rejection.
+2. Every stored verification or security record of the attempt is well formed, has issuer `cli` or `import`, and names this attempt. This is the tamper part of the verdict `recordValidity` gives (kind `untrusted`). The command digest is deliberately not compared, because a registry edit after the record is a stale record, not tampering. A `failed` or `stale` record is not an integrity violation. Those are the ordinary reasons for a rejection.
 3. No lockout is active. An active lockout is a hard stop that wins over automation, so the rejection is recorded and no attempt is opened.
 
 A rejection that fails 1 or 2 is recorded, opens no attempt, and writes a lockout with cause `identity-conflict` or `untrusted-evidence`. It names the implementer as the locked agent and the rejecting identity as the reviewer. Failing 3 writes nothing more, because a lockout already exists.
