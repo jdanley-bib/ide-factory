@@ -38,12 +38,17 @@ The run command SHALL count work items finalized during the session. When that c
 - **AND** the persisted stop reason is `max-tasks`
 
 ### Requirement: Wall-clock budget
-The run command SHALL measure elapsed time from the session start time. When that elapsed time reaches the configured maximum, the command SHALL emit no request and SHALL persist stop reason `wall-clock`.
+The run command SHALL measure elapsed time from the start of the current working segment, which is the session start or the latest resume. When that elapsed time reaches the configured maximum, the command SHALL emit no request, SHALL persist the session as `paused` with stop reason `paused` and pause cause `wall-clock`, and SHALL write a checkpoint.
 
 #### Scenario: Deadline reached
-- **WHEN** the current time is at or after the session start plus the wall-clock budget
+- **WHEN** the current time is at or after the segment start plus the wall-clock budget
 - **THEN** the run prints no orchestration request
-- **AND** the persisted stop reason is `wall-clock`
+- **AND** the persisted stop reason is `paused` with pause cause `wall-clock`
+- **AND** the session carries a checkpoint
+
+#### Scenario: Resumed segment gets a fresh clock
+- **WHEN** a paused session resumes and the resume time is later than the original session start plus the wall-clock budget
+- **THEN** the run does not pause again for the wall-clock budget until the resumed segment itself reaches the budget
 
 ### Requirement: Failure budget
 The run command SHALL count distinct timed-out or non-passing verification results recorded after the session's failure baseline. A new session SHALL baseline every countable failure id that already exists and SHALL start at failure count zero. A recorded red result SHALL NOT increment that count. At the configured maximum, the command SHALL emit no request and SHALL persist stop reason `max-failures`.
@@ -89,7 +94,7 @@ When the current time is earlier than the session start time, the run command SH
 - **AND** the persisted stop reason is `invalid-session`
 
 ### Requirement: Unchanged state
-When the next request would name the same attempt, role, and work-item status as the previous request, and that attempt state is unchanged, the run command SHALL emit no request and SHALL persist stop reason `unchanged-state`. This stop SHALL be evaluated again on each run and SHALL NOT require `--new-run`.
+When the next request would name the same attempt, role, and work-item status as the previous request in the current working segment, and that attempt state is unchanged, the run command SHALL emit no request and SHALL persist stop reason `unchanged-state`. This stop SHALL be evaluated again on each run and SHALL NOT require `--new-run`.
 
 #### Scenario: Repeated request
 - **WHEN** a previous run emitted a request and the attempt state and work-item status are unchanged
@@ -101,8 +106,12 @@ When the next request would name the same attempt, role, and work-item status as
 - **THEN** the next run without `--new-run` proceeds in the same session
 - **AND** the run id and agent-step count are unchanged
 
+#### Scenario: Request before a resume is not a previous request
+- **WHEN** a session resumes after a pause and the next request matches the last request before the pause
+- **THEN** the run emits that request instead of stopping with `unchanged-state`
+
 ### Requirement: Exhausted session stays exhausted
-A later process SHALL NOT open a zeroed session when the latest session stopped for `max-agent-steps`, `max-tasks`, `wall-clock`, `max-failures`, `retry-cap`, `max-tokens`, `max-cost`, or `invalid-session`. A new session SHALL be opened only when the invocation passes `--new-run` and the new-run rules allow it, and the closed session file SHALL remain. A stop for `infrastructure-failure` or `baseline` SHALL NOT by itself keep the next run from retrying that check.
+A later process SHALL NOT open a zeroed session when the latest session stopped for `max-agent-steps`, `max-tasks`, `max-failures`, `retry-cap`, `max-tokens`, `max-cost`, or `invalid-session`. A new session SHALL be opened only when the invocation passes `--new-run` and the new-run rules allow it, and the closed session file SHALL remain. A stop for `infrastructure-failure` or `baseline` SHALL NOT by itself keep the next run from retrying that check.
 
 #### Scenario: Next process does not reset
 - **WHEN** the latest session stop reason is `max-agent-steps` and the invocation omits `--new-run`
@@ -145,12 +154,12 @@ The run command SHALL enforce a token ceiling or a cost ceiling only when that c
 - **AND** the missing metrics do not stop the run
 
 ### Requirement: Explicit stop reason
-Every run result SHALL persist and print exactly one stop reason. The reason SHALL be one of `all-done`, `blocked`, `rejected`, `lockout`, `needs-complete`, `needs-agent`, `human-gate`, `max-tasks`, `max-agent-steps`, `wall-clock`, `max-failures`, `unchanged-state`, `invalid-budget`, `invalid-session`, `host-usage-unavailable`, `max-tokens`, `max-cost`, `vacuous-red`, `infrastructure-failure`, `baseline`, or `retry-cap`.
+Every run result SHALL persist and print exactly one stop reason. The reason SHALL be one of `all-done`, `blocked`, `rejected`, `lockout`, `needs-complete`, `needs-agent`, `human-gate`, `max-tasks`, `max-agent-steps`, `paused`, `max-failures`, `unchanged-state`, `invalid-budget`, `invalid-session`, `host-usage-unavailable`, `max-tokens`, `max-cost`, `vacuous-red`, `infrastructure-failure`, `baseline`, or `retry-cap`.
 
 #### Scenario: Wall-clock stop is named
 - **WHEN** a run stops because the wall-clock budget is exhausted
-- **THEN** the command output contains `wall-clock`
-- **AND** the session file stores `wall-clock`
+- **THEN** the command output contains `paused` and `wall-clock`
+- **AND** the session file stores `paused`
 
 #### Scenario: Vacuous red is named
 - **WHEN** a run stops because a red run exited zero
@@ -158,7 +167,7 @@ Every run result SHALL persist and print exactly one stop reason. The reason SHA
 - **AND** the session file stores `vacuous-red`
 
 ### Requirement: Run exit codes
-An emitted agent-step or complete request SHALL use the needs-agent exit code. A budget stop, `unchanged-state`, `vacuous-red`, `infrastructure-failure`, `baseline`, or `retry-cap` SHALL use the success exit code and SHALL NOT print an orchestration request. An invalid budget, corrupt session, clock regression, missing required host metric, or HALT SHALL use the error exit code and SHALL NOT print an orchestration request.
+An emitted agent-step or complete request SHALL use the needs-agent exit code. A budget stop, `paused`, `unchanged-state`, `vacuous-red`, `infrastructure-failure`, `baseline`, or `retry-cap` SHALL use the success exit code and SHALL NOT print an orchestration request. An invalid budget, corrupt session, clock regression, missing required host metric, or HALT SHALL use the error exit code and SHALL NOT print an orchestration request.
 
 #### Scenario: Exhausted budget exits success
 - **WHEN** the agent-step budget is already exhausted
@@ -175,6 +184,11 @@ An emitted agent-step or complete request SHALL use the needs-agent exit code. A
 - **THEN** the process exits with code 0
 - **AND** the output contains no orchestration request
 
+#### Scenario: Pause exits success
+- **WHEN** a run stops with `paused`
+- **THEN** the process exits with code 0
+- **AND** the output contains no orchestration request
+
 ### Requirement: Halt does not touch the session
 When a file named `HALT` exists in the project root, the run command SHALL exit with an error before creating or modifying a session file and SHALL emit no request.
 
@@ -184,7 +198,7 @@ When a file named `HALT` exists in the project root, the run command SHALL exit 
 - **AND** the output contains no orchestration request
 
 ### Requirement: Skill re-entry preserves the session
-Every factory-run skill shipped in this repository SHALL tell the IDE to invoke the run command again without `--new-run` after a stop that can clear. Each copy SHALL name `max-agent-steps`, `max-tasks`, `wall-clock`, `max-failures`, `unchanged-state`, `vacuous-red`, `infrastructure-failure`, `baseline`, and `retry-cap` as stop conditions. It SHALL say that `--new-run` is for budget stops and `retry-cap`, is limited by the new-run cap, and is never passed after `vacuous-red`, where the agent resolves the red and runs again.
+Every factory-run skill shipped in this repository SHALL tell the IDE to invoke the run command again without `--new-run` after a stop that can clear. Each copy SHALL name `max-agent-steps`, `max-tasks`, `paused`, `max-failures`, `unchanged-state`, `vacuous-red`, `infrastructure-failure`, `baseline`, and `retry-cap` as stop conditions. It SHALL say that `paused` continues with a later run without `--new-run`, and that `--new-run` is for budget stops and `retry-cap`, is limited by the new-run cap, and is never passed after `vacuous-red`.
 
 #### Scenario: Skill does not reset the budget
 - **WHEN** a shipped factory-run skill is read
@@ -195,6 +209,10 @@ Every factory-run skill shipped in this repository SHALL tell the IDE to invoke 
 - **WHEN** a shipped factory-run skill is read
 - **THEN** it names `vacuous-red` and `retry-cap`
 - **AND** it says a `vacuous-red` stop clears when the red is resolved and run is invoked again
+
+#### Scenario: Skill continues a pause
+- **WHEN** a shipped factory-run skill is read
+- **THEN** it names `paused` as a stop that a later run continues without `--new-run`
 
 ### Requirement: Condition stops clear when the condition clears
 A closed session whose stop reason is `vacuous-red`, `unchanged-state`, `host-usage-unavailable`, or `invalid-budget` SHALL be re-evaluated by the next run. When the condition no longer holds, the run SHALL reopen the same session with the same run id and counters, append the cleared stop to the session's `clearedStops`, and continue. When it still holds, the run SHALL print the same stop and exit code as before.
@@ -230,7 +248,7 @@ A `vacuous-red` stop SHALL record the attempt id and the red kinds whose latest 
 - **AND** the run prints an orchestration request for the attempt
 
 ### Requirement: New runs are bounded
-Passing `--new-run` after a stop for `max-agent-steps`, `max-tasks`, `wall-clock`, `max-failures`, or `retry-cap` SHALL open a new session only while the number of session files for the change is at most the configured `run.maxNewRuns`. The default SHALL be 3, the valid range 1 to 20, and any other value SHALL use 3.
+Passing `--new-run` after a stop for `max-agent-steps`, `max-tasks`, `max-failures`, or `retry-cap` SHALL open a new session only while the number of session files for the change that were not opened by a resume is at most the configured `run.maxNewRuns`. The default SHALL be 3, the valid range 1 to 20, and any other value SHALL use 3.
 
 #### Scenario: Within the cap
 - **WHEN** the change has two session files and `--new-run` follows `max-agent-steps`
@@ -239,6 +257,10 @@ Passing `--new-run` after a stop for `max-agent-steps`, `max-tasks`, `wall-clock
 #### Scenario: Out-of-range config
 - **WHEN** `run.maxNewRuns` is 0
 - **THEN** the cap used is 3
+
+#### Scenario: Resumed sessions are not counted
+- **WHEN** the change has four session files, three of them opened by a resume, and `run.maxNewRuns` is 3
+- **THEN** `--new-run` after `max-agent-steps` creates a session
 
 ### Requirement: Refused new runs are reported
 Past the new-run cap the run SHALL stop with a blocked report with invariant `new-run-cap` whose resolver is a human. `--new-run` after `max-tokens` or `max-cost` SHALL remain refused with a report whose resolver is a human.
