@@ -175,7 +175,7 @@ test('the record resolves when the transition later succeeds', async () => {
     assert.equal(ok.code, 0, ok.err + ok.out);
     const resolved = resolveClearedRecords(fresh.dir, 'demo');
     assert.equal(resolved.length, 1);
-    assert.equal(resolved[0].resolution.kind, 'state-change');
+    assert.equal(resolved[0].resolution.kind, 'new-attempt');
     assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).status, 'resolved');
     assert.ok(stopEvents(fresh.dir).some((event) => event.invariant === CODE), 'the original stop stays in the log');
   } finally {

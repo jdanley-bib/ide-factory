@@ -9,6 +9,7 @@ import {
   LOCKOUT_RESOLVE_USAGE,
 } from './usage-lines.mjs';
 import { ATTEMPT_STATES, SUPPLIED_EVIDENCE_TYPES, TRANSITIONS } from './attempt.mjs';
+import { FINDING_FIELDS, FINDING_SEVERITIES, MAX_FINDINGS } from './findings.mjs';
 
 export const HELP_SCHEMA_VERSION = 1;
 
@@ -604,6 +605,8 @@ export const COMMANDS = [
         'The evidence file holds one JSON object, for example {"reviewerId":"reviewer-1"}. Write it outside the project, such as in the system temporary directory.',
         'Check results (red, verification, security) cannot be supplied. Use idefactory verify run.',
         `Identities (implementerId, reviewerId, securityReviewerId): ${IDENTITY_FORMAT_TEXT}.`,
+        `findings (only when moving to rejected): up to ${MAX_FINDINGS} records, each with the string fields ${FINDING_FIELDS.join(', ')}; severity is ${FINDING_SEVERITIES.join(', ')}; id is unique in the list. They are stored with the verdict and listed in the next implementer packet.`,
+        'A clean rejection below the rejection cap (a reviewer other than the implementer, trusted check records, no active lockout) opens the next attempt for the work item and needs no lockout. The capping rejection (the 4th rejected attempt of a work item), a reviewer who is the implementer, and untrusted check records are recorded and then write a lockout and open no attempt.',
         'idefactory attempt preflight evaluates the same transition and evidence without changing anything. Run it before repeating a transition that was refused for its evidence.',
       ],
     },
@@ -1247,7 +1250,7 @@ export const ATTEMPT_PRECONDITIONS = [
   },
   {
     state: 'rejected',
-    text: 'From awaiting-review it needs a reviewerId. From security-checking it needs verdict REJECT and a securityReviewerId that differs from the implementer.',
+    text: 'From awaiting-review it needs a reviewerId. From security-checking it needs verdict REJECT and a securityReviewerId that differs from the implementer. Optional findings are stored with the verdict. A clean rejection below the cap opens the next attempt; the capping rejection and integrity violations write a lockout.',
   },
 ];
 

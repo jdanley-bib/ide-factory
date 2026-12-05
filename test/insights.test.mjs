@@ -701,3 +701,26 @@ test('the ISO week of a time follows the ISO 8601 year boundaries', () => {
   assert.equal(week('2026-11-02T00:00:00Z'), '2026-W45');
   assert.equal(week('2026-11-08T23:59:59Z'), '2026-W45');
 });
+
+test('the text report prints lockouts per completed item and corrective attempts and writes nothing', async () => {
+  const dir = tempProject();
+  try {
+    writeAttempts(dir, [1, 2].map((n) => attemptRecord({ id: `done-${n}`, taskId: `1.${n}`, steps: FINALIZED_STEPS(5) })));
+    writeEventLog(dir, [
+      { type: 'lockout.created', time: at(20) },
+      { type: 'attempt.corrective-opened', time: at(21) },
+      { type: 'attempt.corrective-opened', time: at(22) },
+    ]);
+    const files = () => fs.readdirSync(path.join(dir, '.factory'), { recursive: true }).sort().join('\n');
+    const before = files();
+    const text = await idefactory(dir, ['insights']);
+    assert.equal(text.code, 0, text.err);
+    assert.match(text.out, /lockouts per completed item: 0\.5 \(1 lockouts, 2 completed items\); corrective attempts: 2/);
+    const json = JSON.parse((await idefactory(dir, ['insights', '--json'])).out);
+    assert.deepEqual(json.groups[0].friction.lockoutsPerCompletedItem, { lockouts: 1, completedItems: 2, perItem: 0.5 });
+    assert.equal(json.groups[0].friction.correctiveAttempts, 2);
+    assert.equal(files(), before);
+  } finally {
+    cleanup(dir);
+  }
+});

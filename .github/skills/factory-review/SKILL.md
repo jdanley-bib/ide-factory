@@ -14,9 +14,9 @@ Accept only when the attempt's recorded evidence satisfies the work item, as the
 
 Before you record the verdict, check the evidence with `idefactory attempt preflight <attemptId> accepted --evidence-file <path>` (or `rejected`). It changes nothing and reports what the transition would refuse, so a refused transition does not cost a step.
 
-On rejection, run `idefactory lockout` with the implementer, the reviewer, and the reason.
+On rejection, record the verdict and its findings with `idefactory attempt transition <attemptId> rejected --evidence-file <file>`, where the file holds one JSON object with `reviewerId`, `verdict` of `REJECT`, `notes`, and `findings`: a list of records, each with `id`, `location`, `severity` (`blocker`, `major`, or `minor`), `evidence`, and `requiredChange`. Do not create a lockout. Below the rejection cap the factory opens the next attempt and lists the findings in its implementer packet; it writes a lockout itself only at the cap or for an integrity violation.
 
-A security reviewer who rejects work in `security-checking` records the rejection as a transition: `idefactory attempt transition <attemptId> rejected --evidence-file <file>`, where the file holds one JSON object such as `{"verdict": "REJECT", "securityReviewerId": "<id>"}`. The `securityReviewerId` must differ from the implementer, and the transition is refused without the verdict or the identity. Then request the lockout as for any rejection: `idefactory lockout create --agent <implementer-id> --reviewer <id> --reason "what failed"`.
+A security reviewer who rejects work in `security-checking` records the rejection as a transition: `idefactory attempt transition <attemptId> rejected --evidence-file <file>`, where the file holds one JSON object such as `{"verdict": "REJECT", "securityReviewerId": "<id>"}`. The `securityReviewerId` must differ from the implementer, and the transition is refused without the verdict or the identity. Add `findings` as for a review rejection. Do not create a lockout.
 
 <!-- idefactory:owned -->
 
@@ -48,6 +48,7 @@ A person is needed only for these gates, which the authority table marks `human`
 - `new-run-spend`: open a new run session after max-tokens or max-cost. Command: `idefactory run --change <change> --new-run`
 - `new-run-human`: open a new run session on a stop that a person must decide. Command: `idefactory run --change <change> --new-run`
 - `record-setup`: record the test command and governance mode, which are project decisions. Command: `idefactory setup --governance <lightweight|strict> --map unit --argv <part>... (or --no-test)`
+- `resolve-capped-lockout`: resolve a lockout written at the rejection cap; a person reviews the findings and decides. Command: `idefactory lockout resolve <id> --resolver <id> --reason "<what the person decided>"`
 
 Stop rules:
 - `retry: never`: stop and report. Do not retry.

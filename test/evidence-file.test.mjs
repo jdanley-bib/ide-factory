@@ -500,6 +500,7 @@ test('supported transition evidence keys and their types are pinned', () => {
     securityReviewerId: 'string',
     verdict: 'string',
     notes: 'string',
+    findings: 'finding[]',
     changedFiles: 'string[]',
     baseRev: 'string',
   });
@@ -513,6 +514,7 @@ test('each supported key refuses a value of the wrong type', () => {
     securityReviewerId: null,
     verdict: true,
     notes: { text: 'x' },
+    findings: 'F1',
     changedFiles: 'src/a.mjs',
     baseRev: 12,
   };

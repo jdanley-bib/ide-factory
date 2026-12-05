@@ -38,6 +38,7 @@ A person is needed only for these gates, which the authority table marks `human`
 - `new-run-spend`: open a new run session after max-tokens or max-cost. Command: `idefactory run --change <change> --new-run`
 - `new-run-human`: open a new run session on a stop that a person must decide. Command: `idefactory run --change <change> --new-run`
 - `record-setup`: record the test command and governance mode, which are project decisions. Command: `idefactory setup --governance <lightweight|strict> --map unit --argv <part>... (or --no-test)`
+- `resolve-capped-lockout`: resolve a lockout written at the rejection cap; a person reviews the findings and decides. Command: `idefactory lockout resolve <id> --resolver <id> --reason "<what the person decided>"`
 
 Stop rules:
 - `retry: never`: stop and report. Do not retry.

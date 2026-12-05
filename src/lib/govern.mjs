@@ -400,7 +400,12 @@ export function reject(project, id, note) {
  *
  * @returns {{ id: string, createdPath: string }}
  */
-export function createLockout(project, { agent, reviewer, reason }) {
+export const LOCKOUT_CAUSES = ['retry-cap', 'identity-conflict', 'untrusted-evidence'];
+
+export function createLockout(project, { agent, reviewer, reason, cause = null }) {
+  if (cause !== null && !LOCKOUT_CAUSES.includes(cause)) {
+    throw new Error(`lockout cause must be one of ${LOCKOUT_CAUSES.join(', ')}`);
+  }
   assertLockoutIdentity(project, agent, '--agent', LOCKOUT_CREATE_USAGE);
   assertLockoutIdentity(project, reviewer, '--reviewer', LOCKOUT_CREATE_USAGE);
   if (!reason || typeof reason !== 'string') {
@@ -417,6 +422,7 @@ export function createLockout(project, { agent, reviewer, reason }) {
     reviewer: who,
     reason,
     createdAt,
+    ...(cause ? { cause } : {}),
   };
   writeJsonExclusive(createdPath, record);
   ledger(project, 'lockout', { agent, reviewer: who, id });
@@ -425,8 +431,9 @@ export function createLockout(project, { agent, reviewer, reason }) {
     time: createdAt,
     id,
     agent,
+    ...(cause ? { cause } : {}),
   });
-  return { id, createdPath };
+  return { id, createdPath, ...(cause ? { cause } : {}) };
 }
 
 /** Compatibility alias for createLockout (CLI `lockout --agent ...`). */
@@ -513,6 +520,31 @@ export function hasActiveLockout(project) {
   return false;
 }
 
+function lockoutCauseOf(project, id) {
+  try {
+    const created = readJsonFile(lockoutCreatedPath(project, id));
+    return LOCKOUT_CAUSES.includes(created?.cause) ? created.cause : null;
+  } catch {
+    return null;
+  }
+}
+
+/** True when an unresolved lockout that the factory wrote at the rejection cap is present. */
+export function hasActiveCappedLockout(project) {
+  const lockoutsDir = path.join(factoryPath(project, 'orchestration'), 'lockouts');
+  if (!fs.existsSync(lockoutsDir)) return false;
+  for (const entry of fs.readdirSync(lockoutsDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const createdPath = path.join(lockoutsDir, entry.name, 'created.json');
+    if (!fs.existsSync(createdPath)) continue;
+    const created = readJsonFile(createdPath);
+    if (!isValidCreatedRecord(created) || created.cause !== 'retry-cap') continue;
+    const resolvedPath = path.join(lockoutsDir, entry.name, 'resolved.json');
+    if (!fs.existsSync(resolvedPath) || !isValidResolvedRecord(readJsonFile(resolvedPath))) return true;
+  }
+  return false;
+}
+
 function resolveLegacyLockout(project, legacy, { resolver, reason }) {
   const { basename, absPath, relPath, body, digest, agent } = legacy;
   if (resolver === agent) {
@@ -581,11 +613,13 @@ function writeOrMatchResolution(project, id, resolvedPath, resolution) {
   }
   writeJsonExclusive(resolvedPath, resolution);
   ledger(project, 'lockout-resolve', { id, resolver: resolution.resolver });
+  const cause = lockoutCauseOf(project, id);
   appendControlEvent(project, {
     type: 'lockout.resolved',
     time: resolution.resolvedAt,
     id,
     resolver: resolution.resolver,
+    ...(cause ? { cause } : {}),
   });
   return { id, resolvedPath };
 }

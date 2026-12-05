@@ -22,6 +22,7 @@ export const AUTHORITY = Object.freeze({
   'record-setup': gate('human', 'none', 'record the test command and governance mode, which are project decisions'),
   'detect-setup': gate('agent', 'none', 'print stack proposals that a person can confirm; writes nothing', { actor: 'tooling' }),
 
+  'resolve-capped-lockout': gate('human', 'none', 'resolve a lockout written at the rejection cap; a person reviews the findings and decides'),
   'resolve-lockout': gate('independent', 'identity', 'resolve a reviewer lockout with an identity other than the locked agent'),
   'waive-red': gate('independent', 'identity', 'waive a red with an identity other than the implementer', { principalUnderV2: true }),
   'reuse-red': gate('independent', 'identity', 'reuse a red with an identity other than the implementer', { principalUnderV2: true }),
@@ -66,7 +67,7 @@ export const EVENT_GATES = Object.freeze({
   'approval.issued': 'record-approval',
   'approval.revoked': 'record-approval',
   'halt.resumed': 'resume',
-  'lockout.resolved': 'resolve-lockout',
+  'lockout.resolved': Object.freeze({ default: 'resolve-lockout', 'retry-cap': 'resolve-capped-lockout' }),
   'red-exception.recorded': Object.freeze({ waiver: 'waive-red', reuse: 'reuse-red' }),
   'attempt.reopened': 'reopen-attempt',
   'attempt.repointed': 'attempt-repoint',
@@ -89,7 +90,9 @@ export function gateForEvent(event) {
   if (!Object.hasOwn(EVENT_GATES, event?.type)) return null;
   const mapped = EVENT_GATES[event.type];
   if (typeof mapped === 'string') return mapped;
-  return Object.hasOwn(mapped, event.exceptionType) ? mapped[event.exceptionType] : null;
+  const key = event.type === 'lockout.resolved' ? event.cause : event.exceptionType;
+  if (Object.hasOwn(mapped, key)) return mapped[key];
+  return Object.hasOwn(mapped, 'default') ? mapped.default : null;
 }
 
 /** The reported actor for an entry: human, independent-agent, or the entry's agent actor. */

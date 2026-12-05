@@ -49,7 +49,8 @@ function assertReview(text, rel) {
   assert.match(text, /idefactory attempt transition <attemptId> rejected/, rel);
   assert.match(text, /"verdict": "REJECT"/, rel);
   assert.match(text, /securityReviewerId/, rel);
-  assert.match(text, /idefactory lockout create --agent <implementer-id>/, rel);
+  assert.match(text, /Do not create a lockout/, rel);
+  assert.doesNotMatch(text, /idefactory lockout create --agent <implementer-id>/, rel);
 }
 
 test('installed governance copies name abandon and the lockout resolver rule', async () => {
@@ -73,7 +74,7 @@ test('the shipped governance skill and baseline match the installed copies', () 
 
 test('the README lockout section names the resolver rule and does not call the resolver a human', () => {
   const readme = fs.readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
-  const paragraph = readme.split('\n').find((line) => line.startsWith('A reviewer rejection records an immutable lockout'));
+  const paragraph = readme.split('\n').find((line) => line.startsWith('A lockout is an immutable record'));
   assert.ok(paragraph, 'the lockout paragraph exists');
   assert.match(paragraph, /any identity other than the locked agent/);
   assert.match(paragraph, /policy version 2/);

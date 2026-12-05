@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { classifyHandoffRefusal } from './handoff.mjs';
 import { BlockedError, evidenceInputError } from './blocked-error.mjs';
 import { assertIdentity } from './identity.mjs';
+import { FINDING_FIELDS, FINDING_FIELD_LIMITS, FINDING_ID_PATTERN, FINDING_SEVERITIES, MAX_FINDINGS } from './findings.mjs';
 import { ledger, writeText, factoryPath } from './layout.mjs';
 import {
   commentOnPullRequest,
@@ -19,7 +20,9 @@ import { runtimeTool } from './tools.mjs';
 import { describeHold, getWorkItem, isHeld, updateWorkItem } from './work.mjs';
 import { hasAnyFailingRed, retryKey } from './red-evidence.mjs';
 import { assertMethodAccepted, hasMethodRecord } from './red-method.mjs';
-import { resolveGitBinding } from './verification-evidence.mjs';
+import { resolveGitBinding, validateCheckRecord } from './verification-evidence.mjs';
+import { appendControlEvent } from './event-log.mjs';
+import { createLockout, hasActiveLockout } from './govern.mjs';
 import {
   MISSING_RECORD_PREFIX,
   assertNoRequirementProblems,
@@ -234,9 +237,54 @@ export const SUPPLIED_EVIDENCE_TYPES = {
   securityReviewerId: 'string',
   verdict: 'string',
   notes: 'string',
+  findings: 'finding[]',
   changedFiles: 'string[]',
   baseRev: 'string',
 };
+
+function assertFindings(value, nextState) {
+  if (nextState !== 'rejected') {
+    throw evidenceInputError('evidence key "findings" is accepted only when moving to rejected');
+  }
+  if (!Array.isArray(value)) {
+    throw evidenceInputError('evidence key "findings" must be an array of finding records');
+  }
+  if (value.length > MAX_FINDINGS) {
+    throw evidenceInputError(`evidence key "findings" holds at most ${MAX_FINDINGS} findings`);
+  }
+  const seen = new Set();
+  value.forEach((finding, index) => {
+    const label = `finding ${index + 1}`;
+    if (!finding || typeof finding !== 'object' || Array.isArray(finding)) {
+      throw evidenceInputError(`${label} must be an object with the fields ${FINDING_FIELDS.join(', ')}`);
+    }
+    for (const field of Object.keys(finding)) {
+      if (!FINDING_FIELDS.includes(field)) {
+        throw evidenceInputError(`${label} has an unsupported field "${field}"`);
+      }
+    }
+    for (const field of FINDING_FIELDS) {
+      if (typeof finding[field] !== 'string' || finding[field].trim() === '') {
+        throw evidenceInputError(`${label} field "${field}" must be a non-empty string`);
+      }
+    }
+    for (const [field, limit] of Object.entries(FINDING_FIELD_LIMITS)) {
+      if (finding[field].length > limit) {
+        throw evidenceInputError(`${label} field "${field}" is longer than ${limit} characters`);
+      }
+    }
+    if (!FINDING_ID_PATTERN.test(finding.id)) {
+      throw evidenceInputError(`${label} field "id" may use only letters, digits, ".", "_", and "-"`);
+    }
+    if (!FINDING_SEVERITIES.includes(finding.severity)) {
+      throw evidenceInputError(`${label} field "severity" must be one of ${FINDING_SEVERITIES.join(', ')}`);
+    }
+    if (seen.has(finding.id)) {
+      throw evidenceInputError(`${label} field "id" repeats "${finding.id}"; finding ids must be unique`);
+    }
+    seen.add(finding.id);
+  });
+}
 
 /** Whether a review rejection of this attempt would be the one that reaches the retry cap. */
 export function reviewRejectionAtCap(attempt, nextState) {
@@ -264,6 +312,108 @@ export function checkTransition(project, attemptId, nextState, { evidence = {}, 
   if (supplied) assertSuppliedEvidence(attempt, nextState, evidence);
   validateEvidence(project, attempt, nextState, evidence);
   return { attempt, atRetryCap: reviewRejectionAtCap(attempt, nextState) };
+}
+
+/**
+ * The number of attempts of one work item whose state is `rejected`. An abandoned attempt does
+ * not count. Unreadable attempt files are skipped.
+ */
+export function workItemRejectionCount(project, change, taskId) {
+  const root = attemptsRoot(project);
+  if (!fs.existsSync(root)) return 0;
+  let count = 0;
+  for (const name of fs.readdirSync(root)) {
+    if (!name.endsWith('.json')) continue;
+    let attempt;
+    try {
+      attempt = getAttempt(project, name.slice(0, -'.json'.length));
+    } catch {
+      continue;
+    }
+    if (attempt?.change === change && attempt?.taskId === taskId && attempt.state === 'rejected') count += 1;
+  }
+  return count;
+}
+
+/** Why a stored check record cannot be trusted as the attempt's own, or null when none is in doubt. */
+export function untrustedEvidenceReason(attempt) {
+  const records = [...(attempt.evidence?.verification || []), ...(attempt.evidence?.security || [])];
+  for (const record of records) {
+    try {
+      validateCheckRecord(record);
+    } catch (error) {
+      return error.message;
+    }
+    if (record.issuer !== 'cli' && record.issuer !== 'import') {
+      return 'a check record has an issuer other than cli or import';
+    }
+    if (record.attemptId !== attempt.id) {
+      return 'a check record names another attempt';
+    }
+  }
+  return null;
+}
+
+/**
+ * The integrity cause of a rejection, or null when it is clean on identity and evidence:
+ * the rejecting identity is the implementer's, or a stored check record is not the attempt's own.
+ */
+export function rejectionIntegrityCause(attempt, rejectingId) {
+  if (rejectingId && attempt.implementerId && rejectingId === attempt.implementerId) {
+    return { cause: 'identity-conflict', reason: 'the rejecting identity is the implementer' };
+  }
+  const untrusted = untrustedEvidenceReason(attempt);
+  if (untrusted) return { cause: 'untrusted-evidence', reason: untrusted };
+  return null;
+}
+
+const rejectionOutcomes = new WeakMap();
+
+/**
+ * What a rejection did beyond recording itself: `nextAttempt` when the next attempt was opened,
+ * `nextAttemptFailed` when it could not be, `lockout` when the factory wrote one, or an empty
+ * object when an active lockout stopped the automation. Undefined for any other transition.
+ */
+export function rejectionOutcomeOf(attempt) {
+  return rejectionOutcomes.get(attempt);
+}
+
+function afterRejection(project, attempt, rejectingId, env) {
+  if (hasActiveLockout(project)) return {};
+  const integrity = rejectionIntegrityCause(attempt, rejectingId);
+  const count = workItemRejectionCount(project, attempt.change, attempt.taskId);
+  const capped = count >= REVIEW_REJECTION_CAP;
+  const cause = integrity?.cause || (capped ? 'retry-cap' : null);
+  if (cause) {
+    const reason = integrity
+      ? `${cause}: ${integrity.reason}; attempt ${attempt.id}`
+      : `${cause}: ${count} rejected attempts for ${attempt.change}/${attempt.taskId}; attempt ${attempt.id}`;
+    const lockout = createLockout(project, {
+      agent: attempt.implementerId || attempt.implementerRole || 'implementer',
+      reviewer: rejectingId || 'reviewer',
+      reason,
+      cause,
+    });
+    return { lockout: { id: lockout.id, cause } };
+  }
+  try {
+    const next = startAttempt(project, attempt.change, attempt.taskId, {
+      role: attempt.implementerRole || 'engineer',
+      modelProfile: attempt.modelProfile || 'coding-standard',
+      env,
+    });
+    appendControlEvent(project, {
+      type: 'attempt.corrective-opened',
+      time: new Date().toISOString(),
+      change: attempt.change,
+      task: attempt.taskId,
+      previousAttemptId: attempt.id,
+      attemptId: next.id,
+    });
+    return { nextAttempt: { id: next.id, state: next.state } };
+  } catch (error) {
+    return { nextAttemptFailed: { code: error.invariant || 'error', message: error.message } };
+  }
 }
 
 export function transitionAttempt(project, attemptId, nextState, {
@@ -295,6 +445,7 @@ export function transitionAttempt(project, attemptId, nextState, {
       role: 'reviewer',
       reviewerId: attempt.reviewerId,
       notes: evidence.notes || '',
+      ...(Array.isArray(evidence.findings) && evidence.findings.length > 0 ? { findings: evidence.findings } : {}),
       at: new Date().toISOString(),
     };
   }
@@ -305,6 +456,9 @@ export function transitionAttempt(project, attemptId, nextState, {
       verdict: securityVerdict,
       role: 'security-reviewer',
       ...(securityReviewerId ? { reviewerId: securityReviewerId } : {}),
+      ...(nextState === 'rejected' && Array.isArray(evidence.findings) && evidence.findings.length > 0
+        ? { findings: evidence.findings }
+        : {}),
     };
   }
   mergeEvidence(attempt, nextState, evidence);
@@ -332,6 +486,10 @@ export function transitionAttempt(project, attemptId, nextState, {
     }, env);
   }
 
+  if (nextState === 'rejected') {
+    const rejectingId = mainReviewerVerdict ? attempt.reviewerId : securityReviewerId || attempt.reviewerId;
+    rejectionOutcomes.set(attempt, afterRejection(project, attempt, rejectingId, env));
+  }
   return attempt;
 }
 
@@ -366,6 +524,7 @@ export function assertSuppliedEvidence(attempt, nextState, evidence) {
     if (type === 'string' && typeof value !== 'string') {
       throw evidenceInputError(`evidence key "${key}" must be a string`);
     }
+    if (type === 'finding[]') assertFindings(value, nextState);
     if (IDENTITY_EVIDENCE_KEYS.includes(key)) assertSuppliedIdentity(value, `evidence key "${key}"`);
     if (type === 'string[]' && !(Array.isArray(value) && value.every((item) => typeof item === 'string'))) {
       throw evidenceInputError(`evidence key "${key}" must be an array of strings`);
