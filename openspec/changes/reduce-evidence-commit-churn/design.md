@@ -113,7 +113,7 @@ Both runs use this recipe, so their counts are comparable. The run is allowed as
 Task 2.1 chooses one, after 1.4 names the cause:
 
 - **A. Batch state commits at run stop.** One state commit when a run stops. Smallest change. Fits a cause in agent habit or skill wording. Keeps evidence tracked.
-- **B. Store evidence outside the source history.** An evidence ref or an ignored store that the CLI binds to a source revision. Removes state commits entirely, but needs a migration that keeps every tracked record. Requires the upgrade requirement in `shared-team-state`. Ignoring agent histories is excluded by the existing `verification-evidence` rule.
+- **B. Keep run state out of the source history.** Run state (attempts, the work queue, run sessions, observability, the ledger, and agent histories) moves to a store the CLI reads and writes but that is not a path in the worktree. Two variants are in "Option B, explored". Removes state commits by construction; needs a migration that keeps every tracked record and changes the requirements in `shared-team-state` and `verification-evidence` that name `.factory/` paths.
 - **C. State in guidance only.** Skills say state is committed once per run. No code change. Cheapest, but it depends on agent compliance, so the acceptance test would be a skill check, not a behavior check.
 
 ## Decisions
@@ -122,6 +122,41 @@ Task 2.1 chooses one, after 1.4 names the cause:
 - The clean-HEAD binding for source files stays as it is, and so does `complete` failing closed.
 - Approval and decision logs stay committed, as the issue requires.
 - No history rewrite of any consumer repo.
+
+## Option B, explored
+
+Requested direction: run state and history leave the repository, to a temporary or log location. The reason to keep them as repo files was to evaluate what the factory did after a run. The request is that a record during a run is enough, and that a successful run needs none afterwards. The code and the trader history were read to test that.
+
+**What moves and what stays.** Under B, these leave the worktree: `.factory/attempts`, `.factory/work` (the queue and index), `.factory/orchestration`, `.factory/observability`, `.factory/ledger.jsonl`, `.factory/active-change.json`, `.factory/identity/now.md`, and agent histories. Three things should stay tracked, and the temporary-location idea does not fit them:
+
+- `.factory/approvals/` and `.factory/decisions.md`. Approval records are the human's audit trail and are bound to `sourceRevision`. Creating one already requires a clean worktree (`src/lib/govern.mjs`, lines 247 to 253). The shared-team-state spec says these logs stay committed.
+- `.factory/config.json`, `checks.json`, `profiles.json`, and the roster and charters. These configure the project.
+- Agent histories are the team's memory across runs, and `AGENTS.md` names `.factory/` as team memory. Moving them means a different machine or a cloud run starts with no memory. This is a decision for the human, listed below.
+
+`openspec/changes/<change>/tasks.md` is still written by `complete` (the checkbox). It is a product artifact, so it stays committed under every variant. A human or the product commit has to take it, or the tree is dirty after each `complete`.
+
+**Variant B1: machine-local store.** The store is outside the worktree and never pushed: for example `$(git rev-parse --git-common-dir)/idefactory/`, which every worktree of a clone shares and which survives checkouts. A `$TMPDIR` location is a poor fit: the OS can clear it while a change is still in progress, and the record of an unfinished change must outlast the session. Effects:
+
+- No state commit is possible, because no state path is in the tree. The worktree is clean by construction for run state, so the exemption list in `FACTORY_RUN_STATE_PREFIXES` is no longer needed for moved paths.
+- A second clone, another machine, or a cloud run (`factory-cloud` clones and pushes `factory/<change>`) sees no attempts, no queue state, and no history. The pushed branch would carry only the product and the approvals. The cloud handoff needs a new channel.
+- `pr open` and the body's evidence links (`pull-request-outer-loop`, "Evidence links in the body") read attempts from disk, so they keep working on the machine that holds the store. A reviewer on GitHub sees the links, not the records.
+
+**Variant B2: a side ref.** State is committed to a ref that is not the working branch, for example `refs/idefactory/state` or an orphan branch, and pushed separately. Effects:
+
+- The product branch gets no state commit. The worktree stays clean, the same as B1.
+- Cloud runs and other clones fetch and push the ref, so the handoff keeps working. The state history is kept, and the churn moves off the product branch rather than disappearing.
+- A new sync step is needed (fetch before a run, push after `complete`), and a conflict on the ref is possible when two machines run the same change. The write-lease (`writer-lease` spec) would have to cover the ref.
+
+**Cost and blast radius (measured in this checkout).** `'.factory'` appears in 102 places in 36 files under `src/lib`. Run-state paths appear in 37 of those places. 123 test files mention `.factory/`. The trader migration would be one commit that untracks the moved paths (`git rm --cached`) and adds ignore rules. The trader history stays intact, and the 1,551 ledger lines remain readable from history.
+
+**What the acceptance check becomes.** Under B1 and B2, the throwaway run has no commit whose changed paths are all run state, on the product branch, and the count is 0 once the product commit is made. The current task 2.2 wording ("at most one state-only commit") is then met by construction. The requirements that change are "A run leaves at most one state-only commit" and "Moving stored records keeps every record", which becomes an upgrade requirement that untracks records without losing them. Approval and decision requirements stay as they are.
+
+**Against the measured cause.** The cause is agent habit: nothing in the tool requires a state commit, and the agents made 138 of them anyway. Option B does not change the habit. It makes the habit harmless, because there is no state path in the tree to stage. An agent could still write a state file into the repo by hand, so a test should check that `complete` leaves no tracked state path changed.
+
+**Open decisions for the human** (not decided here):
+
+1. B1 or B2. B1 is the smaller change and loses cloud and team handoff. B2 keeps handoff and adds a sync step.
+2. Whether agent histories move with the rest or stay tracked as team memory.
 
 ## Risks
 
