@@ -3,12 +3,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { attemptsRoot } from './attempt.mjs';
 import { noteStop } from './blocked-states.mjs';
+import { buildCheckpoint, normalizeCheckpoint } from './run-checkpoint.mjs';
 import { appendControlEvent } from './event-log.mjs';
 import { ledger, factoryPath } from './layout.mjs';
 import { runtimeTool } from './tools.mjs';
 import { listWorkItems } from './work.mjs';
 
 const SUPPORTED_SCHEMA_VERSION = 1;
+
+const RUN_SESSION_STATUSES = new Set(['open', 'paused', 'abandoned', 'closed']);
 
 const REQUIRED_BUDGET_KEYS = [
   'maxAgentSteps',
@@ -29,10 +32,15 @@ export const BUILTIN_RUN_BUDGETS = {
 export const BUDGET_STOP_REASONS = new Set([
   'max-agent-steps',
   'max-tasks',
-  'wall-clock',
   'max-failures',
   'retry-cap',
 ]);
+
+/**
+ * Stop reasons written before `paused` existed. A closed session with one of these resumes
+ * in place without `--new-run`, like a pause.
+ */
+export const LEGACY_PAUSE_STOP_REASONS = new Set(['wall-clock']);
 
 /** Configured spend ceilings: stay closed until a human opens a new session. */
 export const SPEND_STOP_REASONS = new Set(['max-tokens', 'max-cost']);
@@ -55,6 +63,17 @@ export const STICKY_STOP_REASONS = new Set([
 export const DEFAULT_MAX_NEW_RUNS = 3;
 const MIN_MAX_NEW_RUNS = 1;
 const MAX_MAX_NEW_RUNS = 20;
+
+export const DEFAULT_IDLE_ABANDON_MS = 7_200_000;
+const MIN_IDLE_ABANDON_MS = 60_000;
+const MAX_IDLE_ABANDON_MS = 604_800_000;
+
+/** How long an open session may see no attempt state change before the next run abandons it. */
+export function resolveIdleAbandonMs(config = {}) {
+  const raw = config.run?.idleAbandonAfterMs;
+  if (Number.isInteger(raw) && raw >= MIN_IDLE_ABANDON_MS && raw <= MAX_IDLE_ABANDON_MS) return raw;
+  return DEFAULT_IDLE_ABANDON_MS;
+}
 
 export function resolveMaxNewRuns(config = {}) {
   const raw = config.run?.maxNewRuns;
@@ -89,8 +108,8 @@ export function validateRunSession(session) {
   requireString(session, 'change');
   requireString(session, 'startedAt');
 
-  if (session.status !== 'open' && session.status !== 'closed') {
-    throw new Error('run session status must be "open" or "closed"');
+  if (!RUN_SESSION_STATUSES.has(session.status)) {
+    throw new Error('run session status must be "open", "paused", "abandoned", or "closed"');
   }
 
   const budgets = session.budgets;
@@ -149,6 +168,21 @@ export function validateRunSession(session) {
     ...(typeof session.tool === 'string' ? { tool: session.tool } : {}),
     ...(session.hostTokens !== undefined ? { hostTokens: session.hostTokens } : {}),
     ...(session.hostCost !== undefined ? { hostCost: session.hostCost } : {}),
+    ...optionalLifecycleFields(session),
+  };
+}
+
+function optionalLifecycleFields(session) {
+  const checkpoint = normalizeCheckpoint(session.checkpoint);
+  return {
+    ...(checkpoint ? { checkpoint } : {}),
+    ...(Number.isInteger(session.resumeCount) && session.resumeCount >= 0 ? { resumeCount: session.resumeCount } : {}),
+    ...(typeof session.segmentStartedAt === 'string' && session.segmentStartedAt ? { segmentStartedAt: session.segmentStartedAt } : {}),
+    ...(typeof session.resumedFrom === 'string' && session.resumedFrom ? { resumedFrom: session.resumedFrom } : {}),
+    ...(session.openedBy === 'resume' ? { openedBy: 'resume' } : {}),
+    ...(typeof session.pauseCause === 'string' && session.pauseCause ? { pauseCause: session.pauseCause } : {}),
+    ...(typeof session.abandonedAt === 'string' && session.abandonedAt ? { abandonedAt: session.abandonedAt } : {}),
+    ...(typeof session.successorRunId === 'string' && session.successorRunId ? { successorRunId: session.successorRunId } : {}),
   };
 }
 
@@ -218,7 +252,7 @@ export function closeLatestRunSession(project, change, stopReason, extra = {}, s
   return closed;
 }
 
-/** Session files on disk for a change, counted for the new-run cap. */
+/** Session files on disk for a change. The new-run cap counts those not opened by a resume. */
 export function sessionFilesFor(project, change) {
   const dir = runsDir(project);
   if (!fs.existsSync(dir)) return [];
@@ -248,7 +282,7 @@ export function newRunRefusal(project, change, existing, config = {}) {
     };
   }
   const cap = resolveMaxNewRuns(config);
-  const files = sessionFilesFor(project, change).length;
+  const files = sessionFilesFor(project, change).filter((session) => session.openedBy !== 'resume').length;
   if (files > cap) {
     return {
       stopReason: 'new-run-cap',
@@ -657,6 +691,10 @@ export function createRunSession(project, { change, budgets, now = new Date(), e
 /**
  * Resume the latest session for a change, or create one when none exists.
  * Resume preserves run id and counters; budgets are only applied on create.
+ * A paused session, or a closed legacy `wall-clock` one, reopens in place with a new working
+ * segment and a cleared request fingerprint. An open session with no attempt state change for
+ * `run.idleAbandonAfterMs`, or an abandoned one with no successor, gets a successor session.
+ * `transition` is filled with what happened so the caller can report it.
  * A closed condition stop is re-evaluated through `condition(session)`; when it
  * no longer holds the same session reopens and the cleared stop is recorded.
  * Ledger tripwire: unmatched opened ids with no file refuse create; ledger
@@ -675,6 +713,7 @@ export function openOrResumeRunSession(project, {
   config = {},
   env = process.env,
   condition = () => ({ holds: false, resolution: 'state-changed' }),
+  transition = {},
 } = {}) {
   if (!change) throw new Error('openOrResumeRunSession requires change');
   const existing = latestRunSession(project, change);
@@ -690,6 +729,14 @@ export function openOrResumeRunSession(project, {
     return created;
   }
   let session = existing;
+  let resumedFrom = null;
+  if (session && (session.status === 'paused' || isLegacyPause(session))) {
+    resumedFrom = session;
+    session = { ...session, ...resumedFields(session, now) };
+  } else if (session && (session.status === 'abandoned' || (session.status === 'open' && isIdle(project, session, now, config)))) {
+    assertLedgerWithinSession(project, session);
+    return openSuccessor(project, session, { now, resumeFlags, config, transition });
+  }
   if (session && session.status === 'closed') {
     if (session.stopReason === 'unchanged-state') {
       session = writeRunSession(project, {
@@ -709,18 +756,28 @@ export function openOrResumeRunSession(project, {
     if (session.status === 'closed' && STICKY_STOP_REASONS.has(session.stopReason)) {
       return session;
     }
-    const highWater = ledgerAgentStepHighWater(project, session.runId);
-    if (highWater > session.agentSteps) {
-      throw new Error(
-        `invalid-session: ledger agent-step high-water ${highWater} exceeds session file agentSteps ${session.agentSteps}`,
-      );
-    }
+    assertLedgerWithinSession(project, session);
     const mergedBudgets = mergeResumeBudgets(session.budgets, resumeFlags, config);
-    return writeRunSession(project, {
+    const written = writeRunSession(project, {
       ...session,
       budgets: mergedBudgets,
       lastObservedAt: now.toISOString(),
     });
+    if (resumedFrom) {
+      transition.kind = 'resumed';
+      transition.previousStatus = resumedFrom.status;
+      transition.resumeCount = written.resumeCount;
+      transition.checkpoint = written.checkpoint ?? null;
+      appendControlEvent(project, {
+        type: 'run.resumed',
+        time: written.lastObservedAt,
+        runId: written.runId,
+        change: written.change,
+        resumeCount: written.resumeCount,
+        previousStatus: resumedFrom.status,
+      });
+    }
+    return written;
   }
   const unmatched = unmatchedOpenRunIds(project, change);
   if (unmatched.length > 0) {
@@ -729,6 +786,150 @@ export function openOrResumeRunSession(project, {
     );
   }
   return createRunSession(project, { change, budgets, now, env });
+}
+
+function assertLedgerWithinSession(project, session) {
+  const highWater = ledgerAgentStepHighWater(project, session.runId);
+  if (highWater > session.agentSteps) {
+    throw new Error(
+      `invalid-session: ledger agent-step high-water ${highWater} exceeds session file agentSteps ${session.agentSteps}`,
+    );
+  }
+}
+
+function isLegacyPause(session) {
+  return session.status === 'closed' && LEGACY_PAUSE_STOP_REASONS.has(session.stopReason);
+}
+
+/**
+ * Fields that start a new working segment on a session that continues. The request fingerprint is
+ * cleared so the first request after the resume is emitted again (design D12); the checkpoint
+ * keeps the old one for the drift report.
+ */
+function resumedFields(session, now) {
+  return {
+    status: 'open',
+    stopReason: null,
+    pauseCause: undefined,
+    pendingStopCheck: null,
+    lastRequestFingerprint: null,
+    segmentStartedAt: now.toISOString(),
+    resumeCount: (session.resumeCount ?? 0) + 1,
+    lastObservedAt: now.toISOString(),
+  };
+}
+
+/** Newest attempt update for a change, in milliseconds, or 0 when it has no attempts. */
+export function newestAttemptUpdateMs(project, change) {
+  const root = attemptsRoot(project);
+  if (!fs.existsSync(root)) return 0;
+  let newest = 0;
+  for (const name of fs.readdirSync(root)) {
+    if (!name.endsWith('.json')) continue;
+    let attempt;
+    try {
+      attempt = JSON.parse(fs.readFileSync(path.join(root, name), 'utf8'));
+    } catch {
+      continue;
+    }
+    if (attempt.change !== change) continue;
+    const at = Date.parse(attempt.updatedAt || '');
+    if (Number.isFinite(at) && at > newest) newest = at;
+  }
+  return newest;
+}
+
+/**
+ * Activity is a recorded change to the attempt state of the change, with the start of the
+ * current segment as a floor. A run call is not activity (design D5).
+ */
+export function lastActivityMs(project, session) {
+  const floor = Date.parse(session.segmentStartedAt ?? session.startedAt);
+  const attemptUpdate = newestAttemptUpdateMs(project, session.change);
+  return Math.max(Number.isFinite(floor) ? floor : 0, attemptUpdate);
+}
+
+function isIdle(project, session, now, config) {
+  return now.getTime() - lastActivityMs(project, session) > resolveIdleAbandonMs(config);
+}
+
+/**
+ * Pause an open session for a time budget: status `paused`, stop reason `paused`, and a
+ * `pause` checkpoint, with one `run.paused` event.
+ */
+export function pauseRunSession(project, session, { cause = 'wall-clock', now = new Date() } = {}) {
+  const written = writeRunSession(project, {
+    ...session,
+    status: 'paused',
+    stopReason: 'paused',
+    pauseCause: cause,
+    pendingStopCheck: null,
+    lastObservedAt: now.toISOString(),
+    checkpoint: buildCheckpoint(project, session, { trigger: 'pause', now }),
+  });
+  appendControlEvent(project, {
+    type: 'run.paused',
+    time: written.lastObservedAt,
+    runId: written.runId,
+    change: written.change,
+    cause,
+  });
+  return written;
+}
+
+/**
+ * Mark an idle (or already abandoned) session `abandoned`, keeping its file and checkpoint, and
+ * open a successor that carries the counters. The old file is written first and names the
+ * successor id, so an interrupted run leaves an abandoned latest session that the next run
+ * finishes (design D6).
+ */
+function openSuccessor(project, session, { now, resumeFlags, config, transition }) {
+  const idleMs = now.getTime() - lastActivityMs(project, session);
+  const successorRunId = session.successorRunId ?? randomUUID();
+  const abandoned = session.status === 'abandoned'
+    ? session
+    : writeRunSession(project, {
+      ...session,
+      status: 'abandoned',
+      abandonedAt: now.toISOString(),
+      successorRunId,
+      pendingStopCheck: null,
+      lastObservedAt: now.toISOString(),
+    });
+  const successor = writeRunSession(project, {
+    ...abandoned,
+    runId: successorRunId,
+    status: 'open',
+    startedAt: now.toISOString(),
+    segmentStartedAt: now.toISOString(),
+    lastObservedAt: now.toISOString(),
+    budgets: mergeResumeBudgets(abandoned.budgets, resumeFlags, config),
+    lastRequestFingerprint: null,
+    stopReason: null,
+    pendingStopCheck: null,
+    pauseCause: undefined,
+    abandonedAt: undefined,
+    successorRunId: undefined,
+    stopContext: undefined,
+    resumeCount: (abandoned.resumeCount ?? 0) + 1,
+    resumedFrom: abandoned.runId,
+    openedBy: 'resume',
+  });
+  ledger(project, 'run-session-opened', { change: successor.change, runId: successor.runId, resumedFrom: abandoned.runId });
+  appendControlEvent(project, {
+    type: 'run.abandoned',
+    time: successor.startedAt,
+    runId: abandoned.runId,
+    successorRunId: successor.runId,
+    change: successor.change,
+    idleMs,
+  });
+  transition.kind = 'abandoned';
+  transition.previousStatus = 'abandoned';
+  transition.resumeCount = successor.resumeCount;
+  transition.checkpoint = successor.checkpoint ?? null;
+  transition.abandonedRunId = abandoned.runId;
+  return successor;
 }
 
 /**

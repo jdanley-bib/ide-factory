@@ -24,12 +24,14 @@ import {
   newRunRefusal,
   openOrResumeRunSession,
   parseExposedHostMetric,
+  pauseRunSession,
   refreshCompletedTasks,
   refreshFailures,
   resolveNewSessionBudgets,
   STICKY_STOP_REASONS,
   writeRunSession,
 } from './run-session.mjs';
+import { buildCheckpoint, describeDrift } from './run-checkpoint.mjs';
 import { evaluateConditionStop } from './run-stop.mjs';
 import { classifyCheckOutcome, isRequiredTestKind, retryKey } from './red-evidence.mjs';
 import { describeException, listAttemptExceptions } from './red-exceptions.mjs';
@@ -53,6 +55,8 @@ export const EXIT_NEEDS_AGENT = 2;
 export function runFactory(project, env, options = {}) {
   const focus = {};
   const result = runFactoryCore(project, env, options, focus);
+  const resumeText = resumeNotice(focus);
+  if (resumeText) result.text = `${resumeText}${result.text}`;
   if (focus.advisory) result.text = `${focus.advisory}${result.text}`;
   const scope = { change: options.change, ...(focus.task ? { task: focus.task } : {}), ...(focus.attemptId ? { attemptId: focus.attemptId } : {}), ...(focus.action ? { action: focus.action } : {}) };
   const blocked = blockedReportForStop(project, result, scope);
@@ -75,6 +79,7 @@ function runFactoryCore(project, env, {
   hostTokens,
   hostCost,
   newRun = false,
+  resume = false,
   acceptBaseline = false,
   acceptReason,
 } = {}, focus = {}) {
@@ -82,6 +87,7 @@ function runFactoryCore(project, env, {
     throw haltError();
   }
   if (!change) throw new Error('Usage: idefactory run --change <name>');
+  if (resume && newRun) throw new Error('run --resume and --new-run cannot be combined');
   const setupGaps = setupStopGaps(project);
   if (setupGaps.length) {
     const message = setupStopMessage(setupGaps);
@@ -146,7 +152,12 @@ function runFactoryCore(project, env, {
       request: null,
     };
   }
+  if (resume) {
+    const nothing = resumeRefusal(change, existingSession);
+    if (nothing) return nothing;
+  }
   const priorRunId = existingSession?.runId ?? null;
+  const transition = {};
   let session = openOrResumeRunSession(project, {
     change,
     budgets: sessionBudgets,
@@ -155,12 +166,14 @@ function runFactoryCore(project, env, {
     resumeFlags: { maxTasks, maxAgentSteps },
     config,
     env,
+    transition,
     condition: (candidate) => evaluateConditionStop(project, candidate, {
       budgets: sessionBudgets,
       hostUsage,
     }),
   });
-  const createdNow = session.runId !== priorRunId;
+  if (transition.kind) focus.resume = { ...transition, runId: session.runId, change };
+  const createdNow = session.runId !== priorRunId && !transition.kind;
   if (session.status === 'closed' && (STICKY_STOP_REASONS.has(session.stopReason) || CONDITION_STOP_REASONS.has(session.stopReason))) {
     return {
       code: EXIT_OK,
@@ -187,7 +200,7 @@ function runFactoryCore(project, env, {
       request: null,
     };
   }
-  const startedMs = Date.parse(session.startedAt);
+  const startedMs = Date.parse(session.segmentStartedAt ?? session.startedAt);
   const nowMs = now.getTime();
   if (Number.isFinite(startedMs) && nowMs < startedMs) {
     session = closeRunSession(project, session, 'invalid-session');
@@ -199,11 +212,11 @@ function runFactoryCore(project, env, {
     };
   }
   if (Number.isFinite(startedMs) && nowMs - startedMs >= session.budgets.maxWallClockMs) {
-    session = closeRunSession(project, session, 'wall-clock');
+    session = pauseRunSession(project, session, { cause: 'wall-clock', now });
     return {
       code: EXIT_OK,
-      text: `Run stopped (wall-clock) for ${change}.\n`,
-      stopReason: 'wall-clock',
+      text: `Run paused (wall-clock) for ${change}. Run idefactory run --change ${change} to continue this session.\n`,
+      stopReason: 'paused',
       request: null,
     };
   }
@@ -316,6 +329,7 @@ function runFactoryCore(project, env, {
           request: null,
         };
       }
+      if (focus.resume) focus.resume.liveFingerprint = fingerprint;
       session = recordPendingStopCleared(project, session);
       session = persistCompleteBeforeRequest(project, session, fingerprint);
       const message = attempt.state === 'accepted'
@@ -413,15 +427,9 @@ function runFactoryCore(project, env, {
           request: null,
         };
       }
+      if (focus.resume) focus.resume.liveFingerprint = fingerprint;
       session = recordPendingStopCleared(project, session);
-      session = persistAgentStepBeforeRequest(project, session, {
-        action: 'agent-step',
-        role: stage.role,
-        taskId: item.id,
-        attemptId: attempt.id,
-        attemptState: attempt.state,
-        workItemStatus: item.status,
-      });
+      session = persistAgentStepBeforeRequest(project, session, fingerprint);
       ledger(project, 'run-needs-agent', { change, taskId: item.id, role: stage.role, state: attempt.state });
       return {
         code: EXIT_NEEDS_AGENT,
@@ -470,11 +478,14 @@ function fingerprintsEqual(a, b) {
 }
 
 function persistAgentStepBeforeRequest(project, session, fingerprint) {
+  const now = new Date();
+  const agentSteps = session.agentSteps + 1;
   const written = writeRunSession(project, {
     ...session,
-    agentSteps: session.agentSteps + 1,
-    lastObservedAt: new Date().toISOString(),
+    agentSteps,
+    lastObservedAt: now.toISOString(),
     lastRequestFingerprint: fingerprint,
+    checkpoint: buildCheckpoint(project, session, { trigger: 'request', fingerprint, agentSteps, now }),
   });
   // Best-effort: ledger() must not block a valid session write.
   ledger(project, 'run-agent-step', {
@@ -519,11 +530,44 @@ function lowBudgetAdvisory(project, change, maxAgentSteps) {
 }
 
 function persistCompleteBeforeRequest(project, session, fingerprint) {
+  const now = new Date();
   return writeRunSession(project, {
     ...session,
-    lastObservedAt: new Date().toISOString(),
+    lastObservedAt: now.toISOString(),
     lastRequestFingerprint: fingerprint,
+    checkpoint: buildCheckpoint(project, session, { trigger: 'request', fingerprint, now }),
   });
+}
+
+/**
+ * Why `run --resume` has nothing to continue: no session, or a closed stop that only a bounded
+ * `--new-run` clears. A thrown error covers no session; the sticky stop is a result so the stop is
+ * reported like any other.
+ */
+function resumeRefusal(change, existing) {
+  if (!existing) {
+    throw new Error(`run --resume found no run session for ${change}. Run without --resume to open one.`);
+  }
+  if (existing.status === 'closed' && STICKY_STOP_REASONS.has(existing.stopReason)) {
+    return {
+      code: EXIT_ERROR,
+      text: `Run not resumed for ${change}: the latest session stopped (${existing.stopReason}). Pass --new-run to open a new session, within run.maxNewRuns.\n`,
+      stopReason: existing.stopReason,
+      request: null,
+    };
+  }
+  return null;
+}
+
+/** The lines `run` prints when it continued a paused or abandoned session. */
+function resumeNotice(focus) {
+  const resume = focus.resume;
+  if (!resume) return '';
+  const how = resume.kind === 'abandoned'
+    ? `Resumed ${resume.change} in run ${resume.runId} after abandoning idle run ${resume.abandonedRunId} (resume ${resume.resumeCount}).\n`
+    : `Resumed ${resume.change} in run ${resume.runId} (resume ${resume.resumeCount}).\n`;
+  const drift = describeDrift(resume.checkpoint, resume.liveFingerprint);
+  return drift ? `${how}State changed since the checkpoint: ${drift}.\n` : how;
 }
 
 function closeRunSession(project, session, stopReason, extra = {}) {

@@ -310,6 +310,7 @@ export const STOP_REASON_CODES = {
   'max-tasks': 'budget-exhausted',
   'max-agent-steps': 'budget-exhausted',
   'wall-clock': 'budget-exhausted',
+  paused: null,
   'max-failures': 'budget-exhausted',
   'unchanged-state': 'unchanged-state',
   'invalid-budget': 'invalid-session',

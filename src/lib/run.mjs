@@ -418,6 +418,7 @@ async function dispatchCommand(cmd, ctx) {
         hostTokens: parsed.flags['host-tokens'],
         hostCost: parsed.flags['host-cost'],
         newRun: Boolean(parsed.flags['new-run']),
+        resume: Boolean(parsed.flags.resume),
         acceptBaseline: Boolean(parsed.flags['accept-baseline']),
         acceptReason: stringFlag(parsed.flags, 'reason') || undefined,
       });

@@ -32,7 +32,7 @@ Each iteration resumes the persisted run session for the change. Do not reset bu
 Optional: `--max-tasks N`, `--max-agent-steps N`, and other run flags the human configured.
 
 3. Interpret the exit code:
-   - `0` — stopped cleanly (all done, human-gate, or a persisted stop such as `max-agent-steps`, `max-tasks`, `wall-clock`, `max-failures`, `unchanged-state`, `vacuous-red`, `infrastructure-failure`, `baseline`, or `retry-cap`). Summarize and stop. After `vacuous-red`, invoke `run` again; the session reopens on the next run because a red is optional. Do not continue after `retry-cap`.
+   - `0` — stopped cleanly (all done, human-gate, or a persisted stop such as `max-agent-steps`, `max-tasks`, `paused`, `max-failures`, `unchanged-state`, `vacuous-red`, `infrastructure-failure`, `baseline`, or `retry-cap`). Summarize and stop. After `vacuous-red`, invoke `run` again; the session reopens on the next run because a red is optional. After `paused` (the wall-clock budget), invoke `run` again, now or in a later chat; the same session continues with a fresh wall-clock window. Do not continue after `retry-cap`.
    - `1` — error (lockout, blocked deps, rejection, invalid session or budget). Report and stop.
    - `2` — needs an agent step. Read the orchestration request JSON.
 
@@ -48,7 +48,7 @@ Optional: `--max-tasks N`, `--max-agent-steps N`, and other run flags the human 
 
 ## Stop conditions
 
-Persisted budget and state stops: `max-agent-steps`, `max-tasks`, `wall-clock`, `max-failures`, `unchanged-state`, `vacuous-red`, `infrastructure-failure`, `baseline`, and `retry-cap`. `infrastructure-failure` and `baseline` can be retried by the next run. `vacuous-red` clears on the next run, and `unchanged-state` clears on its own once its condition is gone. `retry-cap` and budget stops wait for `--new-run`, which is bounded by `run.maxNewRuns`. Other clean stops include all work items done or human-gate (true profile `humanGate`). Hard stops include halt, lockout, rejected review, failed verification evidence, and invalid session or budget errors.
+Persisted budget and state stops: `max-agent-steps`, `max-tasks`, `paused`, `max-failures`, `unchanged-state`, `vacuous-red`, `infrastructure-failure`, `baseline`, and `retry-cap`. `infrastructure-failure` and `baseline` can be retried by the next run. `vacuous-red` clears on the next run, and `unchanged-state` clears on its own once its condition is gone. `paused` is not a failure: the next `run` continues the same session without `--new-run`, and resumes are counted but not capped. `idefactory run --change <name> --resume` states that intent and refuses, creating nothing, when there is no session or it stopped for a budget. A session with no attempt state change for `run.idleAbandonAfterMs` (default 2 hours) is marked `abandoned` by the next run, and a successor continues from its checkpoint without `--new-run`. `retry-cap` and the other budget stops wait for `--new-run`, which is bounded by `run.maxNewRuns`. Other clean stops include all work items done or human-gate (true profile `humanGate`). Hard stops include halt, lockout, rejected review, failed verification evidence, and invalid session or budget errors.
 
 ## Blocked states
 
@@ -115,7 +115,8 @@ Stop rules:
 - `retry: never`: stop and report. Do not retry.
 - `retry: only-after-change`: retry only after the recorded state changes.
 - Condition stops (`vacuous-red`, `unchanged-state`, `host-usage-unavailable`, `invalid-budget`) clear when their condition is resolved. Resolve it and run again without `--new-run`.
-- Budget stops (`max-agent-steps`, `max-tasks`, `wall-clock`, `max-failures`) take `--new-run` only within `run.maxNewRuns`. Past the cap, the report names a person.
+- `paused` (the wall-clock budget) is not a failure: run again without `--new-run`, in this chat or a later one, and the same session continues.
+- Budget stops (`max-agent-steps`, `max-tasks`, `max-failures`) take `--new-run` only within `run.maxNewRuns`. Past the cap, the report names a person.
 - `max-tokens` and `max-cost` take `--new-run` only after a person decides.
 - `invalid-evidence-input`: the transition was refused before the attempt changed. Read the attempt state again, write the evidence as one JSON object to a file in the operating system's temporary directory outside the project, and run `idefactory attempt preflight <attemptId> <state> --evidence-file <file> --json`. Repeat the transition with that file only when the preflight is `ok` and the attempt state is the one you reasoned about. Stop and report when the state changed, the preflight is not `ok`, another gate applies, or a person must decide. A repeat is never an approval.
 - An `unclassified` stop of `attempt transition` whose attempt state did not change: run the same preflight and follow the report it prints.

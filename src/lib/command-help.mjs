@@ -485,6 +485,7 @@ export const COMMANDS = [
         { name: 'max-tasks', value: 'N', required: false, description: 'Stop after this many tasks.' },
         { name: 'max-agent-steps', value: 'N', required: false, description: 'Stop after this many agent steps.' },
         { name: 'new-run', value: null, required: false, description: 'Open a new run session after a budget stop or retry-cap, up to run.maxNewRuns session files per change (default 3). Spend ceilings are never reset by it. A vacuous-red stop clears on the next run, and other condition stops clear once resolved, without this flag.' },
+        { name: 'resume', value: null, required: false, description: 'Continue the latest session for the change: an open, paused, or abandoned session, or one that stopped for a condition that clears. Plain run does the same. Refused, and nothing is created, when there is no session or the session stopped for a budget or spend ceiling. Cannot be combined with --new-run.' },
         { name: 'accept-baseline', value: null, required: false, description: 'Accept a failing baseline for this HEAD only. Needs --reason.' },
         { name: 'reason', value: '"text"', required: false, description: 'Why the baseline is accepted. Required with --accept-baseline; recorded with the HEAD and time, and shown to the reviewer.' },
         JSON_FLAG('Print one JSON object {stopReason, exitCode, request, blocked, text} instead of the text. Exit codes do not change.'),
