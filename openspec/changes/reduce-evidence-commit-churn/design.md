@@ -43,13 +43,59 @@ Tracked run state in this repository: `.factory/attempts` (87 files), `.factory/
 
 ## Measured cause
 
-Not yet established. Task 1.4 records it from the two records in task 1.2: the trader commits and a baseline throwaway run, attributed in 1.3. No `idefactory` command runs `git commit` (a search of `src` finds none), so every commit is the agent's, and the baseline run shows what the shipped skills lead an agent to do while the trader history shows what agents did in a real project. The same throwaway recipe is rerun after the fix as the acceptance check in task 2.2. The candidate causes from the issue, with what the samples add, are:
+Sample: the trader branch (138 state-only commits from 2026-11-23, at the same head as the tables above), with a baseline throwaway run as a second record. They are kept apart below. Counts are aggregate; no commit text or file content from the private repository is recorded here.
 
-- Agents commit state because evidence binds to the current HEAD. The trader commits that record verification evidence are state-only commits, which fits, but the run-state exemption means the binding does not need them. Only the listed run-state paths are exempt from the clean-tree check. Charters, the identity note, and product files still dirty the tree, so an agent that edited one of them has a reason to commit. This is measured, not assumed.
-- Finalization and approvals need a commit to be visible to the next step.
-- IDE agents commit each step by habit. Only `factory-cloud` tells the agent to commit per step.
+**Trader, 138 state-only commits.** Commits can touch more than one record, so these overlap.
 
-Each candidate gets a count from the trader commits and from the baseline run, in separate tables, attributed by the record each commit contains.
+| Record in the commit | Commits | Share |
+| --- | --- | --- |
+| `.factory/attempts` | 116 | 84% |
+| `.factory/observability` | 100 | 72% |
+| `.factory/ledger.jsonl` | 72 | 52% |
+| `.factory/agents/*/history.md` | 56 | 41% |
+| `.factory/orchestration` | 46 | 33% |
+| `.factory/work` | 26 | 19% |
+| `.factory/decisions.md` | 20 | 14% |
+| `.factory/blocked` | 11 | 8% |
+| `.factory/identity/now.md` | 9 | 7% |
+| `.factory/checks.json`, `.factory/reflections`, `.factory/approvals`, `.factory/exceptions`, `.factory/methods`, `.factory/config.json` | 3, 3, 2, 2, 2, 1 | 1% to 2% each |
+
+Attribution by what the clean-tree check treats as run state (`isFactoryRunStatePath` in `src/lib/verification-evidence.mjs`):
+
+| Group | Commits | Share |
+| --- | --- | --- |
+| Only paths the check already exempts | 122 | 88% |
+| Include a path the check does not exempt (`identity/now.md` 9, `reflections` 3, `checks.json` 3, `config.json` 1; some commits have two) | 16 | 12% |
+
+The two groups sum to 138. Four of the 122 change only `.factory/ledger.jsonl`.
+
+Who made them: no `idefactory` command runs `git commit` (a search of `src` finds none), so every commit is the agent's. 111 of the 138 carry a Copilot App co-author trailer and 27 carry none. By subject, 108 begin "Record" (or "factory: record"), 17 begin "Preserve", "Persist", or "Refresh", 6 begin "Hand off", "Assign", or "Resolve", and 7 are other. The run records in the trader ledger since 2026-11-23 show 109 attempts, 45 completions, and 570 attempt transitions, so the state-only commits are 1.3 per attempt and 3.1 per completion. Twelve more commits, spread across the record groups, were checked against their file lists and all twelve touched only `.factory/`; the agent history paths among them were all `history.md`.
+
+**Baseline throwaway run** (the recipe below, in a fresh project, on the current code): after the install commit the run made two commits, and none was state-only.
+
+| Commit | Paths | State-only |
+| --- | --- | --- |
+| Product | `src/slugify.js`, `src/slugify.test.js` | No |
+| Final | all `.factory/` run records, `.factory/reflections/`, and `openspec/changes/slugify/tasks.md` | No |
+
+Steps run: `sync-tasks`; `run` six times (one per stop); five attempt transitions (`assigned`, `implementing`, `verifying`, `awaiting-review`, `accepted`); `verify run` for `unit` three times and `build` once; `complete`; `reflect run`. The first two `unit` runs were recorded with `passed: false` and `worktreeClean: false` because the new source files were untracked, so one product commit is required before verification. The reviewer role ran in this session under the identity `reviewer-1`, not as a separate subagent, to limit cost; that does not change the commit count. The only commit after the product commit was made at the end, as `factory-run` says to commit reflection findings with the rest of the work.
+
+**What this names.** The cause is the agent committing run-state records during a run, which nothing in the tool requires:
+
+- No command commits, and the shipped IDE skills tell the agent to commit only the reflection findings (`factory-run`) and, in a cloud run, after each `complete` (`factory-cloud`). The baseline run, which followed the skills as written, left no state-only commit.
+- 88% of the trader state-only commits change only paths the clean-tree check exempts, so the evidence binding did not need them. The first candidate below (evidence binds to HEAD) explains at most the 16 commits that touch a non-exempt path.
+- Ignoring `.factory/ledger.jsonl` would remove 4 of the 138 (3%), so the missing ignore rule is not the main cause.
+- Why the agents committed is not observable from the history. The subjects ("Record", "Preserve") and the trader decision log, which records runs whose evidence failed because the worktree was dirty, fit a habit of preserving records so they survive a failed or interrupted run.
+
+**One commit the tool does force.** `complete` writes six targets, and two of them are not run state: `openspec/changes/<change>/tasks.md` and `.factory/identity/now.md`. The baseline run left both modified after `complete`, and a modified `now.md` alone makes `resolveGitBinding` report `worktreeClean: false`. The next work item's verification therefore needs a commit of those two files. In the trader history 52 commits since 2026-11-23 touch `.factory/identity` against 45 completions, 9 of them state-only. That commit mixes the checkbox with state, so it is not a state-only commit unless the agent commits `now.md` alone.
+
+**Limits.** One consumer project, worked mostly through one host. The baseline run has one work item, so it cannot show the commit after a second item's `complete`; that case is shown by the `resolveGitBinding` result and the trader counts. The two samples are not blended.
+
+Candidates from the issue, with what the measurement says:
+
+- Agents commit state because evidence binds to the current HEAD. Not the main cause: 88% of the commits are for paths the binding exempts. It does apply to `now.md` and `tasks.md` after `complete`.
+- Finalization and approvals need a commit to be visible to the next step. Partly: `complete` leaves two non-exempt files dirty. Approvals appear in 2 of the 138.
+- IDE agents commit each step by habit. This is the one the measurement supports: 122 of 138 (88%) commits change only exempt paths, no command commits, and a skill-following run makes none.
 
 ## Throwaway run
 
