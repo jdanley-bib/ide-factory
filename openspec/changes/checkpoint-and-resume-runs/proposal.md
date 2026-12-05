@@ -17,7 +17,8 @@ A time budget is not a failure. The work is in a known state, and the next run o
 - A wall-clock stop becomes a `paused` session, not a closing stop. `idefactory run` (a fresh chat, a later day) continues the same session. `--new-run` is not needed and no cap is spent.
 - The wall-clock budget applies to one working segment, measured from the latest start or resume. The other budgets (agent steps, completed tasks, tool failures) stay lifetime totals for the session, so a resumed run is still bounded.
 - `idefactory run --resume` states the intent to continue. It refuses, and creates nothing, when there is nothing to resume. Plain `run` continues an open or paused session the same way.
-- An open session with no activity for `run.idleAbandonAfterMs` (default 2 hours) is marked `abandoned` by the next `run`. Its file and checkpoint are kept. A successor session opens from that checkpoint, carries the counters, and needs no `--new-run`.
+- An open session with no activity for `run.idleAbandonAfterMs` (default 2 hours) is marked `abandoned` by the next `run`. Activity means a recorded change to the attempt state of the change. A `run` call that changes no state is not activity. Its file and checkpoint are kept. A successor session opens from that checkpoint, carries the counters, and needs no `--new-run`.
+- The first request after a resume or abandonment is always emitted, even when it matches the last request before the pause. Otherwise a chat that died before acting on a request would resume straight into `unchanged-state`.
 - Sessions opened by a resume do not count toward `run.maxNewRuns`. The number of resumes is recorded in the session and reported by `run`. Resumes are not capped.
 - A resumed session takes the writer lease. Resume, abandonment, and the successor write happen only while the lease is held, so two chats resuming one checkpoint cannot both continue.
 - Pause, resume, and abandonment each append one control event with codes only. A pause is not a blocked stop and is not counted as an autonomy intervention.
@@ -29,7 +30,7 @@ A time budget is not a failure. The work is in a known state, and the next run o
 - `run-checkpoints`: what a checkpoint holds and when it is written, where it is stored, how a paused or idle session resumes, how resumes are counted, and idle abandonment.
 
 ### Modified Capabilities
-- `bounded-run-sessions`: the wall-clock budget pauses a session per segment, `paused` joins the stop reasons and exit codes, `wall-clock` leaves the sticky stops, the new-run cap counts only sessions opened by `--new-run`, and the skill re-entry text names `paused`.
+- `bounded-run-sessions`: the wall-clock budget pauses a session per segment, `paused` joins the stop reasons and exit codes, `wall-clock` leaves the sticky stops, the unchanged-state check starts fresh at each resume, the new-run cap counts only sessions opened by `--new-run`, and the skill re-entry text names `paused`.
 - `writer-lease`: resume, abandonment, and the successor write are made while the lease is held.
 - `factory-event-log`: pause, resume, and abandonment events carry codes only.
 
@@ -54,7 +55,7 @@ Issue #67 (`reduce-evidence-commit-churn`, merged) moved run state out of the tr
 
 This adds no gate, check, or lockout. It removes one: a wall-clock stop no longer needs `--new-run`, so it no longer spends the lifetime cap or waits for a human.
 
-Cost: a resumed session can run for more than one wall-clock budget in total, bounded only by the other budgets. Idle abandonment can split a run if an agent step stays silent longer than the idle period, and the successor then continues from the checkpoint. Each request write also reads the branch and commit (two `git` calls). Existing `wall-clock` closed sessions are treated as pauses on resume.
+Cost: a resumed session can run for more than one wall-clock budget in total, bounded only by the other budgets. Idle abandonment can split a run when no attempt state change is recorded for the idle period, for example after a long wait at `human-gate`, and the successor then continues from the checkpoint. Each resume can re-emit one request, so repeated resumes of a stuck request are bounded only by `max-agent-steps`. Each request write also reads the branch and commit (two `git` calls). Existing `wall-clock` closed sessions are treated as pauses on resume.
 
 ## Impact
 

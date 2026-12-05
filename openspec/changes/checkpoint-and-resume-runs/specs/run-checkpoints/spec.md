@@ -82,16 +82,24 @@ A resume SHALL take its next request from the live queue and attempt state. It S
 - **THEN** the command exits with the error exit code and changes no session
 
 ### Requirement: Idle sessions are abandoned
-When the latest session is open and its last activity is older than the idle period, the next `run` SHALL mark it `abandoned`, keep its file and checkpoint, and open a successor from the checkpoint without `--new-run`. Last activity is the later of the session's last observed time and the newest attempt update for the change.
+When the latest session is open and has had no activity for longer than the idle period, the next `run` SHALL mark it `abandoned`, keep its file and checkpoint, and open a successor from the checkpoint without `--new-run`. Activity is a recorded change to the attempt state of the change, or the start of the session's current segment. A `run` invocation, a request emission, or a stop that changes no state SHALL NOT be activity.
 
 #### Scenario: Idle session abandoned
-- **WHEN** an open session has had no activity for longer than the idle period and `run` is invoked without `--new-run`
+- **WHEN** an open session has had no attempt state change for longer than the idle period and `run` is invoked without `--new-run`
 - **THEN** the old session file is `abandoned` and keeps its checkpoint
 - **AND** a successor session names it and continues from the checkpoint
 
-#### Scenario: Active session kept
-- **WHEN** an open session had an attempt update inside the idle period
+#### Scenario: State change keeps the session
+- **WHEN** an open session had an attempt state change inside the idle period
 - **THEN** `run` continues that session and abandons nothing
+
+#### Scenario: Long step ending in a state write
+- **WHEN** a request was emitted three hours ago, the agent recorded an attempt transition a minute ago, and `run` is invoked
+- **THEN** `run` continues the same session and abandons nothing
+
+#### Scenario: Runs without state change are not activity
+- **WHEN** repeated `run` invocations stop at `human-gate` with no attempt state change for longer than the idle period
+- **THEN** the next `run` abandons the session
 
 #### Scenario: Interrupted abandonment
 - **WHEN** the latest session is `abandoned` and no successor exists
@@ -105,11 +113,26 @@ The idle period SHALL be `run.idleAbandonAfterMs`. The default SHALL be 7200000,
 - **THEN** the idle period used is 7200000
 
 ### Requirement: Successor continues the abandoned session
-A successor session SHALL name the abandoned run id, carry its counters, budgets, request fingerprint, and baselines, and start a new working segment.
+A successor session SHALL name the abandoned run id, carry its counters, budgets, and baselines, clear the request fingerprint, and start a new working segment.
 
 #### Scenario: Successor carries counters
 - **WHEN** a session with five agent steps is abandoned
 - **THEN** the successor starts with five agent steps and names the abandoned run id
+
+### Requirement: Resume re-emits the pending request
+The first request after a resume or an abandonment SHALL be emitted even when it matches the last request before it. The unchanged-state check SHALL apply again within the resumed segment. The checkpoint SHALL keep the last request fingerprint so the run can report drift.
+
+#### Scenario: Pending request re-emitted
+- **WHEN** a request was emitted, the chat ended with no state change, and the session is later resumed
+- **THEN** the resume emits that request again and counts one agent step
+
+#### Scenario: Repeat in the same segment still stops
+- **WHEN** a resumed segment emits a request and the next `run` finds no state change
+- **THEN** the run stops with `unchanged-state`
+
+#### Scenario: Repeated resumes stay bounded
+- **WHEN** a session is resumed repeatedly and each resume re-emits the same request
+- **THEN** the run stops with `max-agent-steps` when the lifetime step budget is reached
 
 ### Requirement: Resumes are counted, not capped
 The session SHALL record the number of resumes, and `run` SHALL report it when it resumes. A session opened by a resume or abandonment SHALL NOT count toward `run.maxNewRuns`, and `new-run-cap` SHALL NOT be reported for a resume.

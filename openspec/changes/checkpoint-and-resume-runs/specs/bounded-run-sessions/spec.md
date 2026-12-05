@@ -1,5 +1,22 @@
 ## MODIFIED Requirements
 
+### Requirement: Unchanged state
+When the next request would name the same attempt, role, and work-item status as the previous request in the current working segment, and that attempt state is unchanged, the run command SHALL emit no request and SHALL persist stop reason `unchanged-state`. This stop SHALL be evaluated again on each run and SHALL NOT require `--new-run`.
+
+#### Scenario: Repeated request
+- **WHEN** a previous run emitted a request and the attempt state and work-item status are unchanged
+- **THEN** the next run prints no orchestration request
+- **AND** the persisted stop reason is `unchanged-state`
+
+#### Scenario: State changed after the stop
+- **WHEN** the latest session stopped for `unchanged-state` and the attempt state has since changed
+- **THEN** the next run without `--new-run` proceeds in the same session
+- **AND** the run id and agent-step count are unchanged
+
+#### Scenario: Request before a resume is not a previous request
+- **WHEN** a session resumes after a pause and the next request matches the last request before the pause
+- **THEN** the run emits that request instead of stopping with `unchanged-state`
+
 ### Requirement: Wall-clock budget
 The run command SHALL measure elapsed time from the start of the current working segment, which is the session start or the latest resume. When that elapsed time reaches the configured maximum, the command SHALL emit no request, SHALL persist the session as `paused` with stop reason `paused` and pause cause `wall-clock`, and SHALL write a checkpoint.
 
