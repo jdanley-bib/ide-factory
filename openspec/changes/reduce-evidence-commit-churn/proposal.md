@@ -6,7 +6,7 @@ Issue #67 reports that factory bookkeeping dominates a consumer repo's history, 
 
 ## What Changes
 
-- Measure which factory steps lead agents to commit run state, from git history and from a throwaway run's commits and factory records. Record the measured cause and its share in `design.md` before a fix is chosen.
+- Measure which factory steps lead agents to commit run state, from git history and the tracked factory records in the trader repository. Record the measured cause and its share in `design.md` before a fix is chosen.
 - Require that a run on one work item leaves at most one commit whose changed paths are all under `.factory/`, or none.
 - Require that two required checks recorded at one source revision are both accepted with no commit between them, and that `complete` still refuses a missing check.
 - Require that any change moving stored attempt or evidence records keeps every tracked record and prints the plan before any file moves.
@@ -33,4 +33,4 @@ None. If the measured fix needs a storage capability of its own, the change adds
 
 Outcome: the next change to the commit behavior starts from a measured cause instead of the #38 explanation, and a run stops adding a commit per step if the measurement confirms that pattern.
 
-Cost: a throwaway project run and a sample of consumer history for the measurement, one design section that must be filled before any code changes, and three new requirements that the tests must cover. This proposal adds no gate, check, or lockout. A fix chosen later that adds one must state its own friction and cost.
+Cost: a read of a sample of consumer history for the measurement, and one throwaway project run after the fix as its acceptance check, one design section that must be filled before any code changes, and three new requirements that the tests must cover. This proposal adds no gate, check, or lockout. A fix chosen later that adds one must state its own friction and cost.

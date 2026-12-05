@@ -43,13 +43,13 @@ Tracked run state in this repository: `.factory/attempts` (87 files), `.factory/
 
 ## Measured cause
 
-Not yet established. Task 1.4 records it from the throwaway reproduction in task 1.2 and the attribution in 1.3, checked against the trader sample above. The candidate causes from the issue, with what the samples add, are:
+Not yet established. Task 1.4 records it from the trader commits read in task 1.2 and attributed in 1.3. No throwaway run is made before the fix: no `idefactory` command runs `git commit` (a search of `src` finds none), so a run by this session would show only this session's own habits, while the trader history shows what agents did. A throwaway run is used after the fix, as the acceptance check in task 2.2. The candidate causes from the issue, with what the samples add, are:
 
 - Agents commit state because evidence binds to the current HEAD. The trader commits that record verification evidence are state-only commits, which fits, but the run-state exemption means the binding does not need them. Only the listed run-state paths are exempt from the clean-tree check. Charters, the identity note, and product files still dirty the tree, so an agent that edited one of them has a reason to commit. This is measured, not assumed.
 - Finalization and approvals need a commit to be visible to the next step.
 - IDE agents commit each step by habit. Only `factory-cloud` tells the agent to commit per step.
 
-Each candidate gets a count from the throwaway run's commits, attributed by the record each commit contains.
+Each candidate gets a count from the trader commits, attributed by the record each commit contains.
 
 ## Options for the fix
 
@@ -68,6 +68,6 @@ Task 2.1 chooses one, after 1.4 names the cause:
 
 ## Risks
 
-- The throwaway run and the trader sample may disagree. Task 1.4 must say which sample the cause comes from and must not blend them.
+- The trader history is one project, worked by agents under one set of habits. Task 1.4 names it as the sample, and the post-fix throwaway run in task 2.2 checks that the fix holds in a second project.
 - Option B moves tracked records, which is the risky case. The upgrade requirement and its test cover it.
-- The acceptance check counts commits in a throwaway project. A project that runs more steps per item than the reproduction will show a higher count, so the reproduction's step list is recorded with the count.
+- The acceptance check counts commits in a throwaway project. A project that runs more steps per item than that run will show a higher count, so its step list is recorded with the count.
