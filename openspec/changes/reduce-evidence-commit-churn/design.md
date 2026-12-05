@@ -43,13 +43,24 @@ Tracked run state in this repository: `.factory/attempts` (87 files), `.factory/
 
 ## Measured cause
 
-Not yet established. Task 1.4 records it from the trader commits read in task 1.2 and attributed in 1.3. No throwaway run is made before the fix: no `idefactory` command runs `git commit` (a search of `src` finds none), so a run by this session would show only this session's own habits, while the trader history shows what agents did. A throwaway run is used after the fix, as the acceptance check in task 2.2. The candidate causes from the issue, with what the samples add, are:
+Not yet established. Task 1.4 records it from the two records in task 1.2: the trader commits and a baseline throwaway run, attributed in 1.3. No `idefactory` command runs `git commit` (a search of `src` finds none), so every commit is the agent's, and the baseline run shows what the shipped skills lead an agent to do while the trader history shows what agents did in a real project. The same throwaway recipe is rerun after the fix as the acceptance check in task 2.2. The candidate causes from the issue, with what the samples add, are:
 
 - Agents commit state because evidence binds to the current HEAD. The trader commits that record verification evidence are state-only commits, which fits, but the run-state exemption means the binding does not need them. Only the listed run-state paths are exempt from the clean-tree check. Charters, the identity note, and product files still dirty the tree, so an agent that edited one of them has a reason to commit. This is measured, not assumed.
 - Finalization and approvals need a commit to be visible to the next step.
 - IDE agents commit each step by habit. Only `factory-cloud` tells the agent to commit per step.
 
-Each candidate gets a count from the trader commits, attributed by the record each commit contains.
+Each candidate gets a count from the trader commits and from the baseline run, in separate tables, attributed by the record each commit contains.
+
+## Throwaway run
+
+The smallest run that still shows the multi-check path:
+
+- A new directory outside this repository (`mktemp -d`), `git init`, and `idefactory init` from this checkout. It is not a branch of this repository: this repository's `.gitignore` already ignores `.factory/ledger.jsonl`, and a fresh `init` writes no ignore rules, which is the trader setup and the observation to test.
+- One OpenSpec change with one task: add `slugify(text)` in `src/slugify.js`, with the task's `factory:` block naming two checks, `unit` and `build`. `unit` is `node --test`, and `build` is `node --check src/slugify.js`, both registered with `idefactory setup`. Two checks are the point: one check can hide the commit-per-check path from #38.
+- The factory writes the test against the method, and the work item is taken through `sync-tasks`, the attempt, red, `run`, `verify`, and `complete`.
+- The agent follows the shipped skills as written and commits only where a skill or the CLI says to. The recorded output is the commit count, the changed paths of each commit, and the list of steps run.
+
+Both runs use this recipe, so their counts are comparable. The run is allowed as an exception to the rule of using only OpenSpec in this repository because it happens in a scratch project and does not change this repository.
 
 ## Options for the fix
 
