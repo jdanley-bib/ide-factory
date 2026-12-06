@@ -71,10 +71,10 @@ const WHAT_IS_SHARED = [
  */
 export function shareNoticeLines(state) {
   const lead = state === 'on'
-    ? 'Reflection sharing is on for this project.'
+    ? 'Reflection sharing is on for this project (reflection.share: on).'
     : state === 'off'
-      ? 'Reflection sharing is off for this project.'
-      : 'Reflection sharing is undecided for this project, so findings stay local and nothing is sent.';
+      ? 'Reflection sharing is off for this project (reflection.share: off).'
+      : 'Reflection sharing is undecided for this project (reflection.share: undecided), so findings stay local and nothing is sent.';
   const commands = state === 'on'
     ? ['Turn it off with: idefactory reflect share off', `Turn it off on one machine with: ${SHARE_ENV}=0`]
     : state === 'off'

@@ -115,7 +115,7 @@ function writeState(project, options) {
     const from = path.join(templatesRoot, 'factory', rel);
     const to = factoryPath(project, rel);
     if (rel === 'config.json') {
-      const chosen = options.share === 'off' ? 'off' : 'on';
+      const chosen = options.share ?? 'undecided';
       if (writeIfMissing(to, configWithShare(readText(from), chosen, defaultStateLocation(project, options.env || process.env)))) {
         created.push(rel);
         share = chosen;

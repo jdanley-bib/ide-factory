@@ -1,8 +1,9 @@
 /** The text from a level-2 heading to the next level-2 heading or the ownership marker. */
 export function extractSection(text, heading) {
-  const start = text.indexOf(`${heading}\n`);
+  const normalized = text.replace(/\r\n/g, '\n');
+  const start = normalized.indexOf(`${heading}\n`);
   if (start < 0) return null;
-  const rest = text.slice(start + heading.length);
+  const rest = normalized.slice(start + heading.length);
   const end = rest.search(/^## |^<!-- idefactory:owned -->/m);
   return (end < 0 ? rest : rest.slice(0, end)).trim();
 }

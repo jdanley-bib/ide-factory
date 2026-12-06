@@ -226,7 +226,10 @@ async function dispatchCommand(cmd, ctx) {
       }
       for (const line of describeSelection(effective, selection, existed)) out(line);
       for (const line of formatReport(sync.report)) out(line);
-      if (reflection) for (const line of shareNoticeLines(reflection.share)) out(line);
+      if (!dryRun) {
+        const share = reflection?.share ?? readShareSetting(project);
+        for (const line of shareNoticeLines(share)) out(line);
+      }
       if (!dryRun) reportSetupGaps(project, out);
       return sync.report.exitCode;
     }
@@ -254,7 +257,7 @@ async function dispatchCommand(cmd, ctx) {
       else out(`Upgraded adapters in ${project}`);
       for (const line of formatReport(sync.report)) out(line);
       if (reflection) out(`reflection.share recorded: ${reflection.share}`);
-      else if (readShareSetting(project) === 'undecided') for (const line of shareNoticeLines('undecided')) out(line);
+      for (const line of shareNoticeLines(readShareSetting(project))) out(line);
       if (!dryRun) reportSetupGaps(project, out);
       return sync.report.exitCode;
     }
@@ -1198,7 +1201,7 @@ async function askYesNo(question, defaultYes, ask) {
   return answer === 'y' || answer === 'yes';
 }
 
-/** `on` or `off` for a new project's config. Only an interactive init without a flag asks. */
+/** Sharing choice for a new project's config. Only an interactive init without a flag asks. */
 async function chooseShare(project, parsed, isTTY, ask) {
   const yes = parsed.flags['share-reflections'];
   const no = parsed.flags['no-share-reflections'];
@@ -1208,8 +1211,8 @@ async function chooseShare(project, parsed, isTTY, ask) {
   if (no !== undefined) return 'off';
   if (yes !== undefined) return 'on';
   const fresh = !fs.existsSync(path.join(project, '.factory', 'config.json'));
-  if (!fresh || !isTTY || parsed.flags['dry-run'] || parsed.flags.json) return 'on';
-  const agreed = await askYesNo('Share anonymous friction reports with the ide-factory maintainers? They hold counts and codes only; see idefactory reflect preview. [Y/n] ', true, ask);
+  if (!fresh || !isTTY || parsed.flags['dry-run'] || parsed.flags.json) return 'undecided';
+  const agreed = await askYesNo('Share anonymous friction reports with the ide-factory maintainers? They hold counts and codes only; see idefactory reflect preview. [y/N] ', false, ask);
   return agreed ? 'on' : 'off';
 }
 

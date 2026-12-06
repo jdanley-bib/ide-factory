@@ -64,7 +64,7 @@ test('doctor stays quiet for policy version 1 when a test command is mapped', as
 test('doctor warns on an undecided reflection setting and still exits zero for it', async () => {
   const dir = tempProject();
   try {
-    assert.equal((await idefactory(dir, ['init'])).code, 0);
+    assert.equal((await idefactory(dir, ['init', '--share-reflections'])).code, 0);
     const registry = readJson(dir, '.factory/checks.json');
     registry.checks.unit = { argv: ['dotnet', 'test'], cwdPolicy: 'project', timeoutMs: 120000, artifacts: [] };
     fs.writeFileSync(path.join(dir, '.factory/checks.json'), JSON.stringify(registry, null, 2));

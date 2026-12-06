@@ -117,7 +117,7 @@ export const COMMANDS = [
       ],
       examples: ['idefactory init', 'idefactory init --tools grok-build,copilot', 'idefactory init --dry-run', 'idefactory init --no-share-reflections'],
       notes: [
-        'A new project records reflection.share on, including a non-interactive init, unless --no-share-reflections is given. An interactive init asks first with yes as the default. Init then prints what is shared, that issues are posted under the GitHub account of whoever runs reflect submit, a sample body, and idefactory reflect share off.',
+        'A new project records reflection.share undecided unless --share-reflections or --no-share-reflections is given. An interactive init asks once with no as the default; a non-interactive init leaves sharing undecided. Init prints what is shared, that issues are posted under the GitHub account of whoever runs reflect submit, a sample body, and idefactory reflect share on|off.',
         'An existing .factory/config.json is left byte for byte as it is, and the two share flags do not change it.',
       ],
     },
@@ -197,7 +197,7 @@ export const COMMANDS = [
       notes: [
         'Exits 3 when a file is preserved or malformed.',
         '.factory/governance.md is generated like the other files. An edited copy is never overwritten: when the shipped governance has changed, it is reported as preserved and the run exits 3. Replace it with --replace .factory/governance.md, which keeps a backup, or pin it with idefactory adapters pin.',
-        'When reflection.share is absent, a non-interactive upgrade leaves the project undecided and prints the notice and the commands that set it. An interactive upgrade asks once and records the answer; a recorded on or off is never asked again.',
+        'Upgrade prints a notice naming reflection.share and its current value. When the setting is absent, a non-interactive upgrade leaves the project undecided and an interactive upgrade asks once and records the answer. A recorded on or off is preserved and never asked again.',
       ],
     },
   ),
@@ -358,12 +358,12 @@ export const COMMANDS = [
     {
       flags: [
         { name: 'dry-run', value: null, required: false, description: 'Print each issue or comment that would be made. Sends nothing, writes nothing, and calls no network.' },
-        JSON_FLAG('Print the actions taken, or the reason it stopped.'),
+        JSON_FLAG('Print the issue previews, actions taken, or reason it stopped.'),
         PATH_FLAG,
       ],
       examples: ['idefactory reflect submit --dry-run', 'idefactory reflect submit'],
       notes: [
-        'It first asks idefactory authorize --action share-report --target github:jdanley-bib/ide-factory and sends nothing unless authorized is true. A consent stop (sharing-off or sharing-undecided) exits zero, names the reason, and leaves every finding warranted.',
+        'Before checking idefactory authorize --action share-report --target github:jdanley-bib/ide-factory, it prints the exact issue title and body for each warranted finding. It sends nothing unless authorized is true. A consent stop (sharing-off or sharing-undecided) exits zero, names the reason, and leaves every finding warranted.',
         'Every field of every warranted finding is checked against its closed vocabulary before anything is sent. A field outside it stops the whole submit with body-invalid. The body is the same text reflect preview prints.',
         'It runs only where the GitHub CLI is signed in, as that person\'s account, and never reads a token. IDEFACTORY_GH names the gh binary. With no gh or no signed-in account it stops with credentials-unavailable, exits non-zero, and changes no finding.',
         'It searches the ide-factory repository, open and closed, for the finding\'s fingerprint marker. A hit gets one comment of new counts at most once per seven days and is never reopened. At most three new issues are created per submit; the rest stay warranted.',

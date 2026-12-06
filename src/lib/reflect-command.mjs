@@ -100,7 +100,10 @@ function shareReflect(project, parsed, env, out) {
 }
 
 function stopSubmit(parsed, out, stop) {
-  if (parsed.flags.json) out(JSON.stringify({ ok: false, ...stop }, null, 2));
+  if (parsed.flags.json) {
+    const { previews = [], ...result } = stop;
+    out(JSON.stringify({ previews, ok: false, ...result }, null, 2));
+  }
   else {
     out(`reflect submit: nothing more was sent. reason: ${stop.reason}`);
     if (stop.command) out(`A person can allow it with: ${stop.command}`);
@@ -140,15 +143,26 @@ function warrantedFindings(project) {
   return { rows, invalid };
 }
 
-function dryRunSubmit(rows, parsed, out) {
+function renderIssuePreviews(previews, out) {
+  for (const [index, preview] of previews.entries()) {
+    if (index > 0) out('');
+    out(`Reflection issue preview for ${preview.fingerprint}:`);
+    out(`Title: ${preview.title}`);
+    out('Body:');
+    out(preview.body);
+  }
+}
+
+function dryRunSubmit(rows, previews, parsed, out) {
   let creates = 0;
+  const issues = new Map(previews.map((preview) => [preview.fingerprint, preview]));
   const plans = rows.map((row) => {
-    const issue = buildIssue(row.finding);
+    const issue = issues.get(row.fingerprint);
     const planned = plannedAction(row.finding, issue, creates);
     if (planned.creates) creates += 1;
     return { fingerprint: row.fingerprint, title: issue.title, plan: planned.plan };
   });
-  if (parsed.flags.json) out(JSON.stringify({ ok: true, dryRun: true, plans }, null, 2));
+  if (parsed.flags.json) out(JSON.stringify({ previews, ok: true, dryRun: true, plans }, null, 2));
   else if (plans.length === 0) out('Dry run: no warranted findings. Nothing would be sent.');
   else {
     out('Dry run: nothing was sent or written.');
@@ -176,11 +190,10 @@ function recordSubmission(project, finding, submission, now, kind) {
   return updated;
 }
 
-function submitOne(project, port, finding, state, now) {
+function submitOne(project, port, finding, state, now, issue) {
   const remote = remoteIssue(port, finding);
   if (!remote) {
     if (state.created >= MAX_NEW_ISSUES) return { action: 'skipped', reason: 'rate-limited' };
-    const issue = buildIssue(finding);
     const { number } = port.create(issue);
     state.created += 1;
     recordSubmission(project, finding, { issue: number, kind: 'created', at: now.toISOString(), occurrences: finding.counts.occurrences }, now, 'created');
@@ -204,17 +217,19 @@ function submitOne(project, port, finding, state, now) {
 function submitReflect(project, parsed, env, out) {
   if (parsed.rest.length > 1) throw new Error(REFLECT_USAGE);
   if (halted(project)) throw new Error('HALT file present. Factory commands are stopped. Remove it with idefactory resume.');
-  const consent = authorizeRequest(project, { action: 'share-report', target: SHARE_TARGET }, env);
-  if (!consent.authorized) {
-    return stopSubmit(parsed, out, { reason: consent.reason, command: consent.command, actions: [], exitCode: 0 });
-  }
   const { rows, invalid } = warrantedFindings(project);
   if (invalid.length > 0) {
     return stopSubmit(parsed, out, { reason: 'body-invalid', fields: [...new Set(invalid.flatMap((row) => row.problems))], actions: [], exitCode: 1 });
   }
-  rows.forEach((row) => buildIssue(row.finding));
-  if (parsed.flags['dry-run']) return dryRunSubmit(rows, parsed, out);
+  const previews = rows.map((row) => ({ fingerprint: row.fingerprint, ...buildIssue(row.finding) }));
+  if (!parsed.flags.json) renderIssuePreviews(previews, out);
+  const consent = authorizeRequest(project, { action: 'share-report', target: SHARE_TARGET }, env);
+  if (!consent.authorized) {
+    return stopSubmit(parsed, out, { reason: consent.reason, command: consent.command, actions: [], previews, exitCode: 0 });
+  }
+  if (parsed.flags['dry-run']) return dryRunSubmit(rows, previews, parsed, out);
 
+  const issues = new Map(previews.map((preview) => [preview.fingerprint, preview]));
   const actions = [];
   const now = new Date();
   const state = { created: 0 };
@@ -228,13 +243,13 @@ function submitReflect(project, parsed, env, out) {
   }
   for (const row of rows) {
     try {
-      actions.push({ fingerprint: row.fingerprint, ...submitOne(project, port, row.finding, state, now) });
+      actions.push({ fingerprint: row.fingerprint, ...submitOne(project, port, row.finding, state, now, issues.get(row.fingerprint)) });
     } catch (error) {
       if (!(error instanceof PortError)) throw error;
       return stopSubmit(parsed, out, { reason: error.code, actions, exitCode: 1 });
     }
   }
-  if (parsed.flags.json) out(JSON.stringify({ ok: true, actions }, null, 2));
+  if (parsed.flags.json) out(JSON.stringify({ previews, ok: true, actions }, null, 2));
   else if (actions.length === 0) out('No warranted findings. Nothing was sent.');
   else for (const action of actions) out(actionLine(action));
   return 0;
