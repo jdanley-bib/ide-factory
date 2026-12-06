@@ -33,7 +33,8 @@ export function writeRendering(dir, entries, { crlf = false } = {}) {
     if (item.scope !== 'file') continue;
     const file = path.join(dir, item.path);
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, crlf ? item.content.replace(/\n/g, '\r\n') : item.content);
+    const content = item.content.replace(/\r\n/g, '\n');
+    fs.writeFileSync(file, crlf ? content.replace(/\n/g, '\r\n') : content);
   }
 }
 
@@ -101,7 +102,8 @@ export function installLegacyRelease(dir, { crlf = false } = {}) {
   for (const [rel, content] of legacyRelease()) {
     const file = path.join(dir, rel);
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, crlf ? content.replace(/\n/g, '\r\n') : content);
+    const normalized = content.replace(/\r\n/g, '\n');
+    fs.writeFileSync(file, crlf ? normalized.replace(/\n/g, '\r\n') : normalized);
   }
 }
 

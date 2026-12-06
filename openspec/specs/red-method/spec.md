@@ -1,7 +1,7 @@
 # red-method Specification
 
 ## Purpose
-Lets the implementing agent choose, before implementation, whether a code item's tests are written red-first, records that choice with a rationale, and requires independent review of it, without involving a human unless a human's explicit instruction or an unresolved review requires it.
+Lets an implementing agent optionally record a no-red method with a rationale and requires independent review of a recorded method. An attempt needs no method or red evidence.
 
 ## Requirements
 
@@ -33,7 +33,7 @@ A proposal's reason class SHALL be one of `docs-or-text`, `configuration`, `beha
 - **THEN** the refusal lists `already-satisfied` among the allowed classes
 
 ### Requirement: Human instructions win
-A proposal SHALL be refused when the work item has an explicit `factory.taskType`, when any covered kind has a stored failing red that has not been invalidated or an exception on the attempt, when a covered kind is not required for the item, or when a method review for an earlier attempt of the item rejected a `no-red` method.
+A proposal SHALL be refused when the work item has an explicit `factory.taskType`, except for an `already-satisfied` proposal, when any covered kind has a stored failing red that has not been invalidated or an exception on the attempt, when a covered kind is not required for the item, or when a method review for an earlier attempt of the item rejected a `no-red` method.
 
 #### Scenario: Explicit class
 - **WHEN** a work item states `factory.taskType: code` and an agent proposes `no-red`
@@ -67,7 +67,7 @@ The reviewer SHALL record a method review with `idefactory method review`, givin
 #### Scenario: Rejected method
 - **WHEN** the reviewer records `REJECT`
 - **THEN** the attempt cannot be accepted
-- **AND** the next attempt for the item starts with the `red-first` method
+- **AND** a later attempt for the item cannot propose another `no-red` method
 
 ### Requirement: Method is visible
 The work packet, the run request, the reviewer packet, status, and the pull request verdict comment SHALL state the method, its reason class, its rationale, its covered kinds, and its review verdict. They SHALL NOT say that a red ran or that an exception exists for a covered kind.

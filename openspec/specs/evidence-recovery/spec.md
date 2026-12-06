@@ -1,7 +1,7 @@
 # evidence-recovery Specification
 
 ## Purpose
-Gives an accepted attempt whose red requirement turns out to be unmet one audited way back to review, without editing evidence, losing the original review, or fabricating a test failure.
+Gives an accepted attempt an audited way to amend missing optional red evidence through a method or exception, without editing evidence, losing the original review, or fabricating a test failure. Red evidence is not required for completion.
 
 ## Requirements
 

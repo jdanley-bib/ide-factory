@@ -162,3 +162,11 @@ A corrective attempt opened by a rejection SHALL append one `attempt.corrective-
 #### Scenario: Lockout cause code
 - **WHEN** the factory writes a lockout for the capping rejection
 - **THEN** the log gains one `lockout.created` event with cause `retry-cap`
+
+### Requirement: Operation decision events carry codes only
+A recorded operation decision SHALL append an event naming the plan id, operation number, outcome, cause, decision, and read-back result. The event SHALL NOT carry error text, tool responses, notes, or tokens.
+
+#### Scenario: Decision event content
+- **WHEN** the agent records a decision for an operation
+- **THEN** the appended event names the plan, operation, cause, and decision
+- **AND** the event omits error text and notes
