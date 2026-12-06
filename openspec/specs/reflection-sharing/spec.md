@@ -17,13 +17,27 @@ Lets a project share anonymous friction reports with the ide-factory maintainers
 - **WHEN** `.factory/config.json` has no `reflection` key
 - **THEN** the effective state is `undecided`
 
-### Requirement: New installs default to on
-When init creates `.factory/config.json`, it SHALL set `reflection.share` to `on` unless `--no-share-reflections` is given, and to `on` when `--share-reflections` is given. An interactive init SHALL ask first, with yes as the default. Every init that sets the value SHALL print a notice naming what is shared, that issues are posted under the GitHub account of whoever runs `reflect submit`, a sample body, and the command `idefactory reflect share off`.
+### Requirement: New installs default to undecided
+Init SHALL set `reflection.share` to `undecided` when no sharing flag is given. Interactive init SHALL ask once with no as the default; explicit flags SHALL record their selected value. Init SHALL print a notice naming what is shared, that issues are posted under the GitHub account of whoever runs `reflect submit`, a sample body, and the commands `idefactory reflect share on` and `idefactory reflect share off`. Existing `.factory/config.json` SHALL remain byte-for-byte unchanged.
 
 #### Scenario: Non-interactive default
 - **WHEN** init runs non-interactively in a new project with no flag
-- **THEN** `reflection.share` is `on`
+- **THEN** `reflection.share` is `undecided`
 - **AND** the output includes the notice and a sample body
+- **AND** the output names `idefactory reflect share on` and `idefactory reflect share off`
+
+#### Scenario: Interactive default is no
+- **WHEN** an interactive init asks about sharing and the person accepts the default or answers no
+- **THEN** `reflection.share` is `off`
+- **AND** init asks only once
+
+#### Scenario: Interactive opt-in
+- **WHEN** an interactive init asks about sharing and the person answers yes
+- **THEN** `reflection.share` is `on`
+
+#### Scenario: Explicit opt-in flag
+- **WHEN** init runs with `--share-reflections`
+- **THEN** `reflection.share` is `on`
 
 #### Scenario: Opt out at init
 - **WHEN** init runs with `--no-share-reflections`
@@ -44,6 +58,19 @@ When `reflection.share` is absent, upgrade SHALL leave findings local, SHALL pri
 - **WHEN** upgrade runs interactively and the answer is no
 - **THEN** `reflection.share` is `off`
 - **AND** a later upgrade does not ask again
+
+### Requirement: Upgrade preserves and discloses an existing sharing choice
+When upgrade runs on a project with an explicit `reflection.share` value of `on` or `off`, it SHALL preserve that value and print a notice naming the setting and its current value.
+
+#### Scenario: Existing sharing remains on
+- **WHEN** an existing project with `reflection.share: on` is upgraded
+- **THEN** its setting is unchanged
+- **AND** the output names `reflection.share` and says sharing is on
+
+#### Scenario: Existing sharing remains off
+- **WHEN** an existing project with `reflection.share: off` is upgraded
+- **THEN** its setting is unchanged
+- **AND** the output names `reflection.share` and says sharing is off
 
 ### Requirement: Doctor reports an undecided setting
 `doctor` SHALL warn when the effective state is `undecided`, naming `idefactory reflect share on` and `idefactory reflect share off`, and SHALL NOT fail for it.
