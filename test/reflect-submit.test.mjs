@@ -14,7 +14,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 async function project(codes = CODES.slice(0, 1)) {
   const dir = tempProject();
-  assert.equal((await idefactory(dir, ['init'])).code, 0);
+  assert.equal((await idefactory(dir, ['init', '--share-reflections'])).code, 0);
   seed(dir, { events: codes.flatMap((code) => recurringStops(code, ['1.1', '1.2', '1.3'])) });
   const run = await idefactory(dir, ['reflect', 'run']);
   assert.equal(run.code, 0, run.err);
@@ -41,6 +41,23 @@ async function submit(dir, gh, args = [], env = {}) {
   return idefactory(dir, ['reflect', 'submit', ...args], { ...gh.env, ...env });
 }
 
+test('a new non-interactive init leaves submit undecided until a person opts in', async () => {
+  const dir = tempProject();
+  const gh = fakeGh();
+  try {
+    const initialized = await idefactory(dir, ['init']);
+    assert.equal(initialized.code, 0, initialized.err);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(dir, '.factory', 'config.json'), 'utf8')).reflection.share, 'undecided');
+    const result = await idefactory(dir, ['reflect', 'submit'], gh.env);
+    assert.match(result.out, /reason: sharing-undecided/);
+    assert.match(result.out, /idefactory reflect share on/);
+    assert.deepEqual(gh.calls(), []);
+  } finally {
+    gh.dispose();
+    cleanup(dir);
+  }
+});
+
 test('with sharing off nothing is sent and every finding stays warranted', async () => {
   const dir = await project();
   const gh = fakeGh();
@@ -66,9 +83,20 @@ test('with sharing undecided nothing is sent and the output names the command th
   const gh = fakeGh();
   try {
     setShare(dir, undefined);
+    const [fingerprint] = fingerprints(dir);
+    const preview = JSON.parse((await idefactory(dir, ['reflect', 'preview', fingerprint, '--json'])).out);
+    const before = reflectionFiles(dir);
     const result = await submit(dir, gh);
+    const refusal = result.out.indexOf('reason: sharing-undecided');
+    assert.ok(result.out.indexOf(preview.title) >= 0 && result.out.indexOf(preview.title) < refusal);
+    assert.ok(result.out.indexOf(preview.body) >= 0 && result.out.indexOf(preview.body) < refusal);
     assert.match(result.out, /reason: sharing-undecided/);
     assert.match(result.out, /idefactory reflect share on/);
+    assert.deepEqual(reflectionFiles(dir), before);
+    assert.deepEqual(gh.calls(), []);
+    const json = JSON.parse((await submit(dir, gh, ['--json'])).out);
+    assert.deepEqual(json.previews, [{ fingerprint, title: preview.title, body: preview.body }]);
+    assert.equal(json.reason, 'sharing-undecided');
     assert.deepEqual(gh.calls(), []);
   } finally {
     gh.dispose();

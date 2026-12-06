@@ -20,7 +20,7 @@ function setShare(dir, value) {
 
 async function installed() {
   const dir = tempProject();
-  assert.equal((await idefactory(dir, ['init'])).code, 0);
+  assert.equal((await idefactory(dir, ['init', '--share-reflections'])).code, 0);
   return dir;
 }
 

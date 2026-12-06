@@ -23,16 +23,17 @@ function asker(answers) {
   };
 }
 
-test('a non-interactive init of a new project turns sharing on and prints the notice with a sample', async () => {
+test('a non-interactive init of a new project leaves sharing undecided and prints the notice with a sample', async () => {
   const dir = tempProject();
   try {
     const result = await idefactory(dir, ['init']);
     assert.equal(result.code, 0, result.err);
-    assert.equal(readConfig(dir).reflection.share, 'on');
-    assert.match(result.out, /Reflection sharing is on for this project/);
+    assert.equal(readConfig(dir).reflection.share, 'undecided');
+    assert.match(result.out, /Reflection sharing is undecided for this project/);
     assert.match(result.out, /GitHub account of whoever runs idefactory reflect submit/);
     assert.match(result.out, /Sample report body:/);
     assert.match(result.out, /Detector: `recurring-stop`/);
+    assert.match(result.out, /idefactory reflect share on/);
     assert.match(result.out, /idefactory reflect share off/);
   } finally {
     cleanup(dir);
@@ -68,18 +69,27 @@ test('both share flags together are refused before anything is written', async (
   }
 });
 
-test('an interactive init asks with yes as the default', async () => {
+test('an interactive init asks with no as the default', async () => {
   const yes = tempProject();
   const no = tempProject();
   try {
     const defaulted = asker(['']);
     assert.equal((await idefactory(yes, ['init'], {}, { isTTY: true, ask: defaulted.ask })).code, 0);
     assert.equal(defaulted.questions.length, 1);
-    assert.match(defaulted.questions[0], /\[Y\/n\]/);
-    assert.equal(readConfig(yes).reflection.share, 'on');
+    assert.match(defaulted.questions[0], /\[y\/N\]/);
+    assert.equal(readConfig(yes).reflection.share, 'off');
     const declined = asker(['n']);
     assert.equal((await idefactory(no, ['init'], {}, { isTTY: true, ask: declined.ask })).code, 0);
     assert.equal(readConfig(no).reflection.share, 'off');
+    const optedIn = tempProject();
+    const accepted = asker(['y']);
+    try {
+      assert.equal((await idefactory(optedIn, ['init'], {}, { isTTY: true, ask: accepted.ask })).code, 0);
+      assert.equal(readConfig(optedIn).reflection.share, 'on');
+      assert.equal(accepted.questions.length, 1);
+    } finally {
+      cleanup(optedIn);
+    }
   } finally {
     cleanup(yes);
     cleanup(no);
@@ -129,7 +139,7 @@ test('init --dry-run and --json write and print no notice', async () => {
     const json = await idefactory(dir, ['init', '--json']);
     assert.equal(json.code, 0, json.err);
     assert.doesNotThrow(() => JSON.parse(json.out));
-    assert.equal(readConfig(dir).reflection.share, 'on');
+    assert.equal(readConfig(dir).reflection.share, 'undecided');
   } finally {
     cleanup(dir);
   }
@@ -152,6 +162,7 @@ test('a non-interactive upgrade leaves an absent setting alone and prints the no
     assert.equal(result.code, 0, result.err);
     assert.equal(fs.readFileSync(configFile(dir), 'utf8'), before);
     assert.match(result.out, /Reflection sharing is undecided for this project/);
+    assert.match(result.out, /reflection.share: undecided/);
     assert.match(result.out, /idefactory reflect share on/);
     assert.match(result.out, /idefactory reflect share off/);
     const dry = await idefactory(dir, ['upgrade', '--dry-run'], {}, { isTTY: true, ask: asker(['y']).ask });
@@ -174,7 +185,7 @@ test('an interactive upgrade asks once, records no, and does not ask again', asy
     const second = await idefactory(dir, ['upgrade'], {}, { isTTY: true, ask: asked.ask });
     assert.equal(second.code, 0, second.err);
     assert.equal(asked.questions.length, 1);
-    assert.doesNotMatch(second.out, /Sample report body/);
+    assert.match(second.out, /reflection.share: off/);
     assert.equal(readConfig(dir).reflection.share, 'off');
   } finally {
     cleanup(dir);
@@ -196,16 +207,23 @@ test('an interactive upgrade records yes, and a blank answer is no', async () =>
 });
 
 test('an upgrade of a project that recorded on or off never asks', async () => {
-  const dir = tempProject();
-  try {
-    assert.equal((await idefactory(dir, ['init'])).code, 0);
-    const asked = asker(['n']);
-    const result = await idefactory(dir, ['upgrade'], {}, { isTTY: true, ask: asked.ask });
-    assert.equal(result.code, 0, result.err);
-    assert.deepEqual(asked.questions, []);
-    assert.equal(readConfig(dir).reflection.share, 'on');
-    assert.doesNotMatch(result.out, /Sample report body/);
-  } finally {
-    cleanup(dir);
+  for (const value of ['on', 'off']) {
+    const dir = tempProject();
+    try {
+      assert.equal((await idefactory(dir, ['init'])).code, 0);
+      const config = readConfig(dir);
+      config.reflection.share = value;
+      fs.writeFileSync(configFile(dir), `${JSON.stringify(config, null, 2)}\n`);
+      const before = fs.readFileSync(configFile(dir), 'utf8');
+      const asked = asker(['n']);
+      const result = await idefactory(dir, ['upgrade'], {}, { isTTY: true, ask: asked.ask });
+      assert.equal(result.code, 0, result.err);
+      assert.deepEqual(asked.questions, []);
+      assert.equal(fs.readFileSync(configFile(dir), 'utf8'), before);
+      assert.match(result.out, new RegExp(`reflection\\.share: ${value}`));
+      assert.match(result.out, new RegExp(`Reflection sharing is ${value} for this project`));
+    } finally {
+      cleanup(dir);
+    }
   }
 });
