@@ -226,7 +226,10 @@ async function dispatchCommand(cmd, ctx) {
       }
       for (const line of describeSelection(effective, selection, existed)) out(line);
       for (const line of formatReport(sync.report)) out(line);
-      if (reflection) for (const line of shareNoticeLines(reflection.share)) out(line);
+      if (!dryRun) {
+        const share = reflection?.share ?? readShareSetting(project);
+        for (const line of shareNoticeLines(share)) out(line);
+      }
       if (!dryRun) reportSetupGaps(project, out);
       return sync.report.exitCode;
     }

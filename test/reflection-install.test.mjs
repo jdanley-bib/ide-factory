@@ -121,7 +121,8 @@ test('init leaves an existing config.json byte for byte unchanged and does not a
       const result = await idefactory(dir, args, {}, { isTTY: true, ask: asked.ask });
       assert.equal(result.code, 0, result.err);
       assert.equal(fs.readFileSync(configFile(dir), 'utf8'), before, args.join(' '));
-      assert.doesNotMatch(result.out, /Sample report body/);
+      assert.match(result.out, /Reflection sharing is undecided for this project/);
+      assert.match(result.out, /Sample report body:/);
     }
     assert.deepEqual(asked.questions, []);
   } finally {
