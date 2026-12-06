@@ -1,7 +1,7 @@
 # reflection-sharing Specification
 
 ## Purpose
-Lets a project share anonymous friction reports with the ide-factory maintainers as GitHub issues, on by default for new installs and under explicit consent for existing ones, with a body that cannot carry project data.
+Lets a project share anonymous friction reports with the ide-factory maintainers as GitHub issues, with sharing left undecided for new installs until a person chooses and a body that cannot carry project data.
 
 ## Requirements
 
