@@ -756,7 +756,7 @@ test('upgrade --replace .factory/governance.md replaces custom content and keeps
     seedCustomGovernance(dir, custom);
     const result = await idefactory(dir, ['upgrade', '--replace', GOVERNANCE]);
     assert.equal(result.code, 0, result.err + result.out);
-    assert.equal(read(dir, GOVERNANCE), shippedGovernance());
+    assert.equal(read(dir, GOVERNANCE), shippedGovernance().replace(/\r\n/g, '\n'));
     const runDir = runDirOf(result.out);
     assert.equal(read(dir, `${runDir}/backups/${GOVERNANCE}`), custom);
     assert.equal(readManifest(dir).files[GOVERNANCE].digest, digest(shippedGovernance()));

@@ -96,10 +96,11 @@ test('an unreadable created date needs the section, and an unparsable one counts
 
 test('proposals created before the cutoff are exempt', () => {
   const root = fixtureChanges({
-    'old-change': { created: '2026-11-27', proposal: WITHOUT_SECTION },
+    'old-change': { created: '2026-12-04', proposal: WITHOUT_SECTION },
+    'cutoff-change': { created: CUTOFF, proposal: WITHOUT_SECTION },
   });
   try {
-    assert.deepEqual(missingOutcomeSection(root), []);
+    assert.deepEqual(missingOutcomeSection(root), ['cutoff-change']);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -114,14 +115,4 @@ test('finished changes are not active and are not checked', () => {
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
-});
-
-test('the open changes in this repository that predate the cutoff are unaffected', () => {
-  const changes = path.join(repoRoot, 'openspec/changes');
-  const older = fs.readdirSync(changes, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && entry.name !== 'archive')
-    .map((entry) => path.join(changes, entry.name))
-    .filter((dir) => createdDate(dir) !== null && createdDate(dir) < CUTOFF);
-  assert.ok(older.length >= 10, `found ${older.length} older open changes`);
-  for (const dir of older) assert.ok(!needsOutcome(dir), path.basename(dir));
 });

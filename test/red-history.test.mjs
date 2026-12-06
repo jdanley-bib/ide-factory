@@ -231,7 +231,7 @@ test('a later red satisfies red only when it started after the waiver and the in
   }
 });
 
-test('a second invalidation is refused naming the existing exception and records nothing', async () => {
+test('a second invalidation is refused without changing evidence and records the error', async () => {
   const dir = tempProject();
   try {
     const id = await invalidatedWithLaterRed(dir);
@@ -241,11 +241,18 @@ test('a second invalidation is refused naming the existing exception and records
     assert.notEqual(result.code, 0);
     assert.match(result.err, new RegExp(`already has an exception for unit \\(${exceptionId}\\)`));
     const after = snapshot(dir);
-    for (const key of Object.keys(before)) {
-      if (key.startsWith('.factory/observability') || key === '.factory/ledger.jsonl') continue;
-      assert.equal(after[key], before[key], key);
-    }
-    assert.deepEqual(Object.keys(after).filter((key) => key.startsWith('.factory/exceptions')), Object.keys(before).filter((key) => key.startsWith('.factory/exceptions')));
+    const eventLog = path.join('.factory', 'observability', 'events.jsonl');
+    const ledger = path.join('.factory', 'ledger.jsonl');
+    const evidence = (files) => Object.fromEntries(
+      Object.entries(files).filter(([key]) => key !== eventLog && key !== ledger),
+    );
+    assert.deepEqual(evidence(after), evidence(before));
+    assert.ok(after[eventLog].startsWith(before[eventLog]));
+    const appended = after[eventLog].slice(before[eventLog].length).trim().split('\n').map(JSON.parse);
+    assert.equal(appended.length, 1);
+    assert.equal(appended[0].type, 'command.error');
+    assert.equal(appended[0].command, 'red waive');
+    assert.equal(appended[0].code, 'unclassified');
   } finally {
     cleanup(dir);
   }

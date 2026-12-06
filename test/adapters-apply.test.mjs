@@ -28,6 +28,19 @@ function legacyProject(options = {}) {
   return { dir, old, history: historyOf(old) };
 }
 
+test('fixture rendering converts mixed line endings to the requested format', () => {
+  const dir = tempProject();
+  try {
+    const entries = [{ scope: 'file', path: 'fixture.md', content: 'one\r\ntwo\n' }];
+    writeRendering(dir, entries, { crlf: true });
+    assert.equal(fs.readFileSync(path.join(dir, 'fixture.md'), 'utf8'), 'one\r\ntwo\r\n');
+    writeRendering(dir, entries);
+    assert.equal(fs.readFileSync(path.join(dir, 'fixture.md'), 'utf8'), 'one\ntwo\n');
+  } finally {
+    cleanup(dir);
+  }
+});
+
 test('applyPlan writes created and updated files through a temporary file and a rename', () => {
   const { dir, history } = legacyProject();
   const templates = changedTemplates();
