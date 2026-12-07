@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { BlockedError } from './blocked-error.mjs';
+import { BlockedError, ClassifiedError } from './blocked-error.mjs';
 import { appendControlEvent } from './event-log.mjs';
 import { readText, writeText } from './layout.mjs';
 import {
@@ -109,19 +109,19 @@ export function assertPlanOperation(operation) {
   const tool = operation?.tool;
   const action = operation?.arguments?.action;
   const actions = ALLOWED_OPERATIONS[tool];
-  if (!actions) throw new Error(`MCP plan may not call ${tool}`);
-  if (!actions.includes(action)) throw new Error(`MCP plan may not call ${tool} with action ${action}`);
+  if (!actions) throw new ClassifiedError('unsafe-plan', `MCP plan may not call ${tool}`);
+  if (!actions.includes(action)) throw new ClassifiedError('unsafe-plan', `MCP plan may not call ${tool} with action ${action}`);
   if (tool === 'repo_pull_request_write') {
     for (const name of FORBIDDEN_PULL_REQUEST_ARGUMENTS) {
       if (Object.prototype.hasOwnProperty.call(operation.arguments, name)) {
-        throw new Error(`MCP pull request plan may not set ${name}`);
+        throw new ClassifiedError('unsafe-plan', `MCP pull request plan may not set ${name}`);
       }
     }
     if (action === 'update') {
       const extra = Object.keys(operation.arguments).filter((name) => ![
         'action', 'orgName', 'project', 'repositoryId', 'pullRequestId', 'description',
       ].includes(name));
-      if (extra.length) throw new Error(`MCP pull request update may only change the description, not ${extra.join(', ')}`);
+      if (extra.length) throw new ClassifiedError('unsafe-plan', `MCP pull request update may only change the description, not ${extra.join(', ')}`);
     }
   }
 }
@@ -157,12 +157,12 @@ export function createPlan(project, { kind, change, operations, effects }) {
 }
 
 export function readPlan(project, id) {
-  if (!PLAN_ID.test(String(id || ''))) throw new Error('Usage: idefactory mcp ack <planId> [--result <json> | --result-file <path>]');
+  if (!PLAN_ID.test(String(id || ''))) throw new ClassifiedError('invalid-usage', 'Usage: idefactory mcp ack <planId> [--result <json> | --result-file <path>]');
   const file = planFile(project, id);
-  if (!fs.existsSync(file)) throw new Error(`No pending plan ${id}`);
+  if (!fs.existsSync(file)) throw new ClassifiedError('plan-not-found', `No pending plan ${id}`);
   const plan = JSON.parse(readText(file));
   if (plan.id !== id || `plan-${planDigest(plan)}` !== id) {
-    throw new Error(`Plan ${id} was modified after it was created`);
+    throw new ClassifiedError('plan-modified', `Plan ${id} was modified after it was created`);
   }
   for (const operation of plan.operations) assertPlanOperation(operation);
   return plan;
@@ -210,13 +210,13 @@ export function ackPlan(project, id, result = {}) {
   const unresolved = unresolvedOperations(readProgress(project, id));
   if (unresolved.length) {
     const list = unresolved.map((row) => `operation ${row.operation} (${row.outcome})`).join(', ');
-    throw new Error(`Plan ${id} has an unresolved ${list}. Record a decision with idefactory mcp record, or escalate. Nothing was recorded.`);
+    throw new ClassifiedError('plan-decision-required', `Plan ${id} has an unresolved ${list}. Record a decision with idefactory mcp record, or escalate. Nothing was recorded.`);
   }
   const writes = plan.effects.writes.map((entry) => ({ path: entry.path, json: structuredClone(entry.json) }));
   for (const bind of plan.effects.bind || []) {
     const value = positiveInteger(result?.[bind.result]);
     if (value === null) {
-      throw new Error(`Plan ${id} needs result.${bind.result} (a positive integer from the create operation). Nothing was recorded.`);
+      throw new ClassifiedError('invalid-usage', `Plan ${id} needs result.${bind.result} (a positive integer from the create operation). Nothing was recorded.`);
     }
     setPointer(writes[bind.write].json, bind.pointer, value);
     if (bind.urlPointer && bind.urlTemplate) {
@@ -226,7 +226,7 @@ export function ackPlan(project, id, result = {}) {
   for (const entry of writes) {
     const target = path.resolve(project, entry.path);
     if (!target.startsWith(path.resolve(project, '.factory') + path.sep)) {
-      throw new Error(`Plan ${id} writes outside .factory/`);
+      throw new ClassifiedError('unsafe-plan', `Plan ${id} writes outside .factory/`);
     }
     writeText(target, `${JSON.stringify(entry.json, null, 2)}\n`);
   }
@@ -264,14 +264,14 @@ export function recordOperation(project, id, input) {
   const plan = readPlan(project, id);
   const number = Number(input.operation);
   if (!Number.isInteger(number) || number < 1 || number > plan.operations.length) {
-    throw new Error(`--operation must be between 1 and ${plan.operations.length} for ${id}`);
+    throw new ClassifiedError('invalid-usage', `--operation must be between 1 and ${plan.operations.length} for ${id}`);
   }
   const check = (name, value, allowed, required) => {
     if (value === undefined) {
-      if (required) throw new Error(`--${name} is required (${allowed.join('|')})`);
+      if (required) throw new ClassifiedError('invalid-usage', `--${name} is required (${allowed.join('|')})`);
       return;
     }
-    if (!allowed.includes(value)) throw new Error(`--${name} must be one of ${allowed.join('|')}, not ${value}`);
+    if (!allowed.includes(value)) throw new ClassifiedError('invalid-usage', `--${name} must be one of ${allowed.join('|')}, not ${value}`);
   };
   check('outcome', input.outcome, OUTCOMES, true);
   check('decision', input.decision, DECISIONS, true);
@@ -292,7 +292,7 @@ export function recordOperation(project, id, input) {
     if (problem.code) {
       throw new BlockedError(problem.message, problem.code, { change: plan.change, planId: id, operation: number });
     }
-    throw new Error(problem.message);
+    throw new ClassifiedError('plan-decision-invalid', problem.message);
   }
 
   const time = new Date().toISOString();

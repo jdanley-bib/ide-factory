@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { after, test } from 'node:test';
 import { getAttempt } from '../src/lib/attempt.mjs';
-import { blockedReportForError, recordStop } from '../src/lib/blocked-states.mjs';
+import { buildBlockedReport, recordStop } from '../src/lib/blocked-states.mjs';
 import { readControlEvents } from '../src/lib/event-log.mjs';
 import { cleanup, idefactory } from './helpers.mjs';
 import {
@@ -102,6 +102,13 @@ test('issue 58 end to end: a mangled rejection is classified, preflighted, retri
   assert.equal(evidenceRecords(dir, attemptId), recordsBefore);
   const [stop] = stopEvents(dir).filter((event) => event.invariant === CODE);
   assert.ok(stop);
+  const repeated = await transition(dir, attemptId, 'rejected', ['--evidence', MANGLED]);
+  assert.equal(repeated.doc.blocked.invariant.code, CODE);
+  assert.deepEqual(stopEvents(dir).filter((event) => event.invariant === CODE), [stop]);
+  const failures = readControlEvents(dir).filter((event) => event.type === 'command.error');
+  assert.deepEqual(failures.slice(-2).map((event) => event.code), [CODE, CODE]);
+  assert.equal(JSON.stringify(failures).includes(MANGLED), false);
+  assert.equal(fs.readFileSync(path.join(dir, '.factory', 'blocked', 'demo--1.1.json'), 'utf8').includes(MANGLED), false);
 
   const file = evidenceFile(REJECT);
   const checked = await preflight(dir, attemptId, 'rejected', ['--evidence-file', file]);
@@ -123,7 +130,7 @@ test('a stop recorded as unclassified by an earlier version recovers through the
   const { dir, attemptId } = await reviewReady();
   const before = attemptBytes(dir, attemptId);
   const scope = { change: 'demo', task: '1.1', attemptId, attemptState: 'awaiting-review' };
-  const old = blockedReportForError(dir, new Error('Invalid --evidence JSON: Expected property name. Pass the JSON with --evidence-file <path> to avoid shell quoting.'), scope);
+  const old = buildBlockedReport(dir, { code: 'unclassified', message: 'A historical unclassified failure.', ...scope });
   assert.equal(old.invariant.code, 'unclassified');
   recordStop(dir, old);
   assert.equal(stopEvents(dir).at(-1).invariant, 'unclassified');
@@ -136,7 +143,7 @@ test('a stop recorded as unclassified by an earlier version recovers through the
   assert.equal(good.code, 0);
   assert.equal(good.doc.ok, true);
   assert.equal(attemptBytes(dir, attemptId), before);
-  assert.equal(readControlEvents(dir).filter((event) => event.type === 'command.error').length, 0);
+  assert.equal(readControlEvents(dir).filter((event) => event.type === 'command.error').at(-1).code, CODE);
 });
 
 test('a verdict recorded by another identity between the refusal and the retry stops the retry', async () => {
@@ -248,7 +255,7 @@ test('a stale check at the review handoff is still refused as evidence-stale', a
   assert.equal(getAttempt(dir, attemptId).state, 'verifying');
 });
 
-test('a security-sensitive item still needs its security verdict, and the identity rule stays plain', async () => {
+test('a security-sensitive item still needs its security verdict and an independent identity', async () => {
   const { dir, attemptId } = await reviewReady({ checks: ['unit', 'threat-review'], stopAt: 'security-checking' });
   const clear = { securityReviewerId: 'security-1', verdict: 'ACCEPT', notes: 'no findings' };
   const withoutVerdict = { securityReviewerId: clear.securityReviewerId, notes: clear.notes };
@@ -259,7 +266,7 @@ test('a security-sensitive item still needs its security verdict, and the identi
 
   const same = await refusedUnchanged(dir, attemptId, 'awaiting-review', ['--evidence-file', evidenceFile({ ...clear, securityReviewerId: 'engineer-1' })]);
   assert.match(same.doc.message, /securityReviewerId must differ from implementerId/);
-  assert.equal(same.doc.blocked.invariant.code, 'unclassified');
+  assert.equal(same.doc.blocked.invariant.code, 'identity-conflict');
   assert.equal(getAttempt(dir, attemptId).state, 'security-checking');
 });
 

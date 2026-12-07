@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -77,7 +78,7 @@ export function resolveToolIds(values) {
     if (!out.includes(tool.id)) out.push(tool.id);
   }
   if (unknown.length) {
-    throw new Error(`unknown tool id: ${unknown.join(', ')}. Valid ids: ${TOOL_IDS.join(', ')} (cursor is an alias of grok-build).`);
+    throw new ClassifiedError('invalid-usage', `unknown tool id: ${unknown.join(', ')}. Valid ids: ${TOOL_IDS.join(', ')} (cursor is an alias of grok-build).`);
   }
   return out;
 }
@@ -207,6 +208,6 @@ export function recordSelectionIfAbsent(project, ids) {
 /** Replace the recorded selection. */
 export function setRecordedSelection(project, ids) {
   const config = readConfigObject(project);
-  if (!config) throw new Error('No .factory/config.json. Run idefactory init first.');
+  if (!config) throw new ClassifiedError('factory-not-initialized', 'No .factory/config.json. Run idefactory init first.');
   writeConfigObject(project, { ...config, tools: ids });
 }

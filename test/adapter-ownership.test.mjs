@@ -226,6 +226,7 @@ test('--json prints one document with a status and a digest for each generated p
     assert.equal(doc.dryRun, false);
     assert.equal(doc.summary.preserved, 1);
     assert.equal(doc.exitCode, 3);
+    assert.equal(doc.blocked.invariant.code, 'adapter-conflicts');
     assert.ok(doc.files.length > 50);
     for (const file of doc.files) {
       assert.equal(typeof file.path, 'string');

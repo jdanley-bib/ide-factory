@@ -105,7 +105,7 @@ test('other refusals keep their handling', async () => {
   const illegal = await transition(ctx.dir, ctx.attemptId, 'verifying', ['--evidence', '{}']);
   assert.equal(illegal.code, 1);
   assert.match(illegal.doc.message, /Illegal transition awaiting-review/);
-  assert.equal(illegal.doc.blocked.invariant.code, 'unclassified');
+  assert.equal(illegal.doc.blocked.invariant.code, 'illegal-transition');
 });
 
 test('the retry class and options of the new row', () => {

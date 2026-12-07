@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import { spawnSync } from 'node:child_process';
 import { assertNoTokenOnArgv, azureChildEnv, resolveToolInvocation } from './azure-cli.mjs';
 
@@ -21,7 +22,7 @@ const FORBIDDEN_FORGE_ARGV = [
 export function assertSafeForgeArgv(argv) {
   const joined = argv.join(' ');
   for (const { pattern, message } of FORBIDDEN_FORGE_ARGV) {
-    if (pattern.test(joined)) throw new Error(message);
+    if (pattern.test(joined)) throw new ClassifiedError('unsafe-forge-operation', message);
   }
 }
 
@@ -167,7 +168,7 @@ export function azurePullRequestUrl(forge, number) {
  */
 export function resolveForgeInvocation(env, fullArgv) {
   if (!Array.isArray(fullArgv) || fullArgv.length === 0 || !FORGE_BINARIES.has(fullArgv[0])) {
-    throw new Error('forge argv must be built by the forge argv helpers');
+    throw new ClassifiedError('unexpected-failure', 'forge argv must be built by the forge argv helpers');
   }
   return resolveToolInvocation(env?.IDEFACTORY_FORGE, fullArgv[0], fullArgv.slice(1));
 }

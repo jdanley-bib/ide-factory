@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import { spawnSync } from 'node:child_process';
 
 export const CHECKPOINT_TRIGGERS = new Set(['request', 'pause']);
@@ -44,7 +45,7 @@ export function buildCheckpoint(project, session, {
   agentSteps = session.agentSteps,
   now = new Date(),
 } = {}) {
-  if (!CHECKPOINT_TRIGGERS.has(trigger)) throw new Error(`unknown checkpoint trigger: ${trigger}`);
+  if (!CHECKPOINT_TRIGGERS.has(trigger)) throw new ClassifiedError('unexpected-failure', `unknown checkpoint trigger: ${trigger}`);
   const copy = copyFingerprint(fingerprint);
   const branch = gitOutput(project, ['rev-parse', '--abbrev-ref', 'HEAD']);
   const commit = gitOutput(project, ['rev-parse', 'HEAD']);

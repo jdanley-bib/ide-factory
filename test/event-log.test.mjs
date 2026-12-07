@@ -165,8 +165,74 @@ test('a plain failure of a mutating command appends command.error without its te
     assert.equal(rows.length, 1, JSON.stringify(rows));
     assert.deepEqual(Object.keys(rows[0]).sort(), ['code', 'command', 'time', 'type']);
     assert.equal(rows[0].command, 'attempt transition');
-    assert.equal(rows[0].code, 'unclassified');
+    assert.equal(rows[0].code, 'attempt-not-found');
     assert.equal(fs.readFileSync(path.join(dir, '.factory/observability/events.jsonl'), 'utf8').includes(failed.err.trim()), false);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('read-only failures append one classified event without storing supplied text', async () => {
+  const dir = tempProject();
+  try {
+    assert.equal((await idefactory(dir, ['init'])).code, 0);
+    const secret = 'PRIVATE_INPUT_123';
+    const before = events(dir).length;
+    const result = await idefactory(dir, ['attempt', 'preflight', 'missing', 'accepted', '--evidence', secret, '--json']);
+    const report = JSON.parse(result.out);
+    assert.equal(result.code, 1);
+    const added = events(dir).slice(before);
+    assert.equal(added.length, 1);
+    assert.equal(added[0].type, 'command.error');
+    assert.equal(added[0].code, report.report.invariant.code);
+    assert.equal(added[0].command, 'attempt preflight');
+    assert.doesNotMatch(JSON.stringify(added), new RegExp(secret));
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('unknown commands do not persist input as the command name', async () => {
+  const dir = tempProject();
+  try {
+    assert.equal((await idefactory(dir, ['init'])).code, 0);
+    const secret = 'PRIVATE_COMMAND_123';
+    const result = await idefactory(dir, [secret, '--json']);
+    assert.equal(result.code, 1);
+    const row = events(dir).at(-1);
+    assert.equal(row.command, 'unknown');
+    assert.equal(row.code, JSON.parse(result.out).blocked.invariant.code);
+    assert.doesNotMatch(JSON.stringify(row), new RegExp(secret));
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('an audit append failure warns without masking the original failure', async () => {
+  const dir = tempProject();
+  try {
+    assert.equal((await idefactory(dir, ['init'])).code, 0);
+    const file = path.join(dir, '.factory/observability/events.jsonl');
+    if (fs.existsSync(file)) fs.rmSync(file);
+    fs.mkdirSync(file, { recursive: true });
+    const result = await idefactory(dir, ['help', 'not-a-command', '--json']);
+    assert.equal(result.code, 1);
+    const doc = JSON.parse(result.out);
+    assert.match(doc.message, /Unknown help topic/);
+    assert.match(doc.message, /event-log warning/);
+    assert.equal(doc.blocked.invariant.code, 'invalid-usage');
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('failed help outside an initialized project creates no factory state', async () => {
+  const dir = tempProject();
+  try {
+    const result = await idefactory(dir, ['help', 'not-a-command', '--json']);
+    assert.equal(result.code, 1);
+    assert.equal(JSON.parse(result.out).blocked.invariant.code, 'invalid-usage');
+    assert.equal(fs.existsSync(path.join(dir, '.factory')), false);
   } finally {
     cleanup(dir);
   }

@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import { getAttempt } from './attempt.mjs';
 import { getWorkItem } from './work.mjs';
 import { checkStates, readCheckRegistry, redKindsFor, requiredChecksFor } from './required-checks.mjs';
@@ -16,7 +17,7 @@ export function redStates(project, attempt, item) {
  */
 export function verifyStatus(project, attemptId) {
   const attempt = getAttempt(project, attemptId);
-  if (!attempt) throw new Error(`Unknown attempt: ${attemptId}`);
+  if (!attempt) throw new ClassifiedError('attempt-not-found', `Unknown attempt: ${attemptId}`);
   const item = getWorkItem(project, attempt.change, attempt.taskId);
   const required = requiredChecksFor(project, item);
   const checks = checkStates(attempt, required, {

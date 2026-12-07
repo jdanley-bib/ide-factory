@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -55,10 +56,10 @@ export function allowlistedTargetPaths(identity) {
   const change = identity?.change;
   const attemptId = identity?.attemptId;
   if (typeof change !== 'string' || change.length === 0) {
-    throw new Error('allowlisted targets require change');
+    throw new ClassifiedError('unexpected-failure', 'allowlisted targets require change');
   }
   if (typeof attemptId !== 'string' || attemptId.length === 0) {
-    throw new Error('allowlisted targets require attemptId');
+    throw new ClassifiedError('unexpected-failure', 'allowlisted targets require attemptId');
   }
   return [
     `openspec/changes/${change}/tasks.md`,
@@ -90,7 +91,7 @@ export function contentDigest(bytes) {
  */
 export function planDigest(journal) {
   if (!journal || typeof journal !== 'object' || Array.isArray(journal)) {
-    throw new Error('journal plan must be an object');
+    throw new ClassifiedError('finalization-state-invalid', 'journal plan must be an object');
   }
   const targets = Array.isArray(journal.targets)
     ? journal.targets.map((target) => ({
@@ -139,17 +140,17 @@ export function planDigest(journal) {
  */
 export function validateFinalizationJournal(journal, options = {}) {
   if (!journal || typeof journal !== 'object' || Array.isArray(journal)) {
-    throw new Error('finalization journal must be an object');
+    throw new ClassifiedError('finalization-state-invalid', 'finalization journal must be an object');
   }
 
   for (const field of REQUIRED_FIELDS) {
     if (journal[field] === undefined || journal[field] === null || journal[field] === '') {
-      throw new Error(`finalization journal missing required field: ${field}`);
+      throw new ClassifiedError('finalization-state-invalid', `finalization journal missing required field: ${field}`);
     }
   }
 
   if (journal.schemaVersion !== SUPPORTED_SCHEMA_VERSION) {
-    throw new Error(`unsupported finalization journal schema version: ${journal.schemaVersion}`);
+    throw new ClassifiedError('finalization-state-invalid', `unsupported finalization journal schema version: ${journal.schemaVersion}`);
   }
 
   requireNonEmptyString(journal, 'change');
@@ -161,7 +162,7 @@ export function validateFinalizationJournal(journal, options = {}) {
   requireNonEmptyString(journal, 'planDigest');
 
   if (!ALLOWED_PHASES.has(journal.phase)) {
-    throw new Error('finalization journal phase must be "prepared" or "ready-to-commit"');
+    throw new ClassifiedError('finalization-state-invalid', 'finalization journal phase must be "prepared" or "ready-to-commit"');
   }
 
   assertIdentityMatch(journal, options);
@@ -170,11 +171,11 @@ export function validateFinalizationJournal(journal, options = {}) {
     && options.sourceRevision.length > 0
     && journal.sourceRevision !== options.sourceRevision
   ) {
-    throw new Error('finalization journal source revision mismatch');
+    throw new ClassifiedError('finalization-state-invalid', 'finalization journal source revision mismatch');
   }
 
   if (!Array.isArray(journal.targets) || journal.targets.length === 0) {
-    throw new Error('finalization journal requires ordered targets');
+    throw new ClassifiedError('finalization-state-invalid', 'finalization journal requires ordered targets');
   }
 
   const expectedPaths = allowlistedTargetPaths({
@@ -183,7 +184,7 @@ export function validateFinalizationJournal(journal, options = {}) {
     attemptId: journal.attemptId,
   });
   if (journal.targets.length !== expectedPaths.length) {
-    throw new Error('finalization journal targets must match the allowlisted ordered set');
+    throw new ClassifiedError('finalization-state-invalid', 'finalization journal targets must match the allowlisted ordered set');
   }
 
   const projectRoot = typeof options.projectRoot === 'string' && options.projectRoot.length > 0
@@ -208,7 +209,7 @@ export function validateFinalizationJournal(journal, options = {}) {
     commit,
   });
   if (journal.planDigest !== expectedPlanDigest) {
-    throw new Error('finalization journal plan digest mismatch');
+    throw new ClassifiedError('finalization-state-invalid', 'finalization journal plan digest mismatch');
   }
 
   return {
@@ -260,7 +261,7 @@ export function validateFinalizationJournal(journal, options = {}) {
  */
 export function buildFinalizationPlan(project, options = {}) {
   if (!project || typeof project !== 'string') {
-    throw new Error('project is required to build a finalization plan');
+    throw new ClassifiedError('unexpected-failure', 'project is required to build a finalization plan');
   }
   const change = requireOptionString(options, 'change');
   const taskId = requireOptionString(options, 'taskId');
@@ -299,10 +300,10 @@ export function buildFinalizationPlan(project, options = {}) {
   try {
     attempt = JSON.parse(attemptBefore);
   } catch (err) {
-    throw new Error(`finalization plan attempt JSON is corrupt: ${err.message}`);
+    throw new ClassifiedError('finalization-state-invalid', `finalization plan attempt JSON is corrupt: ${err.message}`);
   }
   if (!attempt || typeof attempt !== 'object' || Array.isArray(attempt)) {
-    throw new Error('finalization plan attempt must be an object');
+    throw new ClassifiedError('finalization-state-invalid', 'finalization plan attempt must be an object');
   }
   const attemptAfterObj = {
     ...attempt,
@@ -324,10 +325,10 @@ export function buildFinalizationPlan(project, options = {}) {
   try {
     index = JSON.parse(indexBefore);
   } catch (err) {
-    throw new Error(`finalization plan work index JSON is corrupt: ${err.message}`);
+    throw new ClassifiedError('finalization-state-invalid', `finalization plan work index JSON is corrupt: ${err.message}`);
   }
   if (!index || typeof index !== 'object' || Array.isArray(index)) {
-    throw new Error('finalization plan work index must be an object');
+    throw new ClassifiedError('finalization-state-invalid', 'finalization plan work index must be an object');
   }
   const items = Array.isArray(index.items) ? index.items.map((entry) => {
     if (entry && entry.change === change && entry.id === taskId) {
@@ -350,10 +351,10 @@ export function buildFinalizationPlan(project, options = {}) {
   try {
     item = JSON.parse(itemBefore);
   } catch (err) {
-    throw new Error(`finalization plan work item JSON is corrupt: ${err.message}`);
+    throw new ClassifiedError('finalization-state-invalid', `finalization plan work item JSON is corrupt: ${err.message}`);
   }
   if (!item || typeof item !== 'object' || Array.isArray(item)) {
-    throw new Error('finalization plan work item must be an object');
+    throw new ClassifiedError('finalization-state-invalid', 'finalization plan work item must be an object');
   }
   const itemAfter = `${JSON.stringify({
     ...item,
@@ -464,16 +465,16 @@ export function buildFinalizationPlan(project, options = {}) {
  */
 export function compareAndApplyTarget(project, target) {
   if (!project || typeof project !== 'string') {
-    throw new Error('project is required to compare-and-apply a finalization target');
+    throw new ClassifiedError('unexpected-failure', 'project is required to compare-and-apply a finalization target');
   }
   if (!target || typeof target !== 'object' || Array.isArray(target)) {
-    throw new Error('finalization target must be an object');
+    throw new ClassifiedError('finalization-state-invalid', 'finalization target must be an object');
   }
   requireNonEmptyString(target, 'path');
   requireNonEmptyString(target, 'beforeDigest');
   requireNonEmptyString(target, 'afterDigest');
   if (typeof target.afterBytes !== 'string') {
-    throw new Error('finalization target afterBytes must be a string');
+    throw new ClassifiedError('finalization-state-invalid', 'finalization target afterBytes must be a string');
   }
   assertSafeRelativePath(target.path, path.resolve(project));
 
@@ -486,12 +487,12 @@ export function compareAndApplyTarget(project, target) {
   }
   if (currentDigest === target.beforeDigest) {
     if (contentDigest(target.afterBytes) !== target.afterDigest) {
-      throw new Error('finalization target afterDigest does not match afterBytes');
+      throw new ClassifiedError('finalization-state-invalid', 'finalization target afterDigest does not match afterBytes');
     }
     atomicWriteText(absolute, target.afterBytes);
     return { action: 'applied', path: normalizeRelPath(target.path) };
   }
-  throw new Error(
+  throw new ClassifiedError('finalization-conflict',
     `finalization recovery conflict for ${normalizeRelPath(target.path)}: `
     + `current digest matches neither before nor after`,
   );
@@ -507,7 +508,7 @@ export function compareAndApplyTarget(project, target) {
  */
 export function replayFinalizationTargets(project, targets) {
   if (!Array.isArray(targets)) {
-    throw new Error('finalization replay requires an ordered targets array');
+    throw new ClassifiedError('finalization-state-invalid', 'finalization replay requires an ordered targets array');
   }
   const results = [];
   for (const target of targets) {
@@ -542,7 +543,7 @@ export function replayFinalizationTargets(project, targets) {
  */
 export function runJournaledFinalization(project, options = {}) {
   if (!project || typeof project !== 'string') {
-    throw new Error('project is required to run journaled finalization');
+    throw new ClassifiedError('unexpected-failure', 'project is required to run journaled finalization');
   }
   const change = requireOptionString(options, 'change');
   const taskId = requireOptionString(options, 'taskId');
@@ -582,10 +583,10 @@ export function runJournaledFinalization(project, options = {}) {
     });
 
   if (!Array.isArray(plan.targets) || plan.targets.length !== TARGET_BOUNDARY_NAMES.length) {
-    throw new Error('journaled finalization plan targets must match allowlisted boundaries');
+    throw new ClassifiedError('finalization-state-invalid', 'journaled finalization plan targets must match allowlisted boundaries');
   }
   if (!plan.commit || typeof plan.commit !== 'object') {
-    throw new Error('journaled finalization plan requires a commit target');
+    throw new ClassifiedError('finalization-state-invalid', 'journaled finalization plan requires a commit target');
   }
 
   createFinalizationJournal(project, plan.journal, {
@@ -634,7 +635,7 @@ export function runJournaledFinalization(project, options = {}) {
  */
 export function recoverFinalization(project, options = {}) {
   if (!project || typeof project !== 'string') {
-    throw new Error('project is required to recover finalization');
+    throw new ClassifiedError('unexpected-failure', 'project is required to recover finalization');
   }
   const change = requireOptionString(options, 'change');
   const taskId = requireOptionString(options, 'taskId');
@@ -656,10 +657,10 @@ export function recoverFinalization(project, options = {}) {
   const item = readJsonObject(project, itemPathRel, 'work item');
 
   if (attempt.change !== change || attempt.taskId !== taskId || attempt.id !== attemptId) {
-    throw new Error('finalization recovery attempt identity mismatch');
+    throw new ClassifiedError('finalization-state-invalid', 'finalization recovery attempt identity mismatch');
   }
   if (item.change !== change || item.id !== taskId) {
-    throw new Error('finalization recovery work item identity mismatch');
+    throw new ClassifiedError('finalization-state-invalid', 'finalization recovery work item identity mismatch');
   }
 
   const targets = Array.isArray(options.targets) && options.targets.length > 0
@@ -670,7 +671,7 @@ export function recoverFinalization(project, options = {}) {
     : resolveCommitTarget(journal);
 
   if (!canResumeFinalization(attempt, item, journal)) {
-    throw new Error(
+    throw new ClassifiedError('finalization-state-invalid',
       `finalization recovery refuses attempt state=${attempt.state} item status=${item.status}`,
     );
   }
@@ -706,7 +707,7 @@ export function recoverFinalization(project, options = {}) {
   const itemAfter = readJsonObject(project, itemPathRel, 'work item');
   const attemptAfter = readJsonObject(project, attemptPathRel, 'attempt');
   if (itemAfter.status !== 'done') {
-    throw new Error('finalization recovery finished without marking the work item done');
+    throw new ClassifiedError('finalization-state-invalid', 'finalization recovery finished without marking the work item done');
   }
 
   return {
@@ -748,7 +749,7 @@ export function canResumeFinalization(attempt, item, journal) {
  */
 export function createFinalizationJournal(project, journal, options = {}) {
   if (!project || typeof project !== 'string') {
-    throw new Error('project is required to create a finalization journal');
+    throw new ClassifiedError('unexpected-failure', 'project is required to create a finalization journal');
   }
   const prepared = {
     ...(journal && typeof journal === 'object' ? journal : {}),
@@ -791,13 +792,13 @@ export function readFinalizationJournal(project, attemptId, options = {}) {
   try {
     bytes = fs.readFileSync(file);
   } catch (err) {
-    throw new Error(`finalization journal unreadable: ${err.message}`);
+    throw new ClassifiedError('finalization-state-invalid', `finalization journal unreadable: ${err.message}`);
   }
   let parsed;
   try {
     parsed = JSON.parse(bytes.toString('utf8'));
   } catch (err) {
-    throw new Error(`finalization journal corrupt JSON: ${err.message}`);
+    throw new ClassifiedError('finalization-state-invalid', `finalization journal corrupt JSON: ${err.message}`);
   }
   return validateFinalizationJournal(parsed, {
     ...options,
@@ -817,25 +818,25 @@ export function finalizationJournalPath(project, attemptId) {
 
 function validateTarget(target, expectedPath, projectRoot, index) {
   if (!target || typeof target !== 'object' || Array.isArray(target)) {
-    throw new Error(`finalization journal target[${index}] must be an object`);
+    throw new ClassifiedError('finalization-state-invalid', `finalization journal target[${index}] must be an object`);
   }
   requireNonEmptyString(target, 'path');
   requireNonEmptyString(target, 'beforeDigest');
   requireNonEmptyString(target, 'afterDigest');
   if (typeof target.afterBytes !== 'string') {
-    throw new Error(`finalization journal target[${index}] afterBytes must be a string`);
+    throw new ClassifiedError('finalization-state-invalid', `finalization journal target[${index}] afterBytes must be a string`);
   }
 
   assertSafeRelativePath(target.path, projectRoot);
   if (normalizeRelPath(target.path) !== normalizeRelPath(expectedPath)) {
-    throw new Error(
+    throw new ClassifiedError('finalization-state-invalid',
       `finalization journal target[${index}] path is not on the allowlist: ${target.path}`,
     );
   }
 
   const afterDigest = contentDigest(target.afterBytes);
   if (target.afterDigest !== afterDigest) {
-    throw new Error(`finalization journal target[${index}] afterDigest does not match afterBytes`);
+    throw new ClassifiedError('finalization-state-invalid', `finalization journal target[${index}] afterDigest does not match afterBytes`);
   }
 
   return {
@@ -848,23 +849,23 @@ function validateTarget(target, expectedPath, projectRoot, index) {
 
 function validateCommitTarget(commit, expectedPath, projectRoot) {
   if (!commit || typeof commit !== 'object' || Array.isArray(commit)) {
-    throw new Error('finalization journal commit must be an object');
+    throw new ClassifiedError('finalization-state-invalid', 'finalization journal commit must be an object');
   }
   requireNonEmptyString(commit, 'path');
   requireNonEmptyString(commit, 'beforeDigest');
   requireNonEmptyString(commit, 'afterDigest');
   if (typeof commit.afterBytes !== 'string') {
-    throw new Error('finalization journal commit afterBytes must be a string');
+    throw new ClassifiedError('finalization-state-invalid', 'finalization journal commit afterBytes must be a string');
   }
   assertSafeRelativePath(commit.path, projectRoot);
   if (normalizeRelPath(commit.path) !== normalizeRelPath(expectedPath)) {
-    throw new Error(
+    throw new ClassifiedError('finalization-state-invalid',
       `finalization journal commit path must be the work-item done target: ${commit.path}`,
     );
   }
   const afterDigest = contentDigest(commit.afterBytes);
   if (commit.afterDigest !== afterDigest) {
-    throw new Error('finalization journal commit afterDigest does not match afterBytes');
+    throw new ClassifiedError('finalization-state-invalid', 'finalization journal commit afterDigest does not match afterBytes');
   }
   return {
     path: normalizeRelPath(expectedPath),
@@ -876,7 +877,7 @@ function validateCommitTarget(commit, expectedPath, projectRoot) {
 
 function resolveCommitTarget(journal) {
   if (!journal?.commit || typeof journal.commit !== 'object') {
-    throw new Error('finalization journal missing durable commit target');
+    throw new ClassifiedError('finalization-state-invalid', 'finalization journal missing durable commit target');
   }
   return {
     path: normalizeRelPath(journal.commit.path),
@@ -888,14 +889,14 @@ function resolveCommitTarget(journal) {
 
 function assertSafeRelativePath(relPath, projectRoot) {
   if (relPath.includes('\0')) {
-    throw new Error('finalization journal target path is invalid');
+    throw new ClassifiedError('finalization-state-invalid', 'finalization journal target path is invalid');
   }
   if (path.isAbsolute(relPath)) {
-    throw new Error(`finalization journal target path rejects absolute paths: ${relPath}`);
+    throw new ClassifiedError('finalization-state-invalid', `finalization journal target path rejects absolute paths: ${relPath}`);
   }
   const segments = relPath.split(/[/\\]/).filter((part) => part.length > 0);
   if (segments.some((part) => part === '..')) {
-    throw new Error(
+    throw new ClassifiedError('finalization-state-invalid',
       `finalization journal target path rejects parent-directory traversal: ${relPath}`,
     );
   }
@@ -909,7 +910,7 @@ function assertSafeRelativePath(relPath, projectRoot) {
       || relative === '..'
       || path.isAbsolute(relative)
     ) {
-      throw new Error(`finalization journal target path is outside the project: ${relPath}`);
+      throw new ClassifiedError('finalization-state-invalid', `finalization journal target path is outside the project: ${relPath}`);
     }
     try {
       if (fs.lstatSync(resolved).isSymbolicLink()) {
@@ -920,7 +921,7 @@ function assertSafeRelativePath(relPath, projectRoot) {
           || realRel === '..'
           || path.isAbsolute(realRel)
         ) {
-          throw new Error(
+          throw new ClassifiedError('finalization-state-invalid',
             `finalization journal target path symlink escapes the project: ${relPath}`,
           );
         }
@@ -936,7 +937,7 @@ function assertIdentityMatch(journal, options) {
   for (const field of ['change', 'taskId', 'attemptId']) {
     const expected = options[field];
     if (typeof expected === 'string' && expected.length > 0 && journal[field] !== expected) {
-      throw new Error(`finalization journal identity mismatch: ${field}`);
+      throw new ClassifiedError('finalization-state-invalid', `finalization journal identity mismatch: ${field}`);
     }
   }
 }
@@ -947,7 +948,7 @@ function normalizeRelPath(relPath) {
 
 function requireNonEmptyString(record, field) {
   if (typeof record[field] !== 'string' || record[field].length === 0) {
-    throw new Error(`finalization journal ${field} must be a non-empty string`);
+    throw new ClassifiedError('finalization-state-invalid', `finalization journal ${field} must be a non-empty string`);
   }
 }
 
@@ -964,7 +965,7 @@ function canonicalJson(value) {
 
 function requireOptionString(options, field) {
   if (typeof options?.[field] !== 'string' || options[field].length === 0) {
-    throw new Error(`finalization plan requires ${field}`);
+    throw new ClassifiedError('finalization-state-invalid', `finalization plan requires ${field}`);
   }
   return options[field];
 }
@@ -973,7 +974,7 @@ function readProjectText(project, relPath, { required }) {
   const absolute = resolveProjectRel(project, relPath);
   if (!fs.existsSync(absolute)) {
     if (required) {
-      throw new Error(`finalization plan missing required target: ${relPath}`);
+      throw new ClassifiedError('finalization-state-invalid', `finalization plan missing required target: ${relPath}`);
     }
     return '';
   }
@@ -992,7 +993,7 @@ function targetFrom(relPath, beforeText, afterText) {
 function withCheckedCheckbox(tasksText, taskId) {
   const pattern = new RegExp(`^(- \\[)[^\\]]*(\\]\\s+${escapeRegExp(taskId)}\\s+)`, 'm');
   if (!pattern.test(tasksText)) {
-    throw new Error(`Checkbox ${taskId} not found in OpenSpec tasks.md`);
+    throw new ClassifiedError('finalization-state-invalid', `Checkbox ${taskId} not found in OpenSpec tasks.md`);
   }
   return tasksText.replace(pattern, '$1x$2');
 }
@@ -1028,16 +1029,16 @@ function readJsonObject(project, relPath, label) {
   try {
     text = fs.readFileSync(absolute, 'utf8');
   } catch (err) {
-    throw new Error(`finalization recovery ${label} unreadable: ${err.message}`);
+    throw new ClassifiedError('finalization-state-invalid', `finalization recovery ${label} unreadable: ${err.message}`);
   }
   let parsed;
   try {
     parsed = JSON.parse(text);
   } catch (err) {
-    throw new Error(`finalization recovery ${label} corrupt JSON: ${err.message}`);
+    throw new ClassifiedError('finalization-state-invalid', `finalization recovery ${label} corrupt JSON: ${err.message}`);
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new Error(`finalization recovery ${label} must be an object`);
+    throw new ClassifiedError('finalization-state-invalid', `finalization recovery ${label} must be an object`);
   }
   return parsed;
 }

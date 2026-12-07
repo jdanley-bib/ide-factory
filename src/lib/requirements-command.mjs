@@ -1,10 +1,11 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import { getWorkItem } from './work.mjs';
 import { describeProblems, resolveRequirements } from './required-checks.mjs';
 
 /** Read-only requirement set for one work item. */
 export function requirementsDocument(project, change, taskId) {
   const item = getWorkItem(project, change, taskId);
-  if (!item) throw new Error(`Work item not found: ${change}/${taskId}`);
+  if (!item) throw new ClassifiedError('work-item-not-found', `Work item not found: ${change}/${taskId}`);
   return resolveRequirements(project, item);
 }
 

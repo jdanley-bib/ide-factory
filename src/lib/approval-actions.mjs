@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 /**
  * The one table of approvable actions. Approve, authorize, validation, help, and the governance
  * text read it, so none of them can list a different set.
@@ -76,7 +77,7 @@ export function unknownActionMessage(value) {
 
 export function assertTarget(value) {
   if (typeof value !== 'string' || !TARGET_FORMAT.test(value)) {
-    throw new Error('--target must be 1 to 128 characters from letters, digits, ".", "_", ":", "/", and "-", starting with a letter or digit');
+    throw new ClassifiedError('invalid-usage', '--target must be 1 to 128 characters from letters, digits, ".", "_", ":", "/", and "-", starting with a letter or digit');
   }
   return value;
 }

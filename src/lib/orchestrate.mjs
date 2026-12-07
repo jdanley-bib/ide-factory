@@ -1,6 +1,6 @@
 import { standingDecisionsText } from './standing-decisions.mjs';
-import { haltError } from './blocked-error.mjs';
-import { blockedReportForStop, focusItem, recordStop, resolveClearedRecords, resolveOpenForChange, resolveSetupStop } from './blocked-states.mjs';
+import { haltError, ClassifiedError } from './blocked-error.mjs';
+import { blockedReportForStop, buildBlockedReport, focusItem, recordStop, resolveClearedRecords, resolveOpenForChange, resolveSetupStop } from './blocked-states.mjs';
 import { setupStopGaps, setupStopMessage } from './setup.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -66,6 +66,10 @@ export function runFactory(project, env, options = {}) {
   } else if (result.stopReason === 'all-done') {
     resolveOpenForChange(project, options.change, 'work-completed');
   }
+  if (result.code !== EXIT_OK) {
+    const specific = result.failureCode || (['invalid-budget', 'host-usage-unavailable'].includes(result.stopReason) ? result.stopReason : null);
+    if (specific) result.failureReport = buildBlockedReport(project, { ...scope, code: specific, stopReason: result.stopReason });
+  }
   return result;
 }
 
@@ -86,8 +90,8 @@ function runFactoryCore(project, env, {
   if (halted(project)) {
     throw haltError();
   }
-  if (!change) throw new Error('Usage: idefactory run --change <name>');
-  if (resume && newRun) throw new Error('run --resume and --new-run cannot be combined');
+  if (!change) throw new ClassifiedError('invalid-usage', 'Usage: idefactory run --change <name>');
+  if (resume && newRun) throw new ClassifiedError('invalid-usage', 'run --resume and --new-run cannot be combined');
   const setupGaps = setupStopGaps(project);
   if (setupGaps.length) {
     const message = setupStopMessage(setupGaps);
@@ -290,6 +294,7 @@ function runFactoryCore(project, env, {
       if (problems.length) {
         return {
           code: EXIT_ERROR,
+          failureCode: 'task-configuration-invalid',
           text: `Run stopped (blocked) for ${change}: ${item.id} has requirement problems; no attempt started.\n${describeProblems(problems).join('\n')}\n`,
           stopReason: 'blocked',
           request: null,
@@ -548,7 +553,7 @@ function persistCompleteBeforeRequest(project, session, fingerprint) {
  */
 function resumeRefusal(change, existing) {
   if (!existing) {
-    throw new Error(`run --resume found no run session for ${change}. Run without --resume to open one.`);
+    throw new ClassifiedError('run-session-not-found', `run --resume found no run session for ${change}. Run without --resume to open one.`);
   }
   if (existing.status === 'closed' && STICKY_STOP_REASONS.has(existing.stopReason)) {
     return {

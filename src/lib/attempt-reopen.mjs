@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { attemptPath, attemptsRoot, getAttempt } from './attempt.mjs';
@@ -15,7 +16,7 @@ export const MAX_REOPENS = 2;
 export const REOPEN_PURPOSES = ['method', 'exception'];
 
 function requireText(value, label) {
-  if (typeof value !== 'string' || value.trim().length === 0) throw new Error(`${label} is required`);
+  if (typeof value !== 'string' || value.trim().length === 0) throw new ClassifiedError('invalid-usage', `${label} is required`);
   return value.trim();
 }
 
@@ -53,42 +54,42 @@ export function isReopenedKind(attempt, kind) {
 export function reopenAttempt(project, options) {
   const purpose = options.purpose;
   if (!REOPEN_PURPOSES.includes(purpose)) {
-    throw new Error(`--for must be one of: ${REOPEN_PURPOSES.join(', ')}`);
+    throw new ClassifiedError('invalid-usage', `--for must be one of: ${REOPEN_PURPOSES.join(', ')}`);
   }
   const reason = requireText(options.reason, '--reason');
   const by = assertIdentity(options.by, '--by');
   const kinds = [...new Set(options.kinds || [])];
-  if (kinds.length === 0) throw new Error('attempt reopen requires at least one --kind');
+  if (kinds.length === 0) throw new ClassifiedError('invalid-usage', 'attempt reopen requires at least one --kind');
 
   const attempt = getAttempt(project, options.attemptId);
-  if (!attempt) throw new Error(`Attempt not found: ${options.attemptId}`);
+  if (!attempt) throw new ClassifiedError('attempt-not-found', `Attempt not found: ${options.attemptId}`);
   if (attempt.state === 'finalized' || attempt.state === 'finalize-failed') {
-    throw new Error(`an attempt in ${attempt.state} cannot be reopened; finalization recovery owns that path`);
+    throw new ClassifiedError('attempt-state-conflict', `an attempt in ${attempt.state} cannot be reopened; finalization recovery owns that path`);
   }
   if (fs.existsSync(finalizationJournalPath(project, attempt.id))) {
-    throw new Error('a finalization journal exists for this attempt, so it cannot be reopened');
+    throw new ClassifiedError('attempt-state-conflict', 'a finalization journal exists for this attempt, so it cannot be reopened');
   }
   if (attempt.state !== 'accepted') {
-    throw new Error(`only an accepted attempt can be reopened (attempt state=${attempt.state})`);
+    throw new ClassifiedError('attempt-state-conflict', `only an accepted attempt can be reopened (attempt state=${attempt.state})`);
   }
   const reopens = Array.isArray(attempt.evidence?.reopens) ? attempt.evidence.reopens : [];
   if (reopens.length >= MAX_REOPENS) {
-    throw new Error(`reopen limit reached: an attempt can be reopened at most ${MAX_REOPENS} times`);
+    throw new ClassifiedError('attempt-state-conflict', `reopen limit reached: an attempt can be reopened at most ${MAX_REOPENS} times`);
   }
   if (typeof attempt.implementerId === 'string' && attempt.implementerId === by) {
-    throw new Error('the reopening identity must differ from the implementer');
+    throw new ClassifiedError('identity-conflict', 'the reopening identity must differ from the implementer');
   }
 
   const item = getWorkItem(project, attempt.change, attempt.taskId);
-  if (!item) throw new Error(`Work item not found: ${attempt.change}/${attempt.taskId}`);
+  if (!item) throw new ClassifiedError('work-item-not-found', `Work item not found: ${attempt.change}/${attempt.taskId}`);
   const required = redKindsFor(project, item);
   for (const kind of kinds) {
     if (!required.includes(kind)) {
-      throw new Error(`${kind} is not a required test kind of ${attempt.change}/${attempt.taskId}`);
+      throw new ClassifiedError('attempt-state-conflict', `${kind} is not a required test kind of ${attempt.change}/${attempt.taskId}`);
     }
     const satisfied = redSatisfaction(project, attempt, kind);
     if (satisfied !== 'missing') {
-      throw new Error(`${kind} is already satisfied on this attempt (${satisfied}); nothing to reopen`);
+      throw new ClassifiedError('attempt-state-conflict', `${kind} is already satisfied on this attempt (${satisfied}); nothing to reopen`);
     }
   }
 
@@ -98,7 +99,7 @@ export function reopenAttempt(project, options) {
       subject: options.principalSubject,
     });
     if (by !== principal.subject) {
-      throw new Error('the reopening identity must equal the verified principal subject');
+      throw new ClassifiedError('identity-conflict', 'the reopening identity must equal the verified principal subject');
     }
   }
 

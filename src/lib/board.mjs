@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -58,13 +59,13 @@ function writeBoardRecord(project, record) {
 
 export function requireBoardConfig(project) {
   const board = readBoardConfig(project);
-  if (!board) throw new Error('board is not configured. Run idefactory board configure --organization <url> --project <name>.');
+  if (!board) throw new ClassifiedError('board-not-configured', 'board is not configured. Run idefactory board configure --organization <url> --project <name>.');
   return board;
 }
 
 export function assertChangeName(change, usage) {
   const name = String(change || '').trim();
-  if (!CHANGE_NAME.test(name)) throw new Error(usage);
+  if (!CHANGE_NAME.test(name)) throw new ClassifiedError('invalid-usage', usage);
   return name;
 }
 
@@ -74,7 +75,7 @@ export function changeDir(project, change) {
 
 function requireRecord(project, change) {
   const record = readBoardRecord(project, change);
-  if (!record) throw new Error(`No board record for ${change}. Run idefactory board publish ${change}.`);
+  if (!record) throw new ClassifiedError('board-record-missing', `No board record for ${change}. Run idefactory board publish ${change}.`);
   return record;
 }
 
@@ -220,7 +221,7 @@ function commitBoardWork(project, board, env, { kind, change, operations, record
       const result = runAzOperation(project, board, operation, env);
       if (operation.op === 'create') {
         const id = Number(result?.id);
-        if (!Number.isInteger(id) || id <= 0) throw new Error('az boards work-item create did not return an id');
+        if (!Number.isInteger(id) || id <= 0) throw new ClassifiedError('external-tool-failed', 'az boards work-item create did not return an id');
         next = { ...record, workItem: { id, url: workItemUrl(board, id) } };
       }
     }
@@ -284,7 +285,7 @@ export function publishBoard(project, change, env = process.env) {
   const board = requireBoardConfig(project);
   const name = assertChangeName(change, 'Usage: idefactory board publish <change>');
   if (!fs.existsSync(changeDir(project, name))) {
-    throw new Error(`OpenSpec change not found: openspec/changes/${name}/`);
+    throw new ClassifiedError('change-not-found', `OpenSpec change not found: openspec/changes/${name}/`);
   }
   const description = renderStoryDescription(project, name);
   const descriptionDigest = digest(description);
@@ -336,7 +337,7 @@ function planComment(record, { text, key }) {
 function planTransition(board, record, { to, note, fields, rev }) {
   const stateKey = AGENT_TRANSITIONS[to];
   if (!stateKey) {
-    throw new Error(`board transition --to must be one of ${Object.keys(AGENT_TRANSITIONS).join(', ')}`);
+    throw new ClassifiedError('invalid-usage', `board transition --to must be one of ${Object.keys(AGENT_TRANSITIONS).join(', ')}`);
   }
   return {
     operations: [{
@@ -360,7 +361,7 @@ export function commentBoard(project, change, { message, key } = {}, env = proce
   const usage = 'Usage: idefactory board comment <change> --message "text" [--key key]';
   const name = assertChangeName(change, usage);
   const text = typeof message === 'string' ? message.trim() : '';
-  if (!text) throw new Error(usage);
+  if (!text) throw new ClassifiedError('invalid-usage', usage);
   const record = requireRecord(project, name);
   const planned = planComment(record, { text, key: typeof key === 'string' ? key.trim() : '' });
   if (!planned) return { record, posted: false, applied: true, plan: null };
@@ -376,7 +377,7 @@ export function transitionBoard(project, change, { to, note, fields } = {}, env 
   const board = requireBoardConfig(project);
   const name = assertChangeName(change, 'Usage: idefactory board transition <change> --to <state>');
   if (!AGENT_TRANSITIONS[to]) {
-    throw new Error(`board transition --to must be one of ${Object.keys(AGENT_TRANSITIONS).join(', ')}`);
+    throw new ClassifiedError('invalid-usage', `board transition --to must be one of ${Object.keys(AGENT_TRANSITIONS).join(', ')}`);
   }
   const record = requireRecord(project, name);
   const planned = planTransition(board, record, { to, note, fields });
@@ -471,14 +472,14 @@ export function readWorkItemSnapshot(file) {
   try {
     raw = readJsonFile(file);
   } catch (error) {
-    throw new Error(`cannot read work item snapshot ${file}: ${error.message}`);
+    throw new ClassifiedError('board-snapshot-invalid', `cannot read work item snapshot ${file}: ${error.message}`);
   }
   let item = raw;
   if (Array.isArray(raw)) [item] = raw;
   else if (raw?.workItem) item = raw.workItem;
   else if (Array.isArray(raw?.value)) [item] = raw.value;
   if (!item || typeof item !== 'object' || !item.fields || typeof item.fields !== 'object') {
-    throw new Error(`work item snapshot ${file} has no fields. Save the wit_work_item get result unchanged.`);
+    throw new ClassifiedError('board-snapshot-invalid', `work item snapshot ${file} has no fields. Save the wit_work_item get result unchanged.`);
   }
   return item;
 }
@@ -486,13 +487,13 @@ export function readWorkItemSnapshot(file) {
 function loadWorkItem(project, board, workItemId, { snapshot }, env) {
   if (board.transport === 'az') return showWorkItem(project, board, workItemId, env);
   if (!snapshot) {
-    throw new Error(
+    throw new ClassifiedError('invalid-usage',
       `board claim needs --snapshot <file> with the story. Run wit_work_item with action get, id ${workItemId}, orgName ${mcpOrgName(board.organization)}, and save the result to a file.`,
     );
   }
   const item = readWorkItemSnapshot(snapshot);
   if (item.id !== undefined && Number(item.id) !== workItemId) {
-    throw new Error(`snapshot is work item ${item.id}, not ${workItemId}`);
+    throw new ClassifiedError('board-snapshot-invalid', `snapshot is work item ${item.id}, not ${workItemId}`);
   }
   return item;
 }
@@ -512,33 +513,33 @@ export function claimBoard(project, change, { workItem, revision, runUrl, snapsh
   const board = requireBoardConfig(project);
   const name = assertChangeName(change, usage);
   const workItemId = Number(workItem);
-  if (!Number.isInteger(workItemId) || workItemId <= 0) throw new Error(usage);
+  if (!Number.isInteger(workItemId) || workItemId <= 0) throw new ClassifiedError('invalid-usage', usage);
   if (!fs.existsSync(changeDir(project, name))) {
-    throw new Error(`OpenSpec change not found: openspec/changes/${name}/`);
+    throw new ClassifiedError('change-not-found', `OpenSpec change not found: openspec/changes/${name}/`);
   }
   let record = readBoardRecord(project, name);
   if (record && record.workItem.id !== workItemId) {
-    throw new Error(`${name} is published as work item ${record.workItem.id}, not ${workItemId}`);
+    throw new ClassifiedError('board-snapshot-invalid', `${name} is published as work item ${record.workItem.id}, not ${workItemId}`);
   }
 
   const item = loadWorkItem(project, board, workItemId, { snapshot }, env);
   const fields = item?.fields || {};
   const named = String(fields[board.changeField] || '').trim();
   if (named !== name) {
-    throw new Error(`work item ${workItemId} ${board.changeField} is "${named}", not ${name}`);
+    throw new ClassifiedError('board-snapshot-invalid', `work item ${workItemId} ${board.changeField} is "${named}", not ${name}`);
   }
   if (!storyTags(fields).includes(String(board.tag).toLowerCase())) {
-    throw new Error(`work item ${workItemId} is missing the ${board.tag} tag`);
+    throw new ClassifiedError('board-snapshot-invalid', `work item ${workItemId} is missing the ${board.tag} tag`);
   }
   const currentRevision = Number(item?.rev ?? fields['System.Rev']);
   const claimedRevision = revision !== undefined && revision !== true && String(revision).trim() !== ''
     ? Number(revision)
     : currentRevision;
   if (!Number.isInteger(claimedRevision) || claimedRevision <= 0) {
-    throw new Error(`work item ${workItemId} has no usable revision`);
+    throw new ClassifiedError('board-snapshot-invalid', `work item ${workItemId} has no usable revision`);
   }
   if (board.transport !== 'az' && !(Number.isInteger(currentRevision) && currentRevision > 0)) {
-    throw new Error(`work item ${workItemId} snapshot has no rev. Save the wit_work_item get result unchanged.`);
+    throw new ClassifiedError('board-snapshot-invalid', `work item ${workItemId} snapshot has no rev. Save the wit_work_item get result unchanged.`);
   }
   const testRevision = board.transport === 'az' ? undefined : currentRevision;
   const result = (decision, reason, next = null, plan = null) => ({

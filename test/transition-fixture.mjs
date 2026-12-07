@@ -81,14 +81,16 @@ export function attemptBytes(dir, attemptId) {
 }
 
 /** A digest of every file under .factory, so a read-only command can be shown to change none. */
-export function factoryTreeDigest(dir) {
+export function factoryTreeDigest(dir, { excludeEventLog = false } = {}) {
   const hash = createHash('sha256');
   const walk = (current) => {
     for (const name of fs.readdirSync(current).sort()) {
       const file = path.join(current, name);
       const stat = fs.statSync(file);
       if (stat.isDirectory()) walk(file);
-      else hash.update(`${path.relative(dir, file)}\0`).update(fs.readFileSync(file));
+      else if (!excludeEventLog || file !== path.join(dir, '.factory', 'observability', 'events.jsonl')) {
+        hash.update(`${path.relative(dir, file)}\0`).update(fs.readFileSync(file));
+      }
     }
   };
   walk(path.join(dir, '.factory'));

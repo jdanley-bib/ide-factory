@@ -1,10 +1,11 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { buildAutonomyReport } from './autonomy.mjs';
 import { BLOCKED_CODES, HANDOFF_CODES } from './blocked-states.mjs';
 import { appendControlEvent } from './event-log.mjs';
-import { buildInsights, describeAttempt, loadInsightRecords, toolLabelOf } from './insights.mjs';
+import { buildInsights, describeAttempt, isUnclassifiedFailure, loadInsightRecords, toolLabelOf } from './insights.mjs';
 import { packageRoot } from './layout.mjs';
 import { TOOL_IDS } from './tools.mjs';
 import { registeredCommandKeys } from './writer-lease.mjs';
@@ -154,7 +155,7 @@ function collectUnclassifiedFailure(ctx) {
       key: command,
       occurrences,
       hits: ctx.records.events
-        .filter((event) => event.type === 'command.error' && event.command === command)
+        .filter((event) => isUnclassifiedFailure(event) && event.command === command)
         .map((event) => ({ item: itemOf(null, null), day: dayOf(event.time), tool: ctx.eventTool(event) })),
       rate: null,
     }));
@@ -505,16 +506,16 @@ export function listFindings(project) {
 }
 
 export function readFinding(project, fingerprint) {
-  if (!isFingerprint(fingerprint)) throw new Error('A finding is named by its 16-character fingerprint. List them with: idefactory reflect list');
+  if (!isFingerprint(fingerprint)) throw new ClassifiedError('invalid-usage', 'A finding is named by its 16-character fingerprint. List them with: idefactory reflect list');
   const file = findingPath(project, fingerprint);
-  if (!fs.existsSync(file)) throw new Error(`No finding ${fingerprint}. List them with: idefactory reflect list`);
+  if (!fs.existsSync(file)) throw new ClassifiedError('finding-not-found', `No finding ${fingerprint}. List them with: idefactory reflect list`);
   let finding;
   try {
     finding = JSON.parse(fs.readFileSync(file, 'utf8'));
   } catch {
-    throw new Error(`Finding ${fingerprint} is not valid JSON`);
+    throw new ClassifiedError('finding-invalid', `Finding ${fingerprint} is not valid JSON`);
   }
-  if (!isRecord(finding)) throw new Error(`Finding ${fingerprint} is not an object`);
+  if (!isRecord(finding)) throw new ClassifiedError('finding-invalid', `Finding ${fingerprint} is not an object`);
   return finding;
 }
 

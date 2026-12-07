@@ -344,6 +344,8 @@ test('friction metrics tally stops, unclassified failures, and the other events 
       { type: 'command.error', time: at(13), command: 'attempt transition', code: 'unclassified' },
       { type: 'command.error', time: at(14), command: 'attempt transition', code: 'unclassified' },
       { type: 'command.error', time: at(15), command: 'complete', code: 'unclassified' },
+      { type: 'command.error', time: at(15), command: 'complete' },
+      { type: 'command.error', time: at(15), command: 'attempt transition', code: 'illegal-transition' },
       { type: 'red-exception.recorded', time: at(16), exceptionType: 'waiver' },
       { type: 'red-exception.recorded', time: at(17), exceptionType: 'reuse' },
       { type: 'red-exception.recorded', time: at(18), exceptionType: 'waiver' },
@@ -361,14 +363,30 @@ test('friction metrics tally stops, unclassified failures, and the other events 
     ]);
     const { friction } = computeMetrics(loadInsightRecords(dir));
     assert.deepEqual(friction.stopsByInvariant, { 'approval-missing': 1, 'vacuous-red': 3 });
-    assert.deepEqual(friction.unclassifiedFailuresByCommand, { 'attempt transition': 3, complete: 1 });
+    assert.deepEqual(friction.unclassifiedFailuresByCommand, { 'attempt transition': 3, complete: 2 });
     assert.deepEqual(friction.stopsBySessionReason, { 'all-done': 1, 'max-failures': 2 });
     assert.deepEqual(friction.redExceptionsByType, { reuse: 1, waiver: 2 });
     assert.equal(friction.redInvalidations, 1);
     assert.equal(friction.lockouts, 1);
     assert.equal(friction.repoints, 1);
     assert.equal(friction.reopens, 2);
-    assert.equal(friction.eventsRead, 16);
+    assert.equal(friction.eventsRead, 18);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('classified-only failures have no unclassified count and event history is unchanged', () => {
+  const dir = tempProject();
+  try {
+    writeEventLog(dir, [
+      { type: 'command.error', time: at(1), command: 'attempt transition', code: 'illegal-transition' },
+      { type: 'command.error', time: at(2), command: 'complete', code: 'completion-unmet' },
+    ]);
+    const file = path.join(dir, '.factory', 'observability', 'events.jsonl');
+    const before = fs.readFileSync(file, 'utf8');
+    assert.deepEqual(computeMetrics(loadInsightRecords(dir)).friction.unclassifiedFailuresByCommand, {});
+    assert.equal(fs.readFileSync(file, 'utf8'), before);
   } finally {
     cleanup(dir);
   }

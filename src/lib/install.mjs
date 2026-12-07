@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -79,7 +80,7 @@ function effectiveSelection(project, selection) {
 
 export function upgradeProject(project, options = {}) {
   if (!fs.existsSync(path.join(project, '.factory', 'team.md'))) {
-    throw new Error('No .factory/ team state. Run idefactory init first.');
+    throw new ClassifiedError('factory-not-initialized', 'No .factory/ team state. Run idefactory init first.');
   }
   const sync = syncAdapters(project, { command: 'upgrade', ...syncOptions(options), dryRun: Boolean(options.dryRun) });
   if (options.dryRun) return { sync, reflection: null };
@@ -172,6 +173,6 @@ function ensureOpenspec(project, env, selection) {
     ], env);
   } catch (error) {
     if (error.code === 'NO_OPENSPEC') throw error;
-    throw new Error(error.message || 'openspec init failed');
+    throw new ClassifiedError('external-tool-failed', error.message || 'openspec init failed');
   }
 }

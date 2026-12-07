@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { halted, writeText } from './layout.mjs';
@@ -46,7 +47,7 @@ export function writeConsumerWorkflowIfAbsent(project) {
   const resolved = path.resolve(file);
   const workflows = path.resolve(project, '.github', 'workflows');
   if (resolved !== path.join(workflows, 'factory-consumer.yml')) {
-    throw new Error('ci scaffold refuses to write outside the consumer workflow path');
+    throw new ClassifiedError('unsafe-target', 'ci scaffold refuses to write outside the consumer workflow path');
   }
   writeText(file, CONSUMER_WORKFLOW);
   return { created: true, path: file };
@@ -63,7 +64,7 @@ export function scaffoldConsumerCi(project) {
   }
   const result = writeConsumerWorkflowIfAbsent(project);
   if (!result.created) {
-    throw new Error(`consumer workflow already exists: ${CONSUMER_WORKFLOW_RELATIVE}`);
+    throw new ClassifiedError('target-already-exists', `consumer workflow already exists: ${CONSUMER_WORKFLOW_RELATIVE}`);
   }
   return result.path;
 }

@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { appendControlEvent } from './event-log.mjs';
@@ -33,17 +34,17 @@ function digestOf(body) {
  */
 export function repointPreview(project, change, taskId, targetId) {
   const item = getWorkItem(project, change, taskId);
-  if (!item) throw new Error(`Work item not found: ${change}/${taskId}`);
+  if (!item) throw new ClassifiedError('work-item-not-found', `Work item not found: ${change}/${taskId}`);
   const target = getAttempt(project, targetId);
-  if (!target) throw new Error(`Attempt not found: ${targetId}`);
+  if (!target) throw new ClassifiedError('attempt-not-found', `Attempt not found: ${targetId}`);
   if (target.change !== change || target.taskId !== taskId) {
-    throw new Error(`Attempt ${targetId} belongs to ${target.change}/${target.taskId}, not ${change}/${taskId}`);
+    throw new ClassifiedError('attempt-state-conflict', `Attempt ${targetId} belongs to ${target.change}/${target.taskId}, not ${change}/${taskId}`);
   }
   if (targetId === item.attemptId) {
-    throw new Error(`Attempt ${targetId} is already the current attempt for ${change}/${taskId}`);
+    throw new ClassifiedError('attempt-state-conflict', `Attempt ${targetId} is already the current attempt for ${change}/${taskId}`);
   }
   if (target.state === 'rejected' || target.state === 'abandoned') {
-    throw new Error(`Attempt ${targetId} is ${target.state}; start a new attempt instead of repointing to it`);
+    throw new ClassifiedError('attempt-state-conflict', `Attempt ${targetId} is ${target.state}; start a new attempt instead of repointing to it`);
   }
   const current = item.attemptId ? getAttempt(project, item.attemptId) : null;
   const body = {
@@ -59,7 +60,7 @@ export function repointPreview(project, change, taskId, targetId) {
 
 function requireText(value, label) {
   if (typeof value !== 'string' || value.trim().length === 0) {
-    throw new Error(`${label} is required; nothing was written`);
+    throw new ClassifiedError('invalid-usage', `${label} is required; nothing was written`);
   }
   return value.trim();
 }
@@ -83,13 +84,13 @@ export function applyRepoint(project, {
   const note = requireText(reason, '--reason');
   const plan = repointPreview(project, change, task, attemptId);
   if (plan.planDigest !== digest) {
-    throw new Error('plan digest does not match the current state; preview again with idefactory attempt repoint. Nothing was written.');
+    throw new ClassifiedError('stale-plan', 'plan digest does not match the current state; preview again with idefactory attempt repoint. Nothing was written.');
   }
 
   const displaced = plan.displaced;
   if (displaced && hasEvidence(evidenceCounts(displaced))) {
     if (typeof displaced.implementerId === 'string' && displaced.implementerId === resolver) {
-      throw new Error('repoint over an attempt with evidence needs an identity other than its implementer. Nothing was written.');
+      throw new ClassifiedError('identity-conflict', 'repoint over an attempt with evidence needs an identity other than its implementer. Nothing was written.');
     }
     if (readPolicyVersion(project) >= 2) {
       const principal = confirmPrincipal(project, {
@@ -97,7 +98,7 @@ export function applyRepoint(project, {
         subject: principalSubject,
       });
       if (resolver !== principal.subject) {
-        throw new Error('repoint decided-by must equal the verified principal subject. Nothing was written.');
+        throw new ClassifiedError('identity-conflict', 'repoint decided-by must equal the verified principal subject. Nothing was written.');
       }
     }
   }

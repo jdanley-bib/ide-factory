@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { writeText, factoryPath } from './layout.mjs';
@@ -76,7 +77,7 @@ export function getWorkItem(project, change, id) {
 
 export function upsertWorkItem(project, item) {
   ensureWorkDirs(project);
-  if (!item?.change || !item?.id) throw new Error('Work item requires change and id');
+  if (!item?.change || !item?.id) throw new ClassifiedError('unexpected-failure', 'Work item requires change and id');
   const status = normalizeStatus(item.status || 'todo');
   const next = {
     ...item,
@@ -93,7 +94,7 @@ export function upsertWorkItem(project, item) {
 
 export function updateWorkItem(project, change, id, patch) {
   const current = getWorkItem(project, change, id);
-  if (!current) throw new Error(`Work item not found: ${change}/${id}`);
+  if (!current) throw new ClassifiedError('work-item-not-found', `Work item not found: ${change}/${id}`);
   return upsertWorkItem(project, { ...current, ...patch, change, id });
 }
 

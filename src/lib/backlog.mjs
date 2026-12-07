@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -80,10 +81,10 @@ export function runBacklog(project, args, env) {
     throw error;
   }
   const result = spawnSync(process.execPath, [entry, ...args], { cwd: project, env, encoding: 'utf8' });
-  if (result.error) throw result.error;
+  if (result.error) throw new ClassifiedError('external-tool-failed', result.error.message, { cause: result.error });
   if (result.status !== 0) {
     const detail = `${result.stderr || ''}${result.stdout || ''}`.trim();
-    throw new Error(detail || `backlog exited ${result.status}`);
+    throw new ClassifiedError('external-tool-failed', detail || `backlog exited ${result.status}`);
   }
   return result;
 }

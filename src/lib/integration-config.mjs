@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { halted, readText, writeText } from './layout.mjs';
@@ -12,7 +13,7 @@ export function configPath(project) {
 
 export function readFactoryConfig(project) {
   const file = configPath(project);
-  if (!fs.existsSync(file)) throw new Error('No .factory/config.json. Run idefactory init first.');
+  if (!fs.existsSync(file)) throw new ClassifiedError('factory-not-initialized', 'No .factory/config.json. Run idefactory init first.');
   return JSON.parse(readText(file));
 }
 
@@ -97,7 +98,7 @@ export function configureForge(project, flags) {
     : { provider };
   const errors = forgeConfigErrors(forge);
   if (errors.length) {
-    throw new Error(`${errors.join('\n')}\nUsage: idefactory forge configure --provider github|azure-devops [--organization <url> --project <name> --repository <name> --transport mcp|az --target-branch <name>]`);
+    throw new ClassifiedError('invalid-usage', `${errors.join('\n')}\nUsage: idefactory forge configure --provider github|azure-devops [--organization <url> --project <name> --repository <name> --transport mcp|az --target-branch <name>]`);
   }
   const config = readFactoryConfig(project);
   config.forge = forge;
@@ -234,7 +235,7 @@ export function configureBoard(project, flags) {
   if (typeof board.organization === 'string') board.organization = board.organization.replace(/\/+$/, '');
   const errors = boardConfigErrors(board);
   if (errors.length) {
-    throw new Error(`${errors.join('\n')}\nUsage: idefactory board configure --organization <url> --project <name> [--work-item-type <type>] [--transport mcp|az] [--tag <tag>] [--change-field <ref>] [--state-ready <name>] ...`);
+    throw new ClassifiedError('invalid-usage', `${errors.join('\n')}\nUsage: idefactory board configure --organization <url> --project <name> [--work-item-type <type>] [--transport mcp|az] [--tag <tag>] [--change-field <ref>] [--state-ready <name>] ...`);
   }
   config.board = board;
   writeFactoryConfig(project, config);

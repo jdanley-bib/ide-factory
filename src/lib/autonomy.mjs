@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { AUTHORITY, describeGate, eventGateIds, gateForEvent, EVENT_GATES } from './authority.mjs';
@@ -42,7 +43,7 @@ export function classifyStop(event) {
 export function parseSince(value) {
   if (value === undefined) return null;
   const at = typeof value === 'string' ? Date.parse(value) : Number.NaN;
-  if (Number.isNaN(at)) throw new Error('--since must be an ISO 8601 time');
+  if (Number.isNaN(at)) throw new ClassifiedError('invalid-usage', '--since must be an ISO 8601 time');
   return at;
 }
 
@@ -106,7 +107,7 @@ function sessionCompleteness(project, events, { change, since }) {
  */
 export function buildAutonomyReport(project, options = {}) {
   if (options.change !== undefined && (typeof options.change !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(options.change))) {
-    throw new Error('--change must be an OpenSpec change name');
+    throw new ClassifiedError('invalid-usage', '--change must be an OpenSpec change name');
   }
   const since = parseSince(options.since);
   const all = readControlEvents(project);

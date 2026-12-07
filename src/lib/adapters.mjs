@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -268,13 +269,13 @@ export function readManifest(project) {
   try {
     parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
   } catch (error) {
-    throw new Error(`Cannot read .factory/adapters.json: ${error.message}`);
+    throw new ClassifiedError('adapter-state-invalid', `Cannot read .factory/adapters.json: ${error.message}`);
   }
   if (!parsed || typeof parsed !== 'object' || parsed.version !== MANIFEST_VERSION) {
-    throw new Error(`.factory/adapters.json has an unsupported version (expected ${MANIFEST_VERSION}).`);
+    throw new ClassifiedError('adapter-state-invalid', `.factory/adapters.json has an unsupported version (expected ${MANIFEST_VERSION}).`);
   }
   if (!parsed.files || typeof parsed.files !== 'object' || Array.isArray(parsed.files)) {
-    throw new Error('.factory/adapters.json must hold a "files" object.');
+    throw new ClassifiedError('adapter-state-invalid', '.factory/adapters.json must hold a "files" object.');
   }
   return parsed;
 }
@@ -444,7 +445,7 @@ function planSection(project, item, manifest, history) {
  */
 export function renderSectionInto(item) {
   if (item.status === 'malformed') {
-    throw new Error(`${item.path} is malformed: ${item.reason}`);
+    throw new ClassifiedError('adapter-state-invalid', `${item.path} is malformed: ${item.reason}`);
   }
   if (item.mode === 'file') return item.content;
   const eol = detectEol(item.localText);
@@ -596,7 +597,7 @@ export function markReplacements(project, plan, { force = false, replace = [] } 
     .map((value) => normalizePath(project, value))
     .filter((rel) => !byPath.has(rel));
   if (unknown.length) {
-    throw new Error(`${unknown.join(', ')}: not a generated adapter file. Nothing was written.`);
+    throw new ClassifiedError('invalid-usage', `${unknown.join(', ')}: not a generated adapter file. Nothing was written.`);
   }
 
   for (const value of replace) {
@@ -633,7 +634,7 @@ export function applyPlan(project, plan, options = {}) {
   const backups = new Map();
 
   const replaced = plan.files.filter((item) => item.status === 'replace');
-  if (replaced.length > 0 && !options.run) throw new Error('A replacement needs a run directory for backups.');
+  if (replaced.length > 0 && !options.run) throw new ClassifiedError('unexpected-failure', 'A replacement needs a run directory for backups.');
   for (const item of replaced) {
     const target = path.join(options.run.runDir, 'backups', item.path);
     fs.mkdirSync(path.dirname(target), { recursive: true });
@@ -827,7 +828,7 @@ export function setPins(project, paths, mode) {
   const wanted = paths.map((value) => normalizePath(project, value));
   const unknown = wanted.filter((rel) => !byPath.has(rel));
   if (unknown.length) {
-    throw new Error(`${unknown.join(', ')}: not a generated adapter file. Nothing was changed.`);
+    throw new ClassifiedError('invalid-usage', `${unknown.join(', ')}: not a generated adapter file. Nothing was changed.`);
   }
   const manifest = { version: MANIFEST_VERSION, files: { ...plan.manifest.files } };
   const done = [];
