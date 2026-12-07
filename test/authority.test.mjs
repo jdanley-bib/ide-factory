@@ -14,6 +14,7 @@ import {
   gateLabel,
 } from '../src/lib/authority.mjs';
 import { BLOCKED_TABLE, buildBlockedReport } from '../src/lib/blocked-states.mjs';
+import { createLockout } from '../src/lib/govern.mjs';
 import { cleanup, idefactory, tempProject } from './helpers.mjs';
 
 function patchConfig(dir, change) {
@@ -217,6 +218,44 @@ test('a lockout resolved by the locked agent names the identity that is needed',
     assert.notEqual(refused.code, 0);
     assert.match(refused.err, /lockout resolve needs an identity other than the locked agent's/);
     assert.doesNotMatch(refused.err, /\bhuman\b|\ba person\b/);
+    assert.match(refused.err, /Actor: independent-agent/);
+    assert.match(refused.err, /Next: idefactory lockout resolve/);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('lockout identity recovery respects the targeted lockout and its resolution', async () => {
+  const dir = tempProject();
+  try {
+    assert.equal((await idefactory(dir, ['init'])).code, 0);
+    const regular = createLockout(dir, { agent: 'engineer-1', reviewer: 'reviewer-1', reason: 'failed' });
+    const capped = createLockout(dir, { agent: 'engineer-2', reviewer: 'reviewer-1', reason: 'cap', cause: 'retry-cap' });
+    const refuse = async (id, resolver) => {
+      const result = await idefactory(dir, ['lockout', 'resolve', id, '--resolver', resolver, '--reason', 'fixed', '--json']);
+      assert.equal(result.code, 1);
+      return JSON.parse(result.out).blocked;
+    };
+    const ordinary = await refuse(regular.id, 'engineer-1');
+    assert.equal(ordinary.invariant.code, 'identity-conflict');
+    assert.equal(ordinary.actor, 'independent-agent');
+    assert.equal(ordinary.recovery.options.find((item) => item.supported).id, 'resolve-lockout');
+
+    const cap = await refuse(capped.id, 'engineer-2');
+    assert.equal(cap.actor, 'human');
+    assert.equal(cap.recovery.options.find((item) => item.supported).id, 'resolve-capped-lockout');
+
+    assert.equal((await idefactory(dir, ['lockout', 'resolve', regular.id, '--resolver', 'reviewer-1', '--reason', 'fixed'])).code, 0);
+    const resolved = await refuse(regular.id, 'engineer-1');
+    assert.equal(resolved.recovery.supported, false);
+
+    const legacy = '2026-10-21T12-00-00-000Z-lockout.md';
+    fs.writeFileSync(path.join(dir, '.factory', 'orchestration', legacy), '# Lockout\n\nAgent: engineer-3\nReviewer: reviewer-1\nReason: old note\n');
+    const legacyReport = await refuse(legacy, 'engineer-3');
+    assert.equal(legacyReport.actor, 'independent-agent');
+    assert.equal(legacyReport.recovery.options.find((item) => item.supported).id, 'resolve-lockout');
+    assert.equal((await idefactory(dir, ['lockout', 'resolve', legacy, '--resolver', 'reviewer-1', '--reason', 'fixed'])).code, 0);
+    assert.equal((await refuse(legacy, 'engineer-3')).recovery.supported, false);
   } finally {
     cleanup(dir);
   }

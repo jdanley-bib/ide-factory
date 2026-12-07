@@ -18,6 +18,7 @@ export class ClassifiedError extends Error {
     super(message, options);
     this.name = 'ClassifiedError';
     this.classification = invariant;
+    this.context = options?.context || {};
   }
 }
 

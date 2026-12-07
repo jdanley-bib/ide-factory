@@ -471,7 +471,12 @@ export function resolveLockout(project, id, { resolver, reason }) {
     throw new ClassifiedError('lockout-record-conflict', `Lockout creation record is invalid: ${id}`);
   }
   if (resolver === created.agent) {
-    throw new ClassifiedError('identity-conflict', "lockout resolve needs an identity other than the locked agent's");
+    throw new ClassifiedError('identity-conflict', "lockout resolve needs an identity other than the locked agent's", {
+      context: {
+        lockoutResolverConflict: !fs.existsSync(lockoutResolvedPath(project, id)),
+        lockoutResolverCapped: created.cause === 'retry-cap',
+      },
+    });
   }
   if (readPolicyVersion(project) >= 2) {
     confirmPrincipal(project, {
@@ -549,7 +554,12 @@ export function hasActiveCappedLockout(project) {
 function resolveLegacyLockout(project, legacy, { resolver, reason }) {
   const { basename, absPath, relPath, body, digest, agent } = legacy;
   if (resolver === agent) {
-    throw new ClassifiedError('identity-conflict', "lockout resolve needs an identity other than the locked agent's");
+    throw new ClassifiedError('identity-conflict', "lockout resolve needs an identity other than the locked agent's", {
+      context: {
+        lockoutResolverConflict: !fs.existsSync(lockoutResolvedPath(project, basename)),
+        lockoutResolverCapped: false,
+      },
+    });
   }
   if (readPolicyVersion(project) >= 2) {
     confirmPrincipal(project, {

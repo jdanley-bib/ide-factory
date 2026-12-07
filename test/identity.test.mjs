@@ -31,7 +31,8 @@ test('assertIdentity refuses unsafe identities and names the label', () => {
 
 test('assertIdentity reports a missing value for empty and non-string input', () => {
   for (const value of ['', true, undefined, null, 5]) {
-    assert.throws(() => assertIdentity(value, '--reviewer'), /^Error: --reviewer needs a value$/);
+    assert.throws(() => assertIdentity(value, '--reviewer'),
+      (error) => error.message === '--reviewer needs a value' && error.classification === 'invalid-usage');
   }
 });
 

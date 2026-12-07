@@ -307,6 +307,15 @@ export const BLOCKED_TABLE = {
     message: 'The requested transition is not allowed from the current attempt state.',
     options: [VERIFY_STATUS],
   },
+  'identity-conflict': {
+    ...FAILURE_CATALOG['identity-conflict'],
+    options: [
+      option('resolve-capped-lockout', ['lockout', 'resolve'], 'idefactory lockout resolve <id> --resolver <id> --reason "<what the person decided>"', 'a person who reviewed the findings; an identity other than the locked agent\'s', true,
+        (ctx) => ctx.lockoutResolverConflict && ctx.lockoutResolverCapped),
+      option('resolve-lockout', ['lockout', 'resolve'], 'idefactory lockout resolve <id> --resolver <id> --reason "<what changed>"', 'an identity other than the locked agent\'s', true,
+        (ctx) => ctx.lockoutResolverConflict && !ctx.lockoutResolverCapped),
+    ],
+  },
   'unexpected-failure': {
     retry: 'never',
     message: 'An unexpected failure occurred.',
@@ -414,6 +423,8 @@ export function buildBlockedReport(project, input) {
     stopReason: input.stopReason,
     lockoutActive: hasActiveLockout(project),
     lockoutCapped: hasActiveCappedLockout(project),
+    lockoutResolverConflict: input.lockoutResolverConflict === true,
+    lockoutResolverCapped: input.lockoutResolverCapped === true,
   };
   const evaluated = row.options.map((entry) => ({
     entry,
@@ -514,7 +525,7 @@ export function resolveSetupStop(project, change) {
 
 export function blockedReportForError(project, error, scope = {}) {
   const code = codeForError(error);
-  const context = error instanceof BlockedError ? error.context : {};
+  const context = error instanceof BlockedError || error instanceof ClassifiedError ? error.context : {};
   return buildBlockedReport(project, {
     code,
     message: String(error?.message || error),
