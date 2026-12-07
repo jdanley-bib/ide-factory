@@ -152,6 +152,41 @@ test('non-expired owner makes a second writer fail clearly without mutation', as
   }
 });
 
+test('repoint previews and tool dry runs retain held-lease refusals and append classified events', async () => {
+  const dir = tempProject();
+  try {
+    assert.equal((await idefactory(dir, ['init'])).code, 0);
+    const lease = acquireWriterLease(dir, 'complete');
+    try {
+      const owner = fs.readFileSync(ownerPath(dir), 'utf8');
+      const config = fs.readFileSync(path.join(dir, '.factory', 'config.json'), 'utf8');
+      const eventFile = path.join(dir, '.factory', 'observability', 'events.jsonl');
+      for (const args of [
+        ['attempt', 'repoint', 'demo', '1.1', '--attempt', 'a', '--json'],
+        ['tools', 'add', 'claude', '--dry-run', '--json'],
+        ['tools', 'remove', 'claude', '--dry-run', '--json'],
+        ['tools', 'set', 'claude', '--dry-run', '--json'],
+      ]) {
+        const before = fs.existsSync(eventFile) ? fs.readFileSync(eventFile, 'utf8') : '';
+        const result = await idefactory(dir, args);
+        assert.equal(result.code, 1, result.err + result.out);
+        assert.equal(JSON.parse(result.out).blocked.invariant.code, 'lease-held');
+        const after = fs.readFileSync(eventFile, 'utf8');
+        assert.ok(after.startsWith(before));
+        const added = after.slice(before.length).trim().split('\n').filter(Boolean).map(JSON.parse);
+        assert.equal(added.length, 1);
+        assert.equal(added[0].code, 'lease-held');
+        assert.equal(fs.readFileSync(ownerPath(dir), 'utf8'), owner);
+        assert.equal(fs.readFileSync(path.join(dir, '.factory', 'config.json'), 'utf8'), config);
+      }
+    } finally {
+      releaseWriterLease(dir, lease.leaseId);
+    }
+  } finally {
+    cleanup(dir);
+  }
+});
+
 test('success releases only the matching lease id', async () => {
   const dir = tempProject();
   try {

@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -40,7 +41,7 @@ function digestText(text) {
 
 function requireText(value, label) {
   if (typeof value !== 'string' || value.trim().length === 0) {
-    throw new Error(`${label} is required`);
+    throw new ClassifiedError('invalid-usage', `${label} is required`);
   }
   return value.trim();
 }
@@ -151,7 +152,7 @@ function normalizeTestPath(project, raw) {
   const resolved = path.resolve(project, rel);
   const relative = path.relative(project, resolved).replace(/\\/g, '/');
   if (!rel || relative.startsWith('..') || path.isAbsolute(relative)) {
-    throw new Error(`test path ${raw} is outside the project`);
+    throw new ClassifiedError('unsafe-target', `test path ${raw} is outside the project`);
   }
   return relative;
 }
@@ -188,7 +189,7 @@ function changedSinceStart(project, attempt) {
   const tracked = gitLines(project, ['diff', '--name-only', attempt.startRevision]);
   const untracked = gitLines(project, ['ls-files', '--others', '--exclude-standard']);
   if (tracked === null || untracked === null) {
-    throw new Error(`cannot read the changed paths since start revision ${attempt.startRevision}`);
+    throw new ClassifiedError('revision-unavailable', `cannot read the changed paths since start revision ${attempt.startRevision}`);
   }
   const ownTargets = new Set(allowlistedTargetPaths({ change: attempt.change, attemptId: attempt.id }));
   return [...new Set([...tracked, ...untracked])]
@@ -229,13 +230,13 @@ function latestObservedPass(project, attempt, kind, digest) {
 
 function assertAlreadySatisfiable(project, attempt, kinds, testPaths) {
   if (testPaths.length === 0) {
-    throw new Error('an already-satisfied method must cite at least one existing test with --test-path');
+    throw new ClassifiedError('invalid-usage', 'an already-satisfied method must cite at least one existing test with --test-path');
   }
   for (const rel of testPaths) {
-    if (!fs.existsSync(path.join(project, rel))) throw new Error(`test path ${rel} does not exist`);
+    if (!fs.existsSync(path.join(project, rel))) throw new ClassifiedError('test-path-not-found', `test path ${rel} does not exist`);
   }
   if (!attempt.startRevision) {
-    throw new Error(
+    throw new ClassifiedError('revision-unavailable',
       `attempt ${attempt.id} has no start revision (the project had no git commit when it started); `
       + 'an already-satisfied method cannot check its diff, so start a new attempt after a commit',
     );
@@ -251,7 +252,7 @@ function assertAlreadySatisfiable(project, attempt, kinds, testPaths) {
     else unobserved.push(kind);
   }
   if (unobserved.length > 0) {
-    throw new Error(
+    throw new ClassifiedError('red-evidence-unmet',
       `already-satisfied needs a vacuous red run for each covered kind with the current registered command; `
       + `no observed pass for: ${unobserved.join(', ')}`,
     );
@@ -259,7 +260,7 @@ function assertAlreadySatisfiable(project, attempt, kinds, testPaths) {
   const changed = changedSinceStart(project, attempt);
   const offending = outsideCitedTests(project, testPaths, changed);
   if (offending.length > 0) {
-    throw new Error(`already-satisfied allows only the cited tests to change; outside them: ${namedOffenders(offending)}`);
+    throw new ClassifiedError('method-scope-conflict', `already-satisfied allows only the cited tests to change; outside them: ${namedOffenders(offending)}`);
   }
   return {
     observedPass,
@@ -285,41 +286,41 @@ function assertAlreadySatisfiable(project, attempt, kinds, testPaths) {
  * }} options
  */
 export function proposeMethod(project, options) {
-  if (options.choice !== 'no-red') throw new Error('--choice must be no-red');
+  if (options.choice !== 'no-red') throw new ClassifiedError('invalid-usage', '--choice must be no-red');
   const reason = options.reason;
   if (!REASON_CLASSES.includes(reason)) {
-    throw new Error(`--reason must be one of: ${REASON_CLASSES.join(', ')}`);
+    throw new ClassifiedError('invalid-usage', `--reason must be one of: ${REASON_CLASSES.join(', ')}`);
   }
   const rationale = requireText(options.rationale, '--rationale');
   const proposer = assertIdentity(options.proposer, '--implementer');
   const kinds = [...new Set(options.kinds || [])];
-  if (kinds.length === 0) throw new Error('method propose requires at least one --kind');
+  if (kinds.length === 0) throw new ClassifiedError('invalid-usage', 'method propose requires at least one --kind');
 
   const attempt = getAttempt(project, options.attemptId);
-  if (!attempt) throw new Error(`Attempt not found: ${options.attemptId}`);
+  if (!attempt) throw new ClassifiedError('attempt-not-found', `Attempt not found: ${options.attemptId}`);
   const reopened = openReopen(attempt);
   const reopenedKinds = reopened ? reopened.kinds : [];
   if (!PROPOSAL_STATES.includes(attempt.state)) {
     if (!reopened) {
-      throw new Error(`a method can be proposed only before red-confirmed or verifying (attempt state=${attempt.state})`);
+      throw new ClassifiedError('attempt-state-conflict', `a method can be proposed only before red-confirmed or verifying (attempt state=${attempt.state})`);
     }
     const outside = (options.kinds || []).filter((kind) => !reopenedKinds.includes(kind));
     if (outside.length > 0) {
-      throw new Error(`attempt was reopened for ${reopenedKinds.join(', ')}; ${outside.join(', ')} is outside that reopen`);
+      throw new ClassifiedError('attempt-state-conflict', `attempt was reopened for ${reopenedKinds.join(', ')}; ${outside.join(', ')} is outside that reopen`);
     }
   }
-  if (attempt.evidence?.method) throw new Error('attempt already has a method record');
+  if (attempt.evidence?.method) throw new ClassifiedError('attempt-state-conflict', 'attempt already has a method record');
   if (typeof attempt.implementerId === 'string' && attempt.implementerId !== proposer) {
-    throw new Error('--implementer must be the attempt implementer');
+    throw new ClassifiedError('identity-conflict', '--implementer must be the attempt implementer');
   }
 
   const item = getWorkItem(project, attempt.change, attempt.taskId);
-  if (!item) throw new Error(`Work item not found: ${attempt.change}/${attempt.taskId}`);
+  if (!item) throw new ClassifiedError('work-item-not-found', `Work item not found: ${attempt.change}/${attempt.taskId}`);
   if (item.factory?.taskType === 'lightweight') {
-    throw new Error('a method does not apply to a lightweight work item');
+    throw new ClassifiedError('attempt-state-conflict', 'a method does not apply to a lightweight work item');
   }
   if (reason !== ALREADY_SATISFIED && item.factory?.taskTypeSource !== 'inferred') {
-    throw new Error(
+    throw new ClassifiedError('task-classification-protected',
       `${attempt.change}/${attempt.taskId} has an explicit factory.taskType (${item.factory?.taskType}); `
       + 'a human set the class and an agent cannot override it',
     );
@@ -327,18 +328,18 @@ export function proposeMethod(project, options) {
   const required = redKindsFor(project, item);
   for (const kind of kinds) {
     if (!required.includes(kind)) {
-      throw new Error(`${kind} is not a required test kind of ${attempt.change}/${attempt.taskId}`);
+      throw new ClassifiedError('attempt-state-conflict', `${kind} is not a required test kind of ${attempt.change}/${attempt.taskId}`);
     }
     if (isFailingRed(redForKind(attempt, kind)) && !redInvalidated(project, attempt, kind)) {
-      throw new Error(`a failing red is already stored for ${kind}; withdraw it with idefactory red invalidate, or a method cannot replace it`);
+      throw new ClassifiedError('attempt-state-conflict', `a failing red is already stored for ${kind}; withdraw it with idefactory red invalidate, or a method cannot replace it`);
     }
     if (attempt.evidence?.redExceptions?.[kind]) {
-      throw new Error(`attempt already has a red exception for ${kind}`);
+      throw new ClassifiedError('attempt-state-conflict', `attempt already has a red exception for ${kind}`);
     }
   }
   const rejected = earlierRejection(project, attempt);
   if (rejected) {
-    throw new Error(
+    throw new ClassifiedError('method-rejected',
       `a no-red method for ${attempt.change}/${attempt.taskId} was rejected on attempt ${rejected.id}; a new no-red proposal for this item is refused`,
     );
   }
@@ -346,11 +347,11 @@ export function proposeMethod(project, options) {
   const testPaths = [...new Set((options.testPaths || []).map((entry) => normalizeTestPath(project, entry)))];
   if (reason === 'behavior-preserving') {
     if (testPaths.length === 0) {
-      throw new Error('a behavior-preserving method must cite at least one existing tracked test with --test-path');
+      throw new ClassifiedError('invalid-usage', 'a behavior-preserving method must cite at least one existing tracked test with --test-path');
     }
     for (const rel of testPaths) {
-      if (!fs.existsSync(path.join(project, rel))) throw new Error(`test path ${rel} does not exist`);
-      if (!isTracked(project, rel)) throw new Error(`test path ${rel} is not tracked by git`);
+      if (!fs.existsSync(path.join(project, rel))) throw new ClassifiedError('test-path-not-found', `test path ${rel} does not exist`);
+      if (!isTracked(project, rel)) throw new ClassifiedError('test-path-not-found', `test path ${rel} is not tracked by git`);
     }
   }
 
@@ -359,7 +360,7 @@ export function proposeMethod(project, options) {
     : null;
 
   const { sourceRevision } = resolveGitBinding(project);
-  if (!sourceRevision) throw new Error('method propose requires a resolvable git HEAD');
+  if (!sourceRevision) throw new ClassifiedError('revision-unavailable', 'method propose requires a resolvable git HEAD');
   const record = {
     schemaVersion: SCHEMA_VERSION,
     id: `method-${randomUUID()}`,
@@ -400,20 +401,20 @@ export function proposeMethod(project, options) {
  */
 export function reviewMethod(project, options) {
   const verdict = String(options.verdict || '').trim().toUpperCase();
-  if (!METHOD_VERDICTS.includes(verdict)) throw new Error('--verdict must be ACCEPT or REJECT');
+  if (!METHOD_VERDICTS.includes(verdict)) throw new ClassifiedError('invalid-usage', '--verdict must be ACCEPT or REJECT');
   const note = requireText(options.note, '--note');
   const reviewer = assertIdentity(options.reviewer, '--reviewer');
   const attempt = getAttempt(project, options.attemptId);
-  if (!attempt) throw new Error(`Attempt not found: ${options.attemptId}`);
+  if (!attempt) throw new ClassifiedError('attempt-not-found', `Attempt not found: ${options.attemptId}`);
   const method = readBoundMethod(project, attempt);
-  if (!method) throw new Error('attempt has no valid no-red method to review');
+  if (!method) throw new ClassifiedError('attempt-state-conflict', 'attempt has no valid no-red method to review');
   if (!REVIEW_STATES.includes(attempt.state)) {
-    throw new Error(`a method review applies once the attempt reaches verifying (attempt state=${attempt.state})`);
+    throw new ClassifiedError('attempt-state-conflict', `a method review applies once the attempt reaches verifying (attempt state=${attempt.state})`);
   }
-  if (attempt.evidence?.methodReview) throw new Error('attempt already has a method review');
+  if (attempt.evidence?.methodReview) throw new ClassifiedError('attempt-state-conflict', 'attempt already has a method review');
   for (const identity of [attempt.implementerId, method.proposer]) {
     if (typeof identity === 'string' && identity === reviewer) {
-      throw new Error('the method reviewer must differ from the implementer');
+      throw new ClassifiedError('identity-conflict', 'the method reviewer must differ from the implementer');
     }
   }
   let principal;
@@ -423,7 +424,7 @@ export function reviewMethod(project, options) {
       subject: options.principalSubject,
     });
     if (reviewer !== principal.subject) {
-      throw new Error('the method reviewer must equal the verified principal subject');
+      throw new ClassifiedError('identity-conflict', 'the method reviewer must equal the verified principal subject');
     }
   }
   const record = {
@@ -467,20 +468,20 @@ export function assertMethodAccepted(project, attempt) {
   if (!attempt?.evidence?.method) return;
   const method = readBoundMethod(project, attempt);
   if (!method) {
-    throw new Error('the no-red method record is missing or altered; the attempt cannot be accepted');
+    throw new ClassifiedError('method-record-invalid', 'the no-red method record is missing or altered; the attempt cannot be accepted');
   }
   const review = readBoundMethodReview(project, attempt);
   if (!review) {
-    throw new Error(
+    throw new ClassifiedError('method-review-required',
       `the no-red method needs a method review before accept; run idefactory method review ${attempt.id} --verdict ACCEPT|REJECT`,
     );
   }
   if (review.verdict !== 'ACCEPT') {
-    throw new Error(`the no-red method was rejected in review: ${review.note}`);
+    throw new ClassifiedError('method-rejected', `the no-red method was rejected in review: ${review.note}`);
   }
   for (const identity of [attempt.implementerId, method.proposer]) {
     if (typeof identity === 'string' && identity === review.reviewer) {
-      throw new Error('the method review must come from a reviewer other than the implementer');
+      throw new ClassifiedError('identity-conflict', 'the method review must come from a reviewer other than the implementer');
     }
   }
   if (method.reason === ALREADY_SATISFIED) assertStillSatisfied(project, attempt, method);
@@ -488,11 +489,11 @@ export function assertMethodAccepted(project, attempt) {
 
 function assertStillSatisfied(project, attempt, method) {
   if (!attempt.startRevision) {
-    throw new Error(`attempt ${attempt.id} has no start revision; its already-satisfied method cannot be checked`);
+    throw new ClassifiedError('revision-unavailable', `attempt ${attempt.id} has no start revision; its already-satisfied method cannot be checked`);
   }
   const offending = outsideCitedTests(project, method.testPaths || [], changedSinceStart(project, attempt));
   if (offending.length > 0) {
-    throw new Error(
+    throw new ClassifiedError('method-scope-conflict',
       `already-satisfied no longer holds: production paths changed after the proposal: ${namedOffenders(offending)}`,
     );
   }

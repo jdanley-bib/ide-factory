@@ -252,7 +252,7 @@ test('a second invalidation is refused without changing evidence and records the
     assert.equal(appended.length, 1);
     assert.equal(appended[0].type, 'command.error');
     assert.equal(appended[0].command, 'red waive');
-    assert.equal(appended[0].code, 'unclassified');
+    assert.equal(appended[0].code, 'attempt-state-conflict');
   } finally {
     cleanup(dir);
   }

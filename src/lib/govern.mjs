@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import { listReopenLines } from './attempt-reopen.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
@@ -231,38 +232,38 @@ const REVOKE_USAGE = 'Usage: idefactory revoke <id> --note "..." [--revoker <id>
 
 export function approve(project, id, note, scope = {}) {
   if (typeof scope.action === 'string' && consentRow(scope.action)) {
-    throw new Error(consentActionMessage(scope.action));
+    throw new ClassifiedError('invalid-usage', consentActionMessage(scope.action));
   }
   if (!id || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/.test(id)) {
-    throw new Error(APPROVE_USAGE);
+    throw new ClassifiedError('invalid-usage', APPROVE_USAGE);
   }
-  if (!note) throw new Error('--note is required');
+  if (!note) throw new ClassifiedError('invalid-usage', '--note is required');
   if (typeof scope.approver !== 'string' || scope.approver.length === 0) {
-    throw new Error('approve needs --approver <id>: a person is required to approve this action');
+    throw new ClassifiedError('invalid-usage', 'approve needs --approver <id>: a person is required to approve this action');
   }
   if (!actionRow(scope.action)) {
-    throw new Error(`${unknownActionMessage(scope.action)}\n${APPROVE_USAGE}`);
+    throw new ClassifiedError('invalid-usage', `${unknownActionMessage(scope.action)}\n${APPROVE_USAGE}`);
   }
   const external = isExternalEffectAction(scope.action);
   const standing = scope.standing === true;
   if (external) assertTarget(scope.target);
-  else if (scope.target !== undefined) throw new Error(`--target applies only to external-effect actions, not ${scope.action}`);
+  else if (scope.target !== undefined) throw new ClassifiedError('invalid-usage', `--target applies only to external-effect actions, not ${scope.action}`);
   if (standing) {
-    if (!external) throw new Error(`--standing applies only to external-effect actions, not ${scope.action}`);
-    if (scope.task !== undefined) throw new Error('--standing is not bound to a task; omit --task');
+    if (!external) throw new ClassifiedError('invalid-usage', `--standing applies only to external-effect actions, not ${scope.action}`);
+    if (scope.task !== undefined) throw new ClassifiedError('invalid-usage', '--standing is not bound to a task; omit --task');
   }
   const decisions = path.join(project, '.factory', 'decisions.md');
-  if (!fs.existsSync(decisions)) throw new Error('No .factory/decisions.md. Run idefactory init first.');
+  if (!fs.existsSync(decisions)) throw new ClassifiedError('factory-not-initialized', 'No .factory/decisions.md. Run idefactory init first.');
 
   const policyVersion = readPolicyVersion(project);
   if (standing && policyVersion < 2) {
-    throw new Error('a standing authorization needs governance policy version 2 and a verified principal');
+    throw new ClassifiedError('verified-principal-required', 'a standing authorization needs governance policy version 2 and a verified principal');
   }
   let sourceRevision;
   if (!standing) {
     const binding = resolveGitBinding(project);
     if (!binding.worktreeClean || !binding.sourceRevision) {
-      throw new Error('approval requires a clean worktree and resolvable HEAD (factory run-state dirt ignored)');
+      throw new ClassifiedError('worktree-not-clean', 'approval requires a clean worktree and resolvable HEAD (factory run-state dirt ignored)');
     }
     sourceRevision = binding.sourceRevision;
   }
@@ -275,7 +276,7 @@ export function approve(project, id, note, scope = {}) {
       subject: scope.principalSubject,
     });
     if (scope.approver !== principal.subject) {
-      throw new Error('approval approver must equal the verified principal subject');
+      throw new ClassifiedError('identity-conflict', 'approval approver must equal the verified principal subject');
     }
   }
   const record = standing
@@ -328,14 +329,14 @@ export function approve(project, id, note, scope = {}) {
  * Under policy version 2 the revoker must be a verified principal.
  */
 export function revokeApproval(project, id, note, scope = {}) {
-  if (!id || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/.test(id)) throw new Error(REVOKE_USAGE);
-  if (!note) throw new Error('--note is required');
+  if (!id || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/.test(id)) throw new ClassifiedError('invalid-usage', REVOKE_USAGE);
+  if (!note) throw new ClassifiedError('invalid-usage', '--note is required');
   const dir = path.join(project, '.factory', 'approvals');
-  if (!fs.existsSync(path.join(dir, `${id}.json`))) throw new Error(`no approval ${id} to revoke`);
+  if (!fs.existsSync(path.join(dir, `${id}.json`))) throw new ClassifiedError('approval-not-found', `no approval ${id} to revoke`);
   const revokedFile = path.join(dir, `${id}.revoked.json`);
-  if (fs.existsSync(revokedFile)) throw new Error(`approval ${id} is already revoked`);
+  if (fs.existsSync(revokedFile)) throw new ClassifiedError('approval-already-revoked', `approval ${id} is already revoked`);
   const decisions = path.join(project, '.factory', 'decisions.md');
-  if (!fs.existsSync(decisions)) throw new Error('No .factory/decisions.md. Run idefactory init first.');
+  if (!fs.existsSync(decisions)) throw new ClassifiedError('factory-not-initialized', 'No .factory/decisions.md. Run idefactory init first.');
 
   const policyVersion = readPolicyVersion(project);
   let principal;
@@ -346,7 +347,7 @@ export function revokeApproval(project, id, note, scope = {}) {
       subject: scope.principalSubject,
     });
     if (revoker !== principal.subject) {
-      throw new Error('revoker must equal the verified principal subject');
+      throw new ClassifiedError('identity-conflict', 'revoker must equal the verified principal subject');
     }
   } else if (revoker !== undefined) {
     assertIdentity(revoker, '--revoker');
@@ -404,12 +405,12 @@ export const LOCKOUT_CAUSES = ['retry-cap', 'identity-conflict', 'untrusted-evid
 
 export function createLockout(project, { agent, reviewer, reason, cause = null }) {
   if (cause !== null && !LOCKOUT_CAUSES.includes(cause)) {
-    throw new Error(`lockout cause must be one of ${LOCKOUT_CAUSES.join(', ')}`);
+    throw new ClassifiedError('invalid-usage', `lockout cause must be one of ${LOCKOUT_CAUSES.join(', ')}`);
   }
   assertLockoutIdentity(project, agent, '--agent', LOCKOUT_CREATE_USAGE);
   assertLockoutIdentity(project, reviewer, '--reviewer', LOCKOUT_CREATE_USAGE);
   if (!reason || typeof reason !== 'string') {
-    throw new Error(`lockout requires --reason\nUsage: ${LOCKOUT_CREATE_USAGE}`);
+    throw new ClassifiedError('invalid-usage', `lockout requires --reason\nUsage: ${LOCKOUT_CREATE_USAGE}`);
   }
   const who = reviewer;
   const id = randomUUID();
@@ -449,11 +450,11 @@ export function lockout(project, options) {
  */
 export function resolveLockout(project, id, { resolver, reason }) {
   if (!id || typeof id !== 'string') {
-    throw new Error(`Usage: ${LOCKOUT_RESOLVE_USAGE}`);
+    throw new ClassifiedError('invalid-usage', `Usage: ${LOCKOUT_RESOLVE_USAGE}`);
   }
   assertLockoutIdentity(project, resolver, '--resolver', LOCKOUT_RESOLVE_USAGE);
   if (!reason || typeof reason !== 'string') {
-    throw new Error(`lockout resolve requires --reason\nUsage: ${LOCKOUT_RESOLVE_USAGE}`);
+    throw new ClassifiedError('invalid-usage', `lockout resolve requires --reason\nUsage: ${LOCKOUT_RESOLVE_USAGE}`);
   }
 
   const legacy = findLegacyLockout(project, id);
@@ -463,14 +464,19 @@ export function resolveLockout(project, id, { resolver, reason }) {
 
   const createdPath = lockoutCreatedPath(project, id);
   if (!fs.existsSync(createdPath)) {
-    throw new Error(`Lockout not found: ${id}`);
+    throw new ClassifiedError('lockout-not-found', `Lockout not found: ${id}`);
   }
   const created = readJsonFile(createdPath);
   if (!isValidCreatedRecord(created) || created.id !== id) {
-    throw new Error(`Lockout creation record is invalid: ${id}`);
+    throw new ClassifiedError('lockout-record-conflict', `Lockout creation record is invalid: ${id}`);
   }
   if (resolver === created.agent) {
-    throw new Error("lockout resolve needs an identity other than the locked agent's");
+    throw new ClassifiedError('identity-conflict', "lockout resolve needs an identity other than the locked agent's", {
+      context: {
+        lockoutResolverConflict: !fs.existsSync(lockoutResolvedPath(project, id)),
+        lockoutResolverCapped: created.cause === 'retry-cap',
+      },
+    });
   }
   if (readPolicyVersion(project) >= 2) {
     confirmPrincipal(project, {
@@ -548,7 +554,12 @@ export function hasActiveCappedLockout(project) {
 function resolveLegacyLockout(project, legacy, { resolver, reason }) {
   const { basename, absPath, relPath, body, digest, agent } = legacy;
   if (resolver === agent) {
-    throw new Error("lockout resolve needs an identity other than the locked agent's");
+    throw new ClassifiedError('identity-conflict', "lockout resolve needs an identity other than the locked agent's", {
+      context: {
+        lockoutResolverConflict: !fs.existsSync(lockoutResolvedPath(project, basename)),
+        lockoutResolverCapped: false,
+      },
+    });
   }
   if (readPolicyVersion(project) >= 2) {
     confirmPrincipal(project, {
@@ -575,14 +586,14 @@ function resolveLegacyLockout(project, legacy, { resolver, reason }) {
     if (!isValidCreatedRecord(existing)
       || existing.legacyPath !== relPath
       || existing.legacyDigest !== digest) {
-      throw new Error(`Legacy lockout creation reference conflict: ${basename}`);
+      throw new ClassifiedError('lockout-record-conflict', `Legacy lockout creation reference conflict: ${basename}`);
     }
   }
 
   // Never rename or delete the legacy note; re-read to prove bytes unchanged so far.
   const currentBody = fs.readFileSync(absPath, 'utf8');
   if (contentDigest(currentBody) !== digest) {
-    throw new Error(`Legacy lockout note changed during resolve: ${basename}`);
+    throw new ClassifiedError('lockout-record-conflict', `Legacy lockout note changed during resolve: ${basename}`);
   }
 
   const resolvedPath = lockoutResolvedPath(project, basename);
@@ -595,7 +606,7 @@ function resolveLegacyLockout(project, legacy, { resolver, reason }) {
   const result = writeOrMatchResolution(project, basename, resolvedPath, resolution);
   const afterBody = fs.readFileSync(absPath, 'utf8');
   if (contentDigest(afterBody) !== digest) {
-    throw new Error(`Legacy lockout note must not be mutated: ${basename}`);
+    throw new ClassifiedError('lockout-record-conflict', `Legacy lockout note must not be mutated: ${basename}`);
   }
   return result;
 }
@@ -604,12 +615,12 @@ function writeOrMatchResolution(project, id, resolvedPath, resolution) {
   if (fs.existsSync(resolvedPath)) {
     const existing = readJsonFile(resolvedPath);
     if (!isValidResolvedRecord(existing)) {
-      throw new Error(`Lockout resolution record is invalid: ${id}`);
+      throw new ClassifiedError('lockout-record-conflict', `Lockout resolution record is invalid: ${id}`);
     }
     if (existing.resolver === resolution.resolver && existing.reason === resolution.reason) {
       return { id, resolvedPath };
     }
-    throw new Error(`Lockout already resolved with conflicting inputs: ${id}`);
+    throw new ClassifiedError('lockout-record-conflict', `Lockout already resolved with conflicting inputs: ${id}`);
   }
   writeJsonExclusive(resolvedPath, resolution);
   ledger(project, 'lockout-resolve', { id, resolver: resolution.resolver });
@@ -666,7 +677,7 @@ function assertLockoutIdentity(project, value, label, usage) {
     return assertIdentity(value, label);
   } catch (error) {
     if (typeof value === 'string' && recordedAttemptIdentities(project).has(value)) return value;
-    throw new Error(`${error.message}\nUsage: ${usage}`);
+    throw new ClassifiedError('invalid-usage', `${error.message}\nUsage: ${usage}`);
   }
 }
 
@@ -677,7 +688,7 @@ function parseLegacyLockoutFields(body) {
   try {
     assertIdentity(agent, 'legacy lockout note "Agent:" line');
   } catch (error) {
-    throw new Error(`legacy lockout note must name a valid Agent: ${error.message}`);
+    throw new ClassifiedError('lockout-record-conflict', `legacy lockout note must name a valid Agent: ${error.message}`);
   }
   return { agent, reviewer, reason };
 }
@@ -735,11 +746,11 @@ function readJsonFile(file) {
 
 function recordDecision(project, id, note, status) {
   if (!id || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/.test(id)) {
-    throw new Error(`Usage: idefactory ${status === 'accepted' ? 'approve' : 'reject'} <id> --note "..."`);
+    throw new ClassifiedError('invalid-usage', `Usage: idefactory ${status === 'accepted' ? 'approve' : 'reject'} <id> --note "..."`);
   }
-  if (!note) throw new Error('--note is required');
+  if (!note) throw new ClassifiedError('invalid-usage', '--note is required');
   const decisions = path.join(project, '.factory', 'decisions.md');
-  if (!fs.existsSync(decisions)) throw new Error('No .factory/decisions.md. Run idefactory init first.');
+  if (!fs.existsSync(decisions)) throw new ClassifiedError('factory-not-initialized', 'No .factory/decisions.md. Run idefactory init first.');
   const stamp = stampNow();
   const entry = `\n## ${stamp.slice(0, 10)} ${status} ${id}\n\nStatus: ${status}\nId: ${id}\nNote: ${note}\n`;
   fs.appendFileSync(decisions, entry.endsWith('\n') ? entry : `${entry}\n`);

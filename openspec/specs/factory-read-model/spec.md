@@ -6,7 +6,7 @@ Gives operators one read-only JSON view of factory status and metrics derived fr
 ## Requirements
 
 ### Requirement: JSON status is read-only
-`idefactory status --json` SHALL print one JSON object to stdout and SHALL NOT create or modify any file.
+`idefactory status --json` SHALL print one JSON object to stdout and SHALL NOT create or modify any file. On non-zero exit in an initialized project, a classified `command.error` and, where already required, deduplicated blocked-stop events and per-item reports are the only exceptions to any no-write condition here.
 
 #### Scenario: Status document
 - **WHEN** status runs with `--json` on an installed factory

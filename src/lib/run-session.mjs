@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -98,10 +99,10 @@ export class InvalidBudgetError extends Error {
  */
 export function validateRunSession(session) {
   if (!session || typeof session !== 'object' || Array.isArray(session)) {
-    throw new Error('run session must be an object');
+    throw new ClassifiedError('invalid-session', 'run session must be an object');
   }
   if (session.schemaVersion !== SUPPORTED_SCHEMA_VERSION) {
-    throw new Error(`unsupported run session schema version: ${session.schemaVersion}`);
+    throw new ClassifiedError('invalid-session', `unsupported run session schema version: ${session.schemaVersion}`);
   }
 
   requireString(session, 'runId');
@@ -109,16 +110,16 @@ export function validateRunSession(session) {
   requireString(session, 'startedAt');
 
   if (!RUN_SESSION_STATUSES.has(session.status)) {
-    throw new Error('run session status must be "open", "paused", "abandoned", or "closed"');
+    throw new ClassifiedError('invalid-session', 'run session status must be "open", "paused", "abandoned", or "closed"');
   }
 
   const budgets = session.budgets;
   if (!budgets || typeof budgets !== 'object' || Array.isArray(budgets)) {
-    throw new Error('run session requires budgets object');
+    throw new ClassifiedError('invalid-session', 'run session requires budgets object');
   }
   for (const key of REQUIRED_BUDGET_KEYS) {
     if (!Number.isInteger(budgets[key]) || budgets[key] <= 0) {
-      throw new Error(`run session budgets.${key} must be a positive integer`);
+      throw new ClassifiedError('invalid-session', `run session budgets.${key} must be a positive integer`);
     }
   }
 
@@ -127,10 +128,10 @@ export function validateRunSession(session) {
   requireNonNegativeInteger(session, 'failureCount');
 
   if (!('lastRequestFingerprint' in session)) {
-    throw new Error('run session requires lastRequestFingerprint');
+    throw new ClassifiedError('invalid-session', 'run session requires lastRequestFingerprint');
   }
   if (!('stopReason' in session)) {
-    throw new Error('run session requires stopReason');
+    throw new ClassifiedError('invalid-session', 'run session requires stopReason');
   }
   const clearedStops = Array.isArray(session.clearedStops) ? session.clearedStops : [];
 
@@ -199,7 +200,7 @@ export function readRunSession(filePath) {
   try {
     parsed = JSON.parse(bytes.toString('utf8'));
   } catch (err) {
-    throw new Error(`invalid run session JSON: ${err.message}`);
+    throw new ClassifiedError('invalid-session', `invalid run session JSON: ${err.message}`);
   }
   return validateRunSession(parsed);
 }
@@ -659,7 +660,7 @@ export function refreshFailures(project, session, { now = new Date() } = {}) {
  * @returns {object}
  */
 export function createRunSession(project, { change, budgets, now = new Date(), env = process.env } = {}) {
-  if (!change) throw new Error('createRunSession requires change');
+  if (!change) throw new ClassifiedError('invalid-usage', 'createRunSession requires change');
   const startedAt = now.toISOString();
   const baselineDoneIds = doneWorkItemIds(project, change);
   const baselineFailureIds = collectFailureRecordIds(project, change);
@@ -715,7 +716,7 @@ export function openOrResumeRunSession(project, {
   condition = () => ({ holds: false, resolution: 'state-changed' }),
   transition = {},
 } = {}) {
-  if (!change) throw new Error('openOrResumeRunSession requires change');
+  if (!change) throw new ClassifiedError('invalid-usage', 'openOrResumeRunSession requires change');
   const existing = latestRunSession(project, change);
   if (newRun && existing) {
     const created = createRunSession(project, { change, budgets, now, env });
@@ -781,7 +782,7 @@ export function openOrResumeRunSession(project, {
   }
   const unmatched = unmatchedOpenRunIds(project, change);
   if (unmatched.length > 0) {
-    throw new Error(
+    throw new ClassifiedError('invalid-session',
       `invalid-session: ledger run-session-opened for ${unmatched[0]} has no session file and no close line`,
     );
   }
@@ -791,7 +792,7 @@ export function openOrResumeRunSession(project, {
 function assertLedgerWithinSession(project, session) {
   const highWater = ledgerAgentStepHighWater(project, session.runId);
   if (highWater > session.agentSteps) {
-    throw new Error(
+    throw new ClassifiedError('invalid-session',
       `invalid-session: ledger agent-step high-water ${highWater} exceeds session file agentSteps ${session.agentSteps}`,
     );
   }
@@ -1017,12 +1018,12 @@ function resolveOptionalCostCeiling(flagValue, configValue, label) {
 
 function requireString(session, key) {
   if (typeof session[key] !== 'string' || session[key].length === 0) {
-    throw new Error(`run session requires non-empty string ${key}`);
+    throw new ClassifiedError('invalid-session', `run session requires non-empty string ${key}`);
   }
 }
 
 function requireNonNegativeInteger(session, key) {
   if (!Number.isInteger(session[key]) || session[key] < 0) {
-    throw new Error(`run session requires non-negative integer ${key}`);
+    throw new ClassifiedError('invalid-session', `run session requires non-negative integer ${key}`);
   }
 }

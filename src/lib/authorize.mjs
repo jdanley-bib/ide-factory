@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import { actionIds, actionRow, assertTarget, consentActionIds, consentRow, isExternalEffectAction, unknownActionMessage } from './approval-actions.mjs';
 import { effectiveShare } from './reflection-consent.mjs';
 import { attemptsForItem } from './reconcile-diff.mjs';
@@ -24,9 +25,9 @@ export function approveCommandFor(project, request) {
 function authorizeConsent(project, flags, env) {
   const row = consentRow(flags.action);
   if (flags.change !== undefined || flags.task !== undefined) {
-    throw new Error(`--change and --task do not apply to ${row.id}; it is answered by project consent\n${AUTHORIZE_USAGE}`);
+    throw new ClassifiedError('invalid-usage', `--change and --task do not apply to ${row.id}; it is answered by project consent\n${AUTHORIZE_USAGE}`);
   }
-  if (typeof flags.target !== 'string') throw new Error(`--target is required for ${row.id}\n${AUTHORIZE_USAGE}`);
+  if (typeof flags.target !== 'string') throw new ClassifiedError('invalid-usage', `--target is required for ${row.id}\n${AUTHORIZE_USAGE}`);
   assertTarget(flags.target);
   const request = { action: row.id, target: flags.target };
   if (!row.targets.includes(flags.target)) {
@@ -52,15 +53,15 @@ export function authorizeRequest(project, flags, env = process.env) {
   const action = typeof flags.action === 'string' ? flags.action : '';
   const task = typeof flags.task === 'string' ? flags.task : undefined;
   const target = typeof flags.target === 'string' ? flags.target : undefined;
-  if (!change || !action) throw new Error(AUTHORIZE_USAGE);
+  if (!change || !action) throw new ClassifiedError('invalid-usage', AUTHORIZE_USAGE);
   const row = actionRow(action);
-  if (!row) throw new Error(`${unknownActionMessage(action)}; consent actions (no --change): ${consentActionIds().join(', ')}\n${AUTHORIZE_USAGE}`);
+  if (!row) throw new ClassifiedError('invalid-usage', `${unknownActionMessage(action)}; consent actions (no --change): ${consentActionIds().join(', ')}\n${AUTHORIZE_USAGE}`);
   if (isExternalEffectAction(action)) {
-    if (target === undefined) throw new Error(`--target is required for ${action}\n${AUTHORIZE_USAGE}`);
+    if (target === undefined) throw new ClassifiedError('invalid-usage', `--target is required for ${action}\n${AUTHORIZE_USAGE}`);
     assertTarget(target);
   } else {
-    if (target !== undefined) throw new Error(`--target applies only to external-effect actions (${actionIds().filter(isExternalEffectAction).join(', ')})`);
-    if (!task) throw new Error(`--task is required for ${action}\n${AUTHORIZE_USAGE}`);
+    if (target !== undefined) throw new ClassifiedError('invalid-usage', `--target applies only to external-effect actions (${actionIds().filter(isExternalEffectAction).join(', ')})`);
+    if (!task) throw new ClassifiedError('invalid-usage', `--task is required for ${action}\n${AUTHORIZE_USAGE}`);
   }
 
   let verificationProfile;

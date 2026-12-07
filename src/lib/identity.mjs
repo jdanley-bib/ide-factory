@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 export const IDENTITY_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._@:+-]{0,127}$/;
 
 export const IDENTITY_FORMAT_TEXT = 'use 1-128 characters from letters, digits, . _ @ : + - and start with a letter or digit';
@@ -25,10 +26,10 @@ function shownValue(value) {
  */
 export function assertIdentity(value, label) {
   if (typeof value !== 'string' || value.length === 0) {
-    throw new Error(`${label} needs a value`);
+    throw new ClassifiedError('invalid-usage', `${label} needs a value`);
   }
   if (!IDENTITY_PATTERN.test(value)) {
-    throw new Error(`${label} ${shownValue(value)} is not a valid identity: ${IDENTITY_FORMAT_TEXT}`);
+    throw new ClassifiedError('invalid-usage', `${label} ${shownValue(value)} is not a valid identity: ${IDENTITY_FORMAT_TEXT}`);
   }
   return value;
 }

@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -135,7 +136,7 @@ export function localStoreRoot(project) {
   });
   const out = result.status === 0 ? (result.stdout || '').trim() : '';
   if (!out) {
-    throw new Error(
+    throw new ClassifiedError('local-store-unavailable',
       `state.location is local in ${key}/.factory/config.json, but ${key} is not a git worktree, `
       + 'so the run-state store (idefactory/ in the git common directory) cannot be found.',
     );

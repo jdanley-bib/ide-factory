@@ -45,13 +45,20 @@ test('a closed host-usage-unavailable stop reopens the same session once the met
   const dir = tempProject();
   try {
     await seedChange(dir, { tasks: BASIC_TASK });
-    const first = await idefactory(dir, ['run', '--change', 'demo', '--max-cost', '5']);
+    const first = await idefactory(dir, ['run', '--change', 'demo', '--max-cost', '5', '--json']);
     assert.equal(first.code, 1, first.err + first.out);
+    const failed = JSON.parse(first.out);
+    assert.equal(failed.stopReason, 'host-usage-unavailable');
+    assert.equal(failed.blocked.invariant.code, 'host-usage-unavailable');
     const closed = readRunSession(path.join(runsDir(dir), sessionFiles(dir)[0]));
     assert.equal(closed.stopReason, 'host-usage-unavailable');
 
-    const resumed = await idefactory(dir, ['run', '--change', 'demo', '--max-cost', '5', '--host-cost', '1']);
+    const resumed = await idefactory(dir, ['run', '--change', 'demo', '--max-cost', '5', '--host-cost', '1', '--json']);
     assert.equal(resumed.code, 2, resumed.err + resumed.out);
+    const handoff = JSON.parse(resumed.out);
+    assert.equal(handoff.stopReason, 'needs-agent');
+    assert.ok(handoff.request);
+    assert.ok(['needs-agent', 'needs-review'].includes(handoff.blocked.invariant.code));
     const reopened = readRunSession(path.join(runsDir(dir), sessionFiles(dir)[0]));
     assert.equal(reopened.runId, closed.runId);
     assert.equal(reopened.status, 'open');

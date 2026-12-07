@@ -161,7 +161,7 @@ A cloud run SHALL run `reflect run` and commit the findings and SHALL NOT run `r
 - **THEN** the finding is submitted if consent and credentials allow it
 
 ### Requirement: Dry run
-`reflect submit --dry-run` SHALL print each issue or comment it would make and SHALL send nothing, write nothing, and call no network.
+`reflect submit --dry-run` SHALL print each issue or comment it would make and SHALL send nothing, write nothing, and call no network. On non-zero exit in an initialized project, a classified `command.error` and, where already required, deduplicated blocked-stop events and per-item reports are the only exceptions to any no-write condition here.
 
 #### Scenario: Dry run
 - **WHEN** `reflect submit --dry-run` runs with two warranted findings

@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -61,18 +62,18 @@ export function standingMaxMs(project) {
  */
 export function validateScopedApproval(record, options = {}) {
   if (!record || typeof record !== 'object' || Array.isArray(record)) {
-    throw new Error('approval must be an object');
+    throw new ClassifiedError('approval-record-invalid', 'approval must be an object');
   }
   if (record.schemaVersion === 3) return validateStandingApproval(record, options);
 
   for (const field of REQUIRED_FIELDS) {
     if (record[field] === undefined || record[field] === null || record[field] === '') {
-      throw new Error(`approval missing required scope field: ${field}`);
+      throw new ClassifiedError('approval-record-invalid', `approval missing required scope field: ${field}`);
     }
   }
 
   if (record.schemaVersion !== 1 && record.schemaVersion !== 2) {
-    throw new Error(`unsupported approval schema version: ${record.schemaVersion}`);
+    throw new ClassifiedError('approval-record-invalid', `unsupported approval schema version: ${record.schemaVersion}`);
   }
 
   requireNonEmptyString(record, 'change');
@@ -83,16 +84,16 @@ export function validateScopedApproval(record, options = {}) {
   requireNonEmptyString(record, 'expiry');
 
   if (!actionRow(record.action)) {
-    throw new Error(`approval ${unknownActionMessage(record.action)}`);
+    throw new ClassifiedError('approval-record-invalid', `approval ${unknownActionMessage(record.action)}`);
   }
   if (isExternalEffectAction(record.action)) {
     if (typeof record.target !== 'string' || !TARGET_FORMAT.test(record.target)) {
-      throw new Error(`approval for ${record.action} requires a valid target`);
+      throw new ClassifiedError('approval-record-invalid', `approval for ${record.action} requires a valid target`);
     }
   }
 
   if (!Number.isInteger(record.policyVersion) || record.policyVersion <= 0) {
-    throw new Error('approval policyVersion must be a positive integer');
+    throw new ClassifiedError('approval-record-invalid', 'approval policyVersion must be a positive integer');
   }
 
   checkLifetime(record, MAX_LIFETIME_MS, '24 hours');
@@ -103,7 +104,7 @@ export function validateScopedApproval(record, options = {}) {
     && implementerId.length > 0
     && record.approver === implementerId
   ) {
-    throw new Error('approval approver must differ from the implementer');
+    throw new ClassifiedError('identity-conflict', 'approval approver must differ from the implementer');
   }
 
   if (record.schemaVersion === 2) validatePrincipal(record);
@@ -128,48 +129,48 @@ function checkLifetime(record, maxMs, label) {
   const issuedAt = Date.parse(record.issuance);
   const expiresAt = Date.parse(record.expiry);
   if (Number.isNaN(issuedAt) || Number.isNaN(expiresAt)) {
-    throw new Error('approval issuance and expiry must be valid ISO timestamps');
+    throw new ClassifiedError('approval-record-invalid', 'approval issuance and expiry must be valid ISO timestamps');
   }
   if (expiresAt <= issuedAt) {
-    throw new Error('approval expiry must be later than issuance');
+    throw new ClassifiedError('approval-record-invalid', 'approval expiry must be later than issuance');
   }
   if (expiresAt - issuedAt > maxMs) {
-    throw new Error(`approval expiry must be no more than ${label} after issuance`);
+    throw new ClassifiedError('approval-record-invalid', `approval expiry must be no more than ${label} after issuance`);
   }
 }
 
 function validatePrincipal(record) {
   const principal = record.principal;
   if (!principal || typeof principal !== 'object' || Array.isArray(principal)) {
-    throw new Error('approval principal is required');
+    throw new ClassifiedError('approval-record-invalid', 'approval principal is required');
   }
   for (const field of ['provider', 'subject', 'issuer', 'verifiedAt']) {
     if (typeof principal[field] !== 'string' || principal[field].length === 0) {
-      throw new Error(`approval principal ${field} must be a non-empty string`);
+      throw new ClassifiedError('approval-record-invalid', `approval principal ${field} must be a non-empty string`);
     }
   }
   if (record.approver !== principal.subject) {
-    throw new Error('approval approver must equal the verified principal subject');
+    throw new ClassifiedError('identity-conflict', 'approval approver must equal the verified principal subject');
   }
 }
 
 function validateStandingApproval(record, options) {
   for (const field of ['change', 'action', 'target', 'approver', 'issuance', 'expiry']) {
     if (typeof record[field] !== 'string' || record[field].length === 0) {
-      throw new Error(`standing authorization missing required field: ${field}`);
+      throw new ClassifiedError('approval-record-invalid', `standing authorization missing required field: ${field}`);
     }
   }
-  if (record.standing !== true) throw new Error('standing authorization must set standing: true');
-  if (!actionRow(record.action)) throw new Error(`standing authorization ${unknownActionMessage(record.action)}`);
+  if (record.standing !== true) throw new ClassifiedError('approval-record-invalid', 'standing authorization must set standing: true');
+  if (!actionRow(record.action)) throw new ClassifiedError('approval-record-invalid', `standing authorization ${unknownActionMessage(record.action)}`);
   if (!isExternalEffectAction(record.action)) {
-    throw new Error(`a standing authorization applies only to external-effect actions, not ${record.action}`);
+    throw new ClassifiedError('approval-record-invalid', `a standing authorization applies only to external-effect actions, not ${record.action}`);
   }
-  if (!TARGET_FORMAT.test(record.target)) throw new Error('standing authorization requires a valid target');
+  if (!TARGET_FORMAT.test(record.target)) throw new ClassifiedError('approval-record-invalid', 'standing authorization requires a valid target');
   if (!Number.isInteger(record.policyVersion) || record.policyVersion < 2) {
-    throw new Error('a standing authorization needs governance policy version 2');
+    throw new ClassifiedError('approval-record-invalid', 'a standing authorization needs governance policy version 2');
   }
   if (record.task !== undefined || record.sourceRevision !== undefined) {
-    throw new Error('a standing authorization is not bound to a task or revision');
+    throw new ClassifiedError('approval-record-invalid', 'a standing authorization is not bound to a task or revision');
   }
   const maxMs = options.standingMaxMs ?? DEFAULT_STANDING_MAX_HOURS * 60 * 60 * 1000;
   checkLifetime(record, maxMs, `${Math.round(maxMs / 3_600_000)} hours`);
@@ -205,7 +206,7 @@ export function writeScopedApproval(project, id, record, options = {}) {
     ...options,
   });
   if (!id || typeof id !== 'string') {
-    throw new Error('approval id is required');
+    throw new ClassifiedError('approval-record-invalid', 'approval id is required');
   }
   const approvalsDir = path.join(project, '.factory', 'approvals');
   const file = path.join(approvalsDir, `${id}.json`);
@@ -215,7 +216,7 @@ export function writeScopedApproval(project, id, record, options = {}) {
 
 function requireNonEmptyString(record, field) {
   if (typeof record[field] !== 'string' || record[field].length === 0) {
-    throw new Error(`approval ${field} must be a non-empty string`);
+    throw new ClassifiedError('approval-record-invalid', `approval ${field} must be a non-empty string`);
   }
 }
 
@@ -396,13 +397,13 @@ export function assertPassingCliSecurityEvidence(project, attempt, item, require
 
   const registryPath = path.join(project, '.factory', 'checks.json');
   if (!fs.existsSync(registryPath)) {
-    throw new Error('security evidence requires check registry: .factory/checks.json');
+    throw new ClassifiedError('check-registry-invalid', 'security evidence requires check registry: .factory/checks.json');
   }
   let rawRegistry;
   try {
     rawRegistry = JSON.parse(readText(registryPath));
   } catch {
-    throw new Error('invalid check registry JSON');
+    throw new ClassifiedError('check-registry-invalid', 'invalid check registry JSON');
   }
   const rawChecks = rawRegistry?.checks && typeof rawRegistry.checks === 'object'
     && !Array.isArray(rawRegistry.checks)
@@ -411,7 +412,7 @@ export function assertPassingCliSecurityEvidence(project, attempt, item, require
 
   const snapshot = gitSnapshot(project);
   if (!snapshot.worktreeClean || !snapshot.head) {
-    throw new Error('security evidence requires a clean git worktree at the current HEAD');
+    throw new ClassifiedError('worktree-not-clean', 'security evidence requires a clean git worktree at the current HEAD');
   }
 
   const security = attempt.evidence?.security || [];
@@ -420,13 +421,13 @@ export function assertPassingCliSecurityEvidence(project, attempt, item, require
   for (const kind of required) {
     const rawEntry = rawChecks[kind];
     if (rawEntry === undefined) {
-      throw new Error(`Missing passing CLI security evidence for: ${kind}`);
+      throw new ClassifiedError('security-evidence-unmet', `Missing passing CLI security evidence for: ${kind}`);
     }
     if (!Array.isArray(rawEntry?.argv) || rawEntry.argv.length === 0) {
-      throw new Error(`Security check kind has no argv mapping: ${kind}`);
+      throw new ClassifiedError('check-registry-invalid', `Security check kind has no argv mapping: ${kind}`);
     }
     if (!rawEntry.argv.every((part) => typeof part === 'string' && part.length > 0)) {
-      throw new Error(`Security check kind has no argv mapping: ${kind}`);
+      throw new ClassifiedError('check-registry-invalid', `Security check kind has no argv mapping: ${kind}`);
     }
     const registryDigest = commandDigest(rawEntry.argv);
 
@@ -460,7 +461,7 @@ export function assertPassingCliSecurityEvidence(project, attempt, item, require
       failureReason = failureReason || reason;
     }
     if (!passed) {
-      throw new Error(failureReason || `Missing passing CLI security evidence for: ${kind}`);
+      throw new ClassifiedError('security-evidence-unmet', failureReason || `Missing passing CLI security evidence for: ${kind}`);
     }
   }
 }

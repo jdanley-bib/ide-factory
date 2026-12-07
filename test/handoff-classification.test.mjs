@@ -276,12 +276,14 @@ test('the stop is recorded once, as handled, and resolves from live evaluation',
   }
 });
 
-test('an unclassified failure is still recorded as a command error', async () => {
+test('an illegal transition is recorded as a classified command error', async () => {
   const { dir, attemptId } = await fixture();
   try {
     const refused = await idefactory(dir, ['attempt', 'transition', attemptId, 'accepted', '--json']);
     assert.notEqual(refused.code, 0);
-    assert.ok(readControlEvents(dir).some((event) => event.type === 'command.error' && event.code === 'unclassified'));
+    const report = JSON.parse(refused.out);
+    assert.equal(report.blocked.invariant.code, 'illegal-transition');
+    assert.ok(readControlEvents(dir).some((event) => event.type === 'command.error' && event.code === report.blocked.invariant.code));
   } finally {
     cleanup(dir);
   }

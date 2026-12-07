@@ -1,5 +1,5 @@
 import { standingDecisionsText } from './standing-decisions.mjs';
-import { BlockedError, haltError } from './blocked-error.mjs';
+import { BlockedError, haltError, ClassifiedError } from './blocked-error.mjs';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -37,7 +37,7 @@ export function parseChangeRoute(markdown) {
     const match = line.match(/^factory-route:\s*(\S+)\s*$/);
     if (!match) continue;
     if (match[1] !== 'quick' && match[1] !== 'full') {
-      throw new Error(`factory-route must be quick or full, got ${match[1]}`);
+      throw new ClassifiedError('task-configuration-invalid', `factory-route must be quick or full, got ${match[1]}`);
     }
     return match[1];
   }
@@ -77,7 +77,7 @@ export function loadChangeTasks(project, change) {
   assertChangeName(change);
   const file = path.join(project, 'openspec', 'changes', change, 'tasks.md');
   if (!fs.existsSync(file)) {
-    throw new Error(`OpenSpec change not found: openspec/changes/${change}/tasks.md`);
+    throw new ClassifiedError('change-not-found', `OpenSpec change not found: openspec/changes/${change}/tasks.md`);
   }
   const markdown = fs.readFileSync(file, 'utf8');
   const changeRoute = parseChangeRoute(markdown);
@@ -652,7 +652,7 @@ function readConfig(project) {
 
 function assertChangeName(change) {
   if (!change || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(change)) {
-    throw new Error('Usage: idefactory sync-tasks <change-name>');
+    throw new ClassifiedError('invalid-usage', 'Usage: idefactory sync-tasks <change-name>');
   }
 }
 

@@ -4,7 +4,7 @@ import { getAttempt, rejectionOutcomeOf, startAttempt, transitionAttempt } from 
 import { REPOINT_USAGE, applyRepoint, repointPreview } from './attempt-repoint.mjs';
 import { completeWorkItem } from './complete.mjs';
 import { approve, createLockout, doctor, orphanAttemptLines, reject, resolveLockout, revokeApproval, status } from './govern.mjs';
-import { blockedReportForError, buildBlockedReport, nextLine, recordStop, resolveSetupStop } from './blocked-states.mjs';
+import { BLOCKED_TABLE, blockedReportForError, buildBlockedReport, codeForError, nextLine, recordStop, resolveSetupStop } from './blocked-states.mjs';
 import { buildAutonomyReport, renderAutonomyText } from './autonomy.mjs';
 import { insightsReport, renderInsightsText } from './insights.mjs';
 import { authorizeRequest, renderAuthorizeText } from './authorize.mjs';
@@ -37,16 +37,16 @@ import { recordRedInvalidation } from './red-invalidation.mjs';
 import { describeAttemptMethod, describeCoverage, describeMethod, proposeMethod, reviewMethod } from './red-method.mjs';
 import { verifyImport, verifyRun } from './verification-evidence.mjs';
 import { renderVerifyStatusText, verifyStatus } from './verification-status.mjs';
-import { answerHelp } from './command-help.mjs';
+import { answerHelp, resolveTopic } from './command-help.mjs';
 import { renderRequirementsText, requirementsDocument } from './requirements-command.mjs';
 import { applyStateMove, describeStateMove, planStateMove } from './state-migration.mjs';
-import { cliCommandKey, isMutatingCommand, withWriterLease } from './writer-lease.mjs';
+import { cliCommandKey, isMutatingCommand, registeredCommandKeys, withWriterLease } from './writer-lease.mjs';
 import { appendControlEvent, consumeEventWarning } from './event-log.mjs';
 import { closeLatestRunSession } from './run-session.mjs';
 import { configureBoard, configureForge } from './integration-config.mjs';
 import { claimBoard, commentBoard, publishBoard, reportBoard, transitionBoard } from './board.mjs';
 import { ackPlan, formatPlan, pendingPlans, recordOperation } from './mcp-plan.mjs';
-import { BlockedError } from './blocked-error.mjs';
+import { BlockedError, HALT_MESSAGE, ClassifiedError } from './blocked-error.mjs';
 import { readJsonFile } from './json-input-file.mjs';
 import { TOOL_IDS, resolveSelection } from './tools.mjs';
 import { TOOLS_USAGE, changeSelection, toolsStatus } from './tool-command.mjs';
@@ -107,50 +107,120 @@ export async function run(argv, io = {}) {
   const stderr = io.stderr || process.stderr;
   const cwd = io.cwd || process.cwd();
   const env = io.env || process.env;
-  const out = (line) => stdout.write(line.endsWith('\n') ? line : `${line}\n`);
-  const err = (line) => stderr.write(line.endsWith('\n') ? line : `${line}\n`);
-  const parsed = parseArgs(argv);
-  const cmd = parsed.cmd;
-  if (!cmd || cmd === 'help' || parsed.flags.help) {
-    const answer = answerHelp(argv, { explicitHelp: cmd === 'help', globalText: HELP });
-    if (answer.stdout) out(answer.stdout);
-    if (answer.stderr) err(answer.stderr);
-    return answer.code;
-  }
-  const project = projectDir(parsed.flags, parsed.rest, cwd, cmd);
-  const commandKey = cliCommandKey(cmd, parsed.rest, parsed.flags);
+  const output = [];
+  const out = (line) => output.push({ stream: stdout, text: line.endsWith('\n') ? line : `${line}\n` });
+  const err = (line) => output.push({ stream: stderr, text: line.endsWith('\n') ? line : `${line}\n` });
+  let parsed = { cmd: undefined, rest: [], flags: {}, sequence: [] };
+  let project = cwd;
+  let commandKey = 'help';
+  let failure = null;
+  const setFailure = (value) => { failure = value; };
   const isTTY = io.isTTY !== undefined ? Boolean(io.isTTY) : Boolean(process.stdin.isTTY);
-  const execute = () => dispatchCommand(cmd, {
-    project,
-    parsed,
-    env,
-    out,
-    err,
-    isTTY,
-    cwd,
-    ask: io.ask,
-  });
+  let code;
   try {
-    // HALT bypasses the writer lease so emergency stop cannot be blocked.
-    if (cmd === 'halt') return await execute();
-    if (isMutatingCommand(commandKey)) {
-      const code = await withWriterLease(project, commandKey, execute);
-      const warning = consumeEventWarning();
-      if (warning) err(warning);
-      return code;
+    parsed = parseArgs(argv);
+    const cmd = parsed.cmd;
+    if (!cmd || cmd === 'help' || parsed.flags.help) {
+      const answer = answerHelp(argv, { explicitHelp: cmd === 'help', globalText: HELP });
+      if (answer.stdout) out(answer.stdout);
+      if (answer.stderr) err(answer.stderr);
+      code = answer.code;
+      if (code) {
+        if (typeof parsed.flags.path === 'string') project = path.resolve(cwd, parsed.flags.path);
+        setFailure('invalid-usage');
+      }
+    } else {
+      commandKey = cliCommandKey(cmd, parsed.rest, parsed.flags);
+      if (parsed.flags.path === true) throw new ClassifiedError('invalid-usage', '--path needs a directory');
+      project = projectDir(parsed.flags, parsed.rest, cwd, cmd);
+      const execute = () => dispatchCommand(cmd, {
+        project, parsed, env, out, err, isTTY, cwd, ask: io.ask, setFailure,
+      });
+      // HALT bypasses the writer lease so emergency stop cannot be blocked.
+      code = cmd !== 'halt' && isMutatingCommand(commandKey)
+        ? await withWriterLease(project, commandKey, execute)
+        : await execute();
     }
-    const code = await execute();
-    const warning = consumeEventWarning();
-    if (warning) err(warning);
-    return code;
   } catch (error) {
-    const blocked = recordFailure(project, commandKey, parsed, error);
-    if (blocked && parsed.flags.json) {
-      out(JSON.stringify({ ok: false, message: error.message || String(error), blocked }, null, 2));
-      return 1;
+    failure = failureReport(project, error, BLOCKED_COMMANDS.has(commandKey) ? blockedScope(commandKey, parsed) : {}, err);
+    if (isMutatingCommand(commandKey) && initialized(project)
+      && (error instanceof BlockedError || error?.code === 'HALT' || error?.message === HALT_MESSAGE)) {
+      try {
+        recordStop(project, failure);
+      } catch (recordError) {
+        err(`warning: could not record blocked stop: ${recordError.message || String(recordError)}`);
+      }
     }
     err(error.message || String(error));
-    return 1;
+    code = 1;
+  }
+  if (code !== 0) {
+    const failureCode = failure || 'unexpected-failure';
+    let report = typeof failure === 'object' && failure !== null
+      ? failure
+      : failureReport(project, new ClassifiedError(failureCode, BLOCKED_TABLE[failureCode]?.message || 'Unexpected failure.'), {}, err);
+    if (report.invariant.code === 'invalid-usage') {
+      const words = cmdHelpWords(parsed);
+      const command = words.length ? `idefactory help ${words.join(' ')}` : 'idefactory help';
+      const option = { id: 'command-help', supported: true, command, actor: 'implementing-agent', authority: { level: 'agent', enforcement: 'advisory', source: 'cli-help' }, requires: 'valid command topic', resolves: true };
+      report = { ...report, actor: option.actor, level: 'agent', recovery: { supported: true, options: [option] } };
+    }
+    if (initialized(project)) {
+      const topic = resolveTopic(commandKey.split(' ')).matched.join(' ');
+      const command = registeredCommandKeys().includes(commandKey) ? commandKey : (topic || 'unknown');
+      appendControlEvent(project, { type: 'command.error', time: new Date().toISOString(), command, code: report.invariant.code });
+    }
+    const warning = consumeEventWarning();
+    if (warning) err(warning);
+    if (parsed.flags.json || argv.includes('--json')) {
+      const stdoutText = output.filter((item) => item.stream === stdout).map((item) => item.text).join('');
+      const stderrText = output.filter((item) => item.stream === stderr).map((item) => item.text).join('').trimEnd();
+      let document;
+      try {
+        document = JSON.parse(stdoutText);
+      } catch {
+        document = stdoutText ? { text: stdoutText } : { ok: false };
+      }
+      if (!document || typeof document !== 'object' || Array.isArray(document)) document = { result: document };
+      if (stderrText) document.message = document.message ? `${document.message}\n${stderrText}` : stderrText;
+      document.blocked = report;
+      stdout.write(`${JSON.stringify(document, null, 2)}\n`);
+    } else {
+      for (const item of output) item.stream.write(item.text);
+      stderr.write(`Code: ${report.invariant.code}\nActor: ${report.actor}\nRetry: ${report.retry}\n${nextLine(report)}\n`);
+    }
+  } else {
+    const warning = consumeEventWarning();
+    if (warning) err(warning);
+    for (const item of output) item.stream.write(item.text);
+  }
+  return code;
+}
+
+function initialized(project) {
+  return fs.existsSync(path.join(project, '.factory', 'team.md'));
+}
+
+function cmdHelpWords(parsed) {
+  const words = parsed.cmd === 'help' ? parsed.rest : [parsed.cmd, ...parsed.rest];
+  return resolveTopic(words.filter(Boolean)).matched;
+}
+
+function failureReport(project, error, scope, warn) {
+  try {
+    return blockedReportForError(project, error, scope);
+  } catch (reportError) {
+    warn(`warning: could not build full failure report: ${reportError.message || String(reportError)}`);
+    const code = codeForError(error);
+    const row = BLOCKED_TABLE[code] || BLOCKED_TABLE['unexpected-failure'];
+    return {
+      schemaVersion: 1,
+      invariant: { code: BLOCKED_TABLE[code] ? code : 'unexpected-failure', message: error.message || row.message },
+      actor: 'human',
+      level: 'human',
+      recovery: { supported: false, message: 'A person must decide what to do.', options: [] },
+      retry: row.retry,
+    };
   }
 }
 
@@ -173,29 +243,8 @@ function blockedScope(commandKey, parsed) {
   return scope;
 }
 
-/**
- * Record a failed command in the control log. A stop with a known invariant is recorded as a
- * blocked stop; any other failure of a mutating command is recorded as command.error without
- * its text. The blocked report is returned only for commands that print one.
- */
-function recordFailure(project, commandKey, parsed, error) {
-  const scope = BLOCKED_COMMANDS.has(commandKey) ? blockedScope(commandKey, parsed) : {};
-  let report = null;
-  try {
-    report = blockedReportForError(project, error, scope);
-  } catch {
-    report = null;
-  }
-  if (report && report.invariant.code !== 'unclassified') {
-    recordStop(project, report);
-  } else if (isMutatingCommand(commandKey)) {
-    appendControlEvent(project, { type: 'command.error', time: new Date().toISOString(), command: commandKey, code: 'unclassified' });
-  }
-  return BLOCKED_COMMANDS.has(commandKey) ? report : null;
-}
-
 async function dispatchCommand(cmd, ctx) {
-  const { project, parsed, env, out, err, isTTY, cwd, ask } = ctx;
+  const { project, parsed, env, out, err, isTTY, cwd, ask, setFailure } = ctx;
   switch (cmd) {
     case 'init': {
       const dryRun = Boolean(parsed.flags['dry-run']);
@@ -212,6 +261,7 @@ async function dispatchCommand(cmd, ctx) {
         ...adapterOptions(parsed),
         env,
       });
+      if (sync.report.exitCode) setFailure('adapter-conflicts');
       if (parsed.flags.json) {
         out(JSON.stringify(sync.report, null, 2));
         return sync.report.exitCode;
@@ -236,7 +286,7 @@ async function dispatchCommand(cmd, ctx) {
     case 'upgrade': {
       const dryRun = Boolean(parsed.flags['dry-run']);
       if (parsed.flags.state !== undefined) {
-        if (parsed.flags.state !== 'local') throw new Error('Usage: idefactory upgrade --state local [--dry-run] [path]');
+        if (parsed.flags.state !== 'local') throw new ClassifiedError('invalid-usage', 'Usage: idefactory upgrade --state local [--dry-run] [path]');
         const plan = planStateMove(project);
         for (const line of describeStateMove(plan)) out(line);
         if (dryRun) {
@@ -249,6 +299,7 @@ async function dispatchCommand(cmd, ctx) {
       }
       const asked = await askUpgradeShare(project, parsed, isTTY, dryRun, ask);
       const { sync, reflection } = upgradeProject(project, { dryRun, share: asked, ...adapterOptions(parsed) });
+      if (sync.report.exitCode) setFailure('adapter-conflicts');
       if (parsed.flags.json) {
         out(JSON.stringify(sync.report, null, 2));
         return sync.report.exitCode;
@@ -262,12 +313,12 @@ async function dispatchCommand(cmd, ctx) {
       return sync.report.exitCode;
     }
     case 'tools':
-      return runTools(project, parsed, out);
+      return runTools(project, parsed, out, setFailure);
     case 'adapters': {
       const mode = parsed.rest[0];
       const paths = parsed.rest.slice(1);
       if ((mode !== 'pin' && mode !== 'unpin') || paths.length === 0) {
-        throw new Error(
+        throw new ClassifiedError('invalid-usage',
           'Usage: idefactory adapters pin <path>... | idefactory adapters unpin <path>... [--path dir]',
         );
       }
@@ -279,7 +330,7 @@ async function dispatchCommand(cmd, ctx) {
     case 'setup':
       return handleSetup(project, parsed, out, isTTY);
     case 'doctor':
-      return reportDoctor(project, out, err, env);
+      return reportDoctor(project, out, err, env, setFailure);
     case 'status':
       if (parsed.flags.json) {
         out(JSON.stringify(buildStatusDocument(project)));
@@ -293,14 +344,15 @@ async function dispatchCommand(cmd, ctx) {
         return 0;
       }
       if (parsed.rest[0] !== 'preview') {
-        throw new Error(`Usage: idefactory checks preview [--path dir]\n       ${CHECKS_ADD_USAGE}`);
+        throw new ClassifiedError('invalid-usage', `Usage: idefactory checks preview [--path dir]\n       ${CHECKS_ADD_USAGE}`);
       }
       const preview = previewChecks(project);
+      if (preview.code) setFailure('check-mapping-missing');
       out(preview.text);
       return preview.code;
     }
     case 'autonomy': {
-      if (parsed.rest[0] !== 'report') throw new Error('Usage: idefactory autonomy report [--change <name>] [--since <iso>] [--json]');
+      if (parsed.rest[0] !== 'report') throw new ClassifiedError('invalid-usage', 'Usage: idefactory autonomy report [--change <name>] [--since <iso>] [--json]');
       const report = buildAutonomyReport(project, {
         change: typeof parsed.flags.change === 'string' ? parsed.flags.change : undefined,
         since: typeof parsed.flags.since === 'string' ? parsed.flags.since : (parsed.flags.since === true ? '' : undefined),
@@ -309,16 +361,16 @@ async function dispatchCommand(cmd, ctx) {
       return 0;
     }
     case 'insights': {
-      if (parsed.rest.length > 0) throw new Error('Usage: idefactory insights [--change <name>] [--since <iso>] [--tool <id>] [--by <week|change|tool>] [--json]');
+      if (parsed.rest.length > 0) throw new ClassifiedError('invalid-usage', 'Usage: idefactory insights [--change <name>] [--since <iso>] [--tool <id>] [--by <week|change|tool>] [--json]');
       const report = insightsReport(project, parsed.flags);
       out(parsed.flags.json ? JSON.stringify(report, null, 2) : renderInsightsText(report));
       return 0;
     }
     case 'reflect':
-      return handleReflect(project, parsed, { out, env, err, isTTY });
+      return handleReflect(project, parsed, { out, env, err, isTTY, setFailure });
     case 'requirements': {
       const [change, taskId] = parsed.rest;
-      if (!change || !taskId) throw new Error('Usage: idefactory requirements <change> <task> [--json]');
+      if (!change || !taskId) throw new ClassifiedError('invalid-usage', 'Usage: idefactory requirements <change> <task> [--json]');
       const doc = requirementsDocument(project, change, taskId);
       out(parsed.flags.json ? JSON.stringify(doc) : renderRequirementsText(doc));
       return 0;
@@ -327,7 +379,7 @@ async function dispatchCommand(cmd, ctx) {
       const change = parsed.rest[0]
         || (typeof parsed.flags.plan === 'string' ? parsed.flags.plan : '')
         || (typeof parsed.flags.apply === 'string' ? parsed.flags.apply : '');
-      if (parsed.flags.plan && parsed.flags.apply) throw new Error('Give only one of --plan and --apply');
+      if (parsed.flags.plan && parsed.flags.apply) throw new ClassifiedError('invalid-usage', 'Give only one of --plan and --apply');
       if (parsed.flags.plan) {
         const plan = buildReconciliationPlan(project, change);
         out(parsed.flags.json ? JSON.stringify(plan, null, 2) : renderPlanText(plan));
@@ -404,7 +456,7 @@ async function dispatchCommand(cmd, ctx) {
     }
     case 'run': {
       if (parsed.flags['accept-baseline'] && !stringFlag(parsed.flags, 'reason')) {
-        throw new Error('run --accept-baseline needs --reason "<text>" to record why the baseline is accepted');
+        throw new ClassifiedError('invalid-usage', 'run --accept-baseline needs --reason "<text>" to record why the baseline is accepted');
       }
       const result = runFactory(project, env, {
         change: parsed.flags.change || parsed.rest[0],
@@ -420,6 +472,7 @@ async function dispatchCommand(cmd, ctx) {
         acceptBaseline: Boolean(parsed.flags['accept-baseline']),
         acceptReason: stringFlag(parsed.flags, 'reason') || undefined,
       });
+      if (result.code) setFailure(result.failureReport || result.blocked || 'unexpected-failure');
       if (parsed.flags.json) {
         out(JSON.stringify({
           stopReason: result.stopReason,
@@ -437,7 +490,7 @@ async function dispatchCommand(cmd, ctx) {
       return result.code === EXIT_NEEDS_AGENT ? EXIT_NEEDS_AGENT : result.code;
     }
     case 'attempt':
-      return handleAttempt(project, parsed, env, out, cwd);
+      return handleAttempt(project, parsed, env, out, cwd, setFailure);
     case 'verify':
       return await handleVerify(project, parsed, out);
     case 'red':
@@ -448,7 +501,7 @@ async function dispatchCommand(cmd, ctx) {
       const [change, taskId] = parsed.rest;
       const attemptId = parsed.flags.attempt;
       if (!change || !taskId || !attemptId) {
-        throw new Error('Usage: idefactory complete <change> <taskId> --attempt <id>');
+        throw new ClassifiedError('invalid-usage', 'Usage: idefactory complete <change> <taskId> --attempt <id>');
       }
       const result = completeWorkItem(project, change, taskId, attemptId, env);
       if (parsed.flags.json) {
@@ -465,10 +518,10 @@ async function dispatchCommand(cmd, ctx) {
     case 'board':
       return handleBoard(project, parsed, env, out);
     case 'mcp':
-      return handleMcp(project, parsed, out);
+      return handleMcp(project, parsed, out, setFailure);
     case 'forge': {
       if (parsed.rest[0] !== 'configure') {
-        throw new Error('Usage: idefactory forge configure --provider github|azure-devops [--organization <url> --project <name> --repository <name> --transport mcp|az --target-branch <name>]');
+        throw new ClassifiedError('invalid-usage', 'Usage: idefactory forge configure --provider github|azure-devops [--organization <url> --project <name> --repository <name> --transport mcp|az --target-branch <name>]');
       }
       const forge = configureForge(project, parsed.flags);
       out(JSON.stringify(forge, null, 2));
@@ -513,7 +566,7 @@ async function dispatchCommand(cmd, ctx) {
       if (sub === 'resolve') {
         const id = parsed.rest[1];
         if (!id) {
-          throw new Error(`Usage: ${LOCKOUT_RESOLVE_USAGE}`);
+          throw new ClassifiedError('invalid-usage', `Usage: ${LOCKOUT_RESOLVE_USAGE}`);
         }
         const result = resolveLockout(project, id, {
           resolver: parsed.flags.resolver,
@@ -523,7 +576,7 @@ async function dispatchCommand(cmd, ctx) {
         return 0;
       }
       if (sub && sub !== 'create') {
-        throw new Error(
+        throw new ClassifiedError('invalid-usage',
           `Usage: ${LOCKOUT_CREATE_USAGE}\n`
           + `       ${LOCKOUT_RESOLVE_USAGE}`,
         );
@@ -552,11 +605,12 @@ async function dispatchCommand(cmd, ctx) {
     default:
       err(`Unknown command: ${cmd}`);
       err(HELP);
+      setFailure('invalid-usage');
       return 1;
   }
 }
 
-function handleAttempt(project, parsed, env, out, cwd) {
+function handleAttempt(project, parsed, env, out, cwd, setFailure) {
   if (halted(project) && parsed.rest[0] !== 'show' && parsed.rest[0] !== 'preflight') {
     throw new Error('HALT file present. Factory commands are stopped. Remove it with idefactory resume.');
   }
@@ -569,12 +623,13 @@ function handleAttempt(project, parsed, env, out, cwd) {
       cwd,
     });
     out(parsed.flags.json ? JSON.stringify(result.document, null, 2) : result.text);
+    if (result.code) setFailure(result.document.report);
     return result.code;
   }
   if (sub === 'start') {
     const change = parsed.rest[1];
     const taskId = parsed.rest[2];
-    if (!change || !taskId) throw new Error('Usage: idefactory attempt start <change> <taskId>');
+    if (!change || !taskId) throw new ClassifiedError('invalid-usage', 'Usage: idefactory attempt start <change> <taskId>');
     const attempt = startAttempt(project, change, taskId, { env });
     out(JSON.stringify(attempt, null, 2));
     return 0;
@@ -583,7 +638,7 @@ function handleAttempt(project, parsed, env, out, cwd) {
     const change = parsed.rest[1];
     const taskId = parsed.rest[2];
     const targetId = stringFlag(parsed.flags, 'attempt');
-    if (!change || !taskId || !targetId) throw new Error(REPOINT_USAGE);
+    if (!change || !taskId || !targetId) throw new ClassifiedError('invalid-usage', REPOINT_USAGE);
     const principalFlags = {
       principalProvider: stringFlag(parsed.flags, 'principal-provider') || undefined,
       principalSubject: stringFlag(parsed.flags, 'principal-subject') || undefined,
@@ -619,7 +674,7 @@ function handleAttempt(project, parsed, env, out, cwd) {
     const attemptId = parsed.rest[1];
     const state = parsed.rest[2];
     if (!attemptId || !state) {
-      throw new Error(TRANSITION_USAGE);
+      throw new ClassifiedError('invalid-usage', TRANSITION_USAGE);
     }
     const evidence = readTransitionEvidence(parsed.flags, { cwd, project });
     let attempt;
@@ -646,7 +701,7 @@ function handleAttempt(project, parsed, env, out, cwd) {
     const attemptId = parsed.rest[1];
     const by = stringFlag(parsed.flags, 'by');
     const reason = stringFlag(parsed.flags, 'reason');
-    if (!attemptId || !by || !reason) throw new Error(ABANDON_USAGE);
+    if (!attemptId || !by || !reason) throw new ClassifiedError('invalid-usage', ABANDON_USAGE);
     const attempt = abandonAttempt(project, {
       attemptId,
       by,
@@ -665,7 +720,7 @@ function handleAttempt(project, parsed, env, out, cwd) {
     const purpose = stringFlag(parsed.flags, 'for');
     const by = stringFlag(parsed.flags, 'by');
     const reason = stringFlag(parsed.flags, 'reason');
-    if (!attemptId || kinds.length === 0 || !purpose || !by || !reason) throw new Error(REOPEN_USAGE);
+    if (!attemptId || kinds.length === 0 || !purpose || !by || !reason) throw new ClassifiedError('invalid-usage', REOPEN_USAGE);
     const attempt = reopenAttempt(project, {
       attemptId,
       kinds,
@@ -680,13 +735,13 @@ function handleAttempt(project, parsed, env, out, cwd) {
   }
   if (sub === 'show') {
     const attemptId = parsed.rest[1];
-    if (!attemptId) throw new Error('Usage: idefactory attempt show <attemptId>');
+    if (!attemptId) throw new ClassifiedError('invalid-usage', 'Usage: idefactory attempt show <attemptId>');
     const attempt = getAttempt(project, attemptId);
-    if (!attempt) throw new Error(`Attempt not found: ${attemptId}`);
+    if (!attempt) throw new ClassifiedError('attempt-not-found', `Attempt not found: ${attemptId}`);
     out(JSON.stringify(attempt, null, 2));
     return 0;
   }
-  throw new Error('Usage: idefactory attempt start|transition|reopen|repoint|abandon|show ...');
+  throw new ClassifiedError('invalid-usage', 'Usage: idefactory attempt start|transition|reopen|repoint|abandon|show ...');
 }
 
 function handleCi(project, parsed, out) {
@@ -699,7 +754,7 @@ function handleCi(project, parsed, out) {
     out(`Wrote ${file}`);
     return 0;
   }
-  throw new Error('Usage: idefactory ci scaffold');
+  throw new ClassifiedError('invalid-usage', 'Usage: idefactory ci scaffold');
 }
 
 function handlePr(project, parsed, env, out) {
@@ -709,21 +764,21 @@ function handlePr(project, parsed, env, out) {
   const sub = parsed.rest[0];
   if (sub === 'open') {
     const change = parsed.rest[1];
-    if (!change) throw new Error('Usage: idefactory pr open <change>');
+    if (!change) throw new ClassifiedError('invalid-usage', 'Usage: idefactory pr open <change>');
     const result = openPullRequest(project, change, env);
     out(result.plan ? formatPlan(result.plan) : JSON.stringify(result.record, null, 2));
     return 0;
   }
   if (sub === 'comment') {
     const attemptId = parsed.rest[1];
-    if (!attemptId) throw new Error('Usage: idefactory pr comment <attemptId>');
+    if (!attemptId) throw new ClassifiedError('invalid-usage', 'Usage: idefactory pr comment <attemptId>');
     const result = commentOnPullRequest(project, attemptId, env);
     out(result.plan ? formatPlan(result.plan) : JSON.stringify(result.record, null, 2));
     return 0;
   }
   if (sub === 'capture') {
     const change = parsed.rest[1];
-    if (!change) throw new Error('Usage: idefactory pr capture <change>');
+    if (!change) throw new ClassifiedError('invalid-usage', 'Usage: idefactory pr capture <change>');
     const threadsFile = typeof parsed.flags['threads-file'] === 'string'
       ? path.resolve(parsed.flags['threads-file'])
       : '';
@@ -731,7 +786,7 @@ function handlePr(project, parsed, env, out) {
     out(JSON.stringify(result.record, null, 2));
     return 0;
   }
-  throw new Error(
+  throw new ClassifiedError('invalid-usage',
     'Usage: idefactory pr open <change>\n'
     + '       idefactory pr comment <attemptId>\n'
     + '       idefactory pr capture <change>',
@@ -818,7 +873,7 @@ function handleBoard(project, parsed, env, out) {
     out(`Work item ${result.record.workItem.id} is ${result.state}. Reported tasks: ${result.posted.join(', ') || '(none)'}.`);
     return 0;
   }
-  throw new Error(BOARD_USAGE);
+  throw new ClassifiedError('invalid-usage', BOARD_USAGE);
 }
 
 const MCP_USAGE = [
@@ -835,7 +890,7 @@ function renderPendingText(plans) {
   ].join('\n')).join('\n');
 }
 
-function handleMcp(project, parsed, out) {
+function handleMcp(project, parsed, out, setFailure) {
   const sub = parsed.rest[0];
   if (sub === 'pending') {
     const plans = pendingPlans(project);
@@ -846,7 +901,7 @@ function handleMcp(project, parsed, out) {
     const id = parsed.rest[1];
     const text = (name) => (typeof parsed.flags[name] === 'string' ? parsed.flags[name] : undefined);
     if (!id || ['operation', 'outcome', 'cause', 'decision', 'readback', 'note'].some((name) => parsed.flags[name] === true)) {
-      throw new Error(MCP_USAGE);
+      throw new ClassifiedError('invalid-usage', MCP_USAGE);
     }
     try {
       const result = recordOperation(project, id, {
@@ -861,11 +916,13 @@ function handleMcp(project, parsed, out) {
       return 0;
     } catch (error) {
       if (error instanceof BlockedError && parsed.flags.json) {
-        out(JSON.stringify(buildBlockedReport(project, {
+        const report = buildBlockedReport(project, {
           code: error.invariant,
           change: error.context.change,
           message: error.message,
-        }), null, 2));
+        });
+        setFailure(report);
+        out(JSON.stringify(report, null, 2));
         return 1;
       }
       throw error;
@@ -873,31 +930,31 @@ function handleMcp(project, parsed, out) {
   }
   if (sub === 'ack') {
     const id = parsed.rest[1];
-    if (!id) throw new Error(MCP_USAGE);
+    if (!id) throw new ClassifiedError('invalid-usage', MCP_USAGE);
     const inline = parsed.flags.result;
     const file = parsed.flags['result-file'];
     if ((inline !== undefined && file !== undefined) || inline === true || file === true) {
-      throw new Error(MCP_USAGE);
+      throw new ClassifiedError('invalid-usage', MCP_USAGE);
     }
     let result = {};
     try {
       if (typeof file === 'string') result = readJsonFile(file);
       else if (typeof inline === 'string') result = JSON.parse(inline);
     } catch (error) {
-      throw new Error(`Invalid ack result: ${error.message}`);
+      throw new ClassifiedError('invalid-usage', `Invalid ack result: ${error.message}`);
     }
     const acked = ackPlan(project, id, result);
     out(`Recorded plan ${id}: ${acked.written.join(', ')}`);
     return 0;
   }
-  throw new Error(MCP_USAGE);
+  throw new ClassifiedError('invalid-usage', MCP_USAGE);
 }
 
 async function handleVerify(project, parsed, out) {
   const sub = parsed.rest[0];
   if (sub === 'status') {
     const attemptId = parsed.rest[1] || (typeof parsed.flags.json === 'string' ? parsed.flags.json : '');
-    if (!attemptId) throw new Error('Usage: idefactory verify status <attemptId> [--json]');
+    if (!attemptId) throw new ClassifiedError('invalid-usage', 'Usage: idefactory verify status <attemptId> [--json]');
     const status = verifyStatus(project, attemptId);
     out(parsed.flags.json ? `${JSON.stringify(status, null, 2)}\n` : renderVerifyStatusText(status));
     return 0;
@@ -909,7 +966,7 @@ async function handleVerify(project, parsed, out) {
     const attemptId = parsed.rest[1];
     const check = parsed.flags.check;
     if (!attemptId || !check || check === true) {
-      throw new Error('Usage: idefactory verify run <attemptId> --check <kind> [--red]');
+      throw new ClassifiedError('invalid-usage', 'Usage: idefactory verify run <attemptId> --check <kind> [--red]');
     }
     const { attempt, record } = await verifyRun(project, attemptId, {
       check,
@@ -922,13 +979,13 @@ async function handleVerify(project, parsed, out) {
     const attemptId = parsed.rest[1];
     const file = parsed.flags.file;
     if (!attemptId || !file || file === true) {
-      throw new Error('Usage: idefactory verify import <attemptId> --file <path>');
+      throw new ClassifiedError('invalid-usage', 'Usage: idefactory verify import <attemptId> --file <path>');
     }
     const { attempt, record } = await verifyImport(project, attemptId, { file });
     out(JSON.stringify({ attemptId: attempt.id, record }, null, 2));
     return 0;
   }
-  throw new Error(
+  throw new ClassifiedError('invalid-usage',
     'Usage: idefactory verify run <attemptId> --check <kind> [--red]\n'
     + '       idefactory verify import <attemptId> --file <path>\n'
     + '       idefactory verify status <attemptId> [--json]',
@@ -948,7 +1005,7 @@ function handleRedInvalidate(project, parsed, out) {
   const invalidationClass = stringFlag(parsed.flags, 'class');
   const note = stringFlag(parsed.flags, 'note');
   const by = stringFlag(parsed.flags, 'by');
-  if (!attemptId || !kind || !invalidationClass || !note || !by) throw new Error(INVALIDATE_USAGE);
+  if (!attemptId || !kind || !invalidationClass || !note || !by) throw new ClassifiedError('invalid-usage', INVALIDATE_USAGE);
   const { record, file } = recordRedInvalidation(project, {
     attemptId,
     kind,
@@ -987,9 +1044,9 @@ function handleMethod(project, parsed, out) {
   const sub = parsed.rest[0];
   const attemptId = parsed.rest[1];
   if (sub === 'show') {
-    if (!attemptId) throw new Error(METHOD_SHOW_USAGE);
+    if (!attemptId) throw new ClassifiedError('invalid-usage', METHOD_SHOW_USAGE);
     const attempt = getAttempt(project, attemptId);
-    if (!attempt) throw new Error(`Attempt not found: ${attemptId}`);
+    if (!attempt) throw new ClassifiedError('attempt-not-found', `Attempt not found: ${attemptId}`);
     const row = describeAttemptMethod(project, attempt);
     out(row ? `${[describeMethod(row), ...describeCoverage(row)].join('\n')}\n` : `Attempt ${attemptId} has no no-red method.\n`);
     return 0;
@@ -1004,7 +1061,7 @@ function handleMethod(project, parsed, out) {
     const reason = stringFlag(parsed.flags, 'reason');
     const choice = stringFlag(parsed.flags, 'choice');
     if (!attemptId || kinds.length === 0 || !rationale || !proposer || !reason || !choice) {
-      throw new Error(METHOD_PROPOSE_USAGE);
+      throw new ClassifiedError('invalid-usage', METHOD_PROPOSE_USAGE);
     }
     const result = proposeMethod(project, {
       attemptId,
@@ -1034,7 +1091,7 @@ function handleMethod(project, parsed, out) {
     const verdict = stringFlag(parsed.flags, 'verdict');
     const reviewer = stringFlag(parsed.flags, 'reviewer');
     const note = stringFlag(parsed.flags, 'note');
-    if (!attemptId || !verdict || !reviewer || !note) throw new Error(METHOD_REVIEW_USAGE);
+    if (!attemptId || !verdict || !reviewer || !note) throw new ClassifiedError('invalid-usage', METHOD_REVIEW_USAGE);
     const result = reviewMethod(project, {
       attemptId,
       verdict,
@@ -1054,15 +1111,15 @@ function handleMethod(project, parsed, out) {
     }, null, 2));
     return 0;
   }
-  throw new Error(`${METHOD_PROPOSE_USAGE}\n       ${METHOD_REVIEW_USAGE}\n       ${METHOD_SHOW_USAGE}`);
+  throw new ClassifiedError('invalid-usage', `${METHOD_PROPOSE_USAGE}\n       ${METHOD_REVIEW_USAGE}\n       ${METHOD_SHOW_USAGE}`);
 }
 
 function handleRed(project, parsed, out) {
   if (parsed.rest[0] === 'list') {
     const attemptId = parsed.rest[1] || (typeof parsed.flags.json === 'string' ? parsed.flags.json : '');
-    if (!attemptId) throw new Error('Usage: idefactory red list <attemptId> [--json]');
+    if (!attemptId) throw new ClassifiedError('invalid-usage', 'Usage: idefactory red list <attemptId> [--json]');
     const attempt = getAttempt(project, attemptId);
-    if (!attempt) throw new Error(`Attempt not found: ${attemptId}`);
+    if (!attempt) throw new ClassifiedError('attempt-not-found', `Attempt not found: ${attemptId}`);
     const doc = listReds(project, attempt);
     out(parsed.flags.json ? `${JSON.stringify(doc, null, 2)}\n` : `${renderRedList(doc)}\n`);
     return 0;
@@ -1073,7 +1130,7 @@ function handleRed(project, parsed, out) {
   const sub = parsed.rest[0];
   if (sub === 'invalidate') return handleRedInvalidate(project, parsed, out);
   if (sub !== 'reuse' && sub !== 'waive') {
-    throw new Error(`${REUSE_USAGE}\n       ${WAIVE_USAGE}\n       Usage: idefactory red list <attemptId> [--json]`);
+    throw new ClassifiedError('invalid-usage', `${REUSE_USAGE}\n       ${WAIVE_USAGE}\n       Usage: idefactory red list <attemptId> [--json]`);
   }
   const usage = sub === 'reuse' ? REUSE_USAGE : WAIVE_USAGE;
   const targetAttemptId = parsed.rest[1];
@@ -1085,7 +1142,7 @@ function handleRed(project, parsed, out) {
   const sourceAttemptId = stringFlag(parsed.flags, 'from');
   if (!targetAttemptId || kinds.length === 0 || !reason || !approver
     || (sub === 'reuse' && !sourceAttemptId)) {
-    throw new Error(usage);
+    throw new ClassifiedError('invalid-usage', usage);
   }
   const common = {
     targetAttemptId,
@@ -1116,8 +1173,9 @@ function handleRed(project, parsed, out) {
   return 0;
 }
 
-function reportDoctor(project, out, err, env) {
+function reportDoctor(project, out, err, env, setFailure) {
   const report = doctor(project, env);
+  if (report.errors.length) setFailure('doctor-errors');
   if (report.errors.length) {
     out('doctor: fail');
     for (const item of report.errors) out(`- ${item}`);
@@ -1142,9 +1200,10 @@ export function parseArgs(argv) {
       rest.push(...argv.slice(i + 1));
       break;
     }
-    if (token === '--help' || token === '-h') {
-      flags.help = true;
-      sequence.push({ key: 'help', value: true });
+    if (token === '--help' || token === '-h' || token === '--json') {
+      const key = token === '--json' ? 'json' : 'help';
+      flags[key] = true;
+      sequence.push({ key, value: true });
       continue;
     }
     if (token.startsWith('--') && token.indexOf('=', 2) > 2) {
@@ -1174,7 +1233,7 @@ export function parseArgs(argv) {
 async function chooseSelection(parsed, env, isTTY, existed) {
   if (existed) return undefined;
   const flag = parsed.flags.tools;
-  if (flag === true) throw new Error('--tools needs a value: --tools grok-build,copilot | none');
+  if (flag === true) throw new ClassifiedError('invalid-usage', '--tools needs a value: --tools grok-build,copilot | none');
   const asks = isTTY && flag === undefined && !(env.IDEFACTORY_TOOLS && env.IDEFACTORY_TOOLS !== '');
   const answer = asks ? await askTools() : null;
   return resolveSelection({
@@ -1206,7 +1265,7 @@ async function chooseShare(project, parsed, isTTY, ask) {
   const yes = parsed.flags['share-reflections'];
   const no = parsed.flags['no-share-reflections'];
   if (yes !== undefined && no !== undefined) {
-    throw new Error('--share-reflections and --no-share-reflections cannot be used together');
+    throw new ClassifiedError('invalid-usage', '--share-reflections and --no-share-reflections cannot be used together');
   }
   if (no !== undefined) return 'off';
   if (yes !== undefined) return 'on';
@@ -1250,7 +1309,7 @@ function describeSelection(effective, selection, existed) {
   return [`Tools: ${effective.join(', ')} (from ${selection.source})`];
 }
 
-function runTools(project, parsed, out) {
+function runTools(project, parsed, out, setFailure) {
   const action = parsed.rest[0];
   const json = Boolean(parsed.flags.json);
   if (action === 'list') {
@@ -1260,10 +1319,11 @@ function runTools(project, parsed, out) {
     return 0;
   }
   if (action !== 'add' && action !== 'remove' && action !== 'set') {
-    throw new Error(`Usage:\n${TOOLS_USAGE}`);
+    throw new ClassifiedError('invalid-usage', `Usage:\n${TOOLS_USAGE}`);
   }
   const tools = parsed.rest.slice(1).flatMap((word) => String(word).split(',')).map((word) => word.trim()).filter(Boolean);
   const result = changeSelection(project, { action, tools, dryRun: Boolean(parsed.flags['dry-run']) });
+  if (result.sync.exitCode) setFailure('adapter-conflicts');
   if (json) {
     out(JSON.stringify(result, null, 2));
     return result.sync.exitCode;
@@ -1297,13 +1357,13 @@ function toolsListLines(status) {
 
 function adapterOptions(parsed) {
   if (typeof parsed.flags.force === 'string') {
-    throw new Error(
+    throw new ClassifiedError('invalid-usage',
       '--force takes no value. To replace one file use --replace <path>; to name the project use --path <dir>.',
     );
   }
   const replace = parsed.sequence.filter((entry) => entry.key === 'replace').map((entry) => entry.value);
   if (replace.some((value) => value === true)) {
-    throw new Error('--replace needs a path: --replace <path>.');
+    throw new ClassifiedError('invalid-usage', '--replace needs a path: --replace <path>.');
   }
   return { force: Boolean(parsed.flags.force), replace };
 }

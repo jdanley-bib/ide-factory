@@ -361,7 +361,7 @@ The required checks for a work item's attempt SHALL be the kinds in its own `che
 - **THEN** the transition succeeds and the stored implementer id is unchanged
 
 ### Requirement: One resolved requirement set
-Each work item SHALL have one resolved requirement set made of its required checks with their sources, the kinds for which a red may optionally be recorded, the human decisions it needs, and its dependencies. The packet, reviewer packet, status, run request, review handoff, and completion SHALL use the required checks from that set.
+Each work item SHALL have one resolved requirement set made of its required checks with their sources, the kinds for which a red may optionally be recorded, the human decisions it needs, and its dependencies. The packet, reviewer packet, status, run request, review handoff, and completion SHALL use the required checks from that set. On non-zero exit in an initialized project, a classified `command.error` and, where already required, deduplicated blocked-stop events and per-item reports are the only exceptions to any no-write condition here.
 
 #### Scenario: Consumers agree
 - **WHEN** a profile adds `contract` to an item that lists only `unit`
@@ -603,7 +603,7 @@ A work item SHALL record which of `checks`, `verificationProfile`, and `security
 - **AND** it contributes no checks
 
 ### Requirement: Advisory checks are disclosed
-The work packet, the reviewer packet, the run request, and `idefactory requirements` SHALL list advisory checks apart from required ones, each with its reason and how to promote it. `idefactory requirements --json` SHALL keep `schemaVersion` 1 and add an `advisory` list and a per-check `basis`.
+The work packet, the reviewer packet, the run request, and `idefactory requirements` SHALL list advisory checks apart from required ones, each with its reason and how to promote it. `idefactory requirements --json` SHALL keep `schemaVersion` 1 and add an `advisory` list and a per-check `basis`. On non-zero exit in an initialized project, a classified `command.error` and, where already required, deduplicated blocked-stop events and per-item reports are the only exceptions to any no-write condition here.
 
 #### Scenario: Packet lists advisory checks
 - **WHEN** a packet is rendered for an item with advisory checks

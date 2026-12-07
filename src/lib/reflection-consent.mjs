@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import fs from 'node:fs';
 import { configPath, readFactoryConfig, writeFactoryConfig } from './integration-config.mjs';
 import { sampleBody } from './reflection.mjs';
@@ -37,7 +38,7 @@ export function effectiveShare(project, env = process.env) {
 
 /** Write `reflection.share` and leave every other key of config.json as it was. */
 export function writeShareSetting(project, value) {
-  if (value !== 'on' && value !== 'off') throw new Error('reflection.share must be on or off');
+  if (value !== 'on' && value !== 'off') throw new ClassifiedError('invalid-usage', 'reflection.share must be on or off');
   const config = readFactoryConfig(project);
   const reflection = config.reflection && typeof config.reflection === 'object' && !Array.isArray(config.reflection)
     ? config.reflection

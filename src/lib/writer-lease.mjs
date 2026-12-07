@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -387,7 +388,7 @@ function removeAbandonedLeaseParent(project, acquiredDir) {
  */
 export async function withReadOnlyCommand(project, command, fn) {
   if (!isReadOnlyCommand(command)) {
-    throw new Error(`command is not read-only: ${command}`);
+    throw new ClassifiedError('unexpected-failure', `command is not read-only: ${command}`);
   }
   return fn();
 }

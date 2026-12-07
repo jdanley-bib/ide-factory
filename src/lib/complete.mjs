@@ -1,4 +1,4 @@
-import { BlockedError, haltError } from './blocked-error.mjs';
+import { BlockedError, haltError, ClassifiedError } from './blocked-error.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { getAttempt, transitionAttempt } from './attempt.mjs';
@@ -54,14 +54,14 @@ export function completeWorkItem(project, change, taskId, attemptId, options = {
   }
 
   const item = getWorkItem(project, change, taskId);
-  if (!item) throw new Error(`Work item not found: ${change}/${taskId}`);
+  if (!item) throw new ClassifiedError('work-item-not-found', `Work item not found: ${change}/${taskId}`);
   if (isHeld(item)) {
-    throw new Error(`Work item ${change}/${taskId} is ${describeHold(item)} and cannot be completed; the item stays unfinished`);
+    throw new ClassifiedError('work-item-held', `Work item ${change}/${taskId} is ${describeHold(item)} and cannot be completed; the item stays unfinished`);
   }
   const attempt = getAttempt(project, attemptId);
-  if (!attempt) throw new Error(`Attempt not found: ${attemptId}`);
+  if (!attempt) throw new ClassifiedError('attempt-not-found', `Attempt not found: ${attemptId}`);
   if (attempt.change !== change || attempt.taskId !== taskId) {
-    throw new Error('Attempt does not match work item');
+    throw new ClassifiedError('attempt-state-conflict', 'Attempt does not match work item');
   }
 
   const journalExists = fs.existsSync(finalizationJournalPath(project, attemptId));
@@ -69,7 +69,7 @@ export function completeWorkItem(project, change, taskId, attemptId, options = {
     || attempt.state === 'finalize-failed'
     || (attempt.state === 'finalized' && journalExists);
   if (!recoverableState) {
-    throw new Error(`Attempt must be accepted before complete (state=${attempt.state})`);
+    throw new ClassifiedError('attempt-state-conflict', `Attempt must be accepted before complete (state=${attempt.state})`);
   }
 
   const requiredChecks = requiredChecksFor(project, item);
@@ -90,10 +90,10 @@ export function completeWorkItem(project, change, taskId, attemptId, options = {
   const config = readConfig(project);
   if (config.governance?.reviewerMustDiffer !== false) {
     if (!attempt.implementerId || !attempt.reviewerId) {
-      throw new Error('complete requires implementerId and reviewerId on the attempt');
+      throw new ClassifiedError('review-identity-missing', 'complete requires implementerId and reviewerId on the attempt');
     }
     if (attempt.implementerId === attempt.reviewerId) {
-      throw new Error('reviewer must differ from implementer');
+      throw new ClassifiedError('identity-conflict', 'reviewer must differ from implementer');
     }
     if (readPolicyVersion(project) >= 2) {
       confirmPrincipal(project, {
@@ -177,17 +177,17 @@ function assertChecksPassed(project, attempt, required, options = {}) {
 
   const { sourceRevision: headSha, worktreeClean } = resolveGitBinding(project);
   if (!headSha) {
-    throw new Error('complete requires a clean git worktree at the current HEAD');
+    throw new ClassifiedError('worktree-not-clean', 'complete requires a clean git worktree at the current HEAD');
   }
   if (!worktreeClean && !options.allowDirtyWorktree) {
-    throw new Error('complete requires a clean git worktree at the current HEAD');
+    throw new ClassifiedError('worktree-not-clean', 'complete requires a clean git worktree at the current HEAD');
   }
   if (
     typeof options.expectedSourceRevision === 'string'
     && options.expectedSourceRevision.length > 0
     && options.expectedSourceRevision !== headSha
   ) {
-    throw new Error('finalization journal source revision mismatch');
+    throw new ClassifiedError('finalize-failed', 'finalization journal source revision mismatch');
   }
 
   const failures = unpassedChecks(attempt, required, {

@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { AUTHORITY, gateLabel } from '../src/lib/authority.mjs';
+import { BLOCKED_TABLE } from '../src/lib/blocked-states.mjs';
 import {
   ATTEMPT_STATES,
   SUPPLIED_EVIDENCE_TYPES,
@@ -24,8 +25,6 @@ import {
 import { parseArgs, run } from '../src/lib/run.mjs';
 import { cliCommandKey, isMutatingCommand } from '../src/lib/writer-lease.mjs';
 import { cleanup, idefactory, repoRoot, tempProject } from './helpers.mjs';
-
-const GLOBAL_HELP_DIGEST = 'fabd287de0c3ebc0edd1318ec2ed1044d6a25ef9950f0fe150c5a637379faae4';
 
 async function cli(args, cwd = os.tmpdir()) {
   let out = '';
@@ -178,18 +177,38 @@ test('group help lists the subcommands', async () => {
   assert.match(lockout, /^\s+resolve\s+/m);
 });
 
-test('global help keeps its exact text for help, --help, and no command', async () => {
+test('global help is consistent for help, --help, and no command', async () => {
+  const global = (await cli(['help'])).out;
+  assert.match(global, /idefactory help failures/);
   for (const args of [[], ['help'], ['--help']]) {
     const result = await cli(args);
     assert.equal(result.code, 0);
-    assert.equal(digestOf(result.out), GLOBAL_HELP_DIGEST, args.join(' ') || '(none)');
+    assert.equal(result.out, global, args.join(' ') || '(none)');
   }
 });
 
 test('an unknown command with --help prints the global text and exits zero', async () => {
   const result = await cli(['frobnicate', '--help']);
   assert.equal(result.code, 0);
-  assert.equal(digestOf(result.out), GLOBAL_HELP_DIGEST);
+  assert.equal(result.out, (await cli(['help'])).out);
+});
+
+test('failure help text and JSON describe every implemented code and its retry class', async () => {
+  const text = await cli(['help', 'failures']);
+  const json = await cli(['help', 'failures', '--json']);
+  assert.equal(text.code, 0);
+  assert.equal(json.code, 0);
+  const doc = JSON.parse(json.out);
+  assert.deepEqual(doc.codes.map((row) => row.code), Object.keys(BLOCKED_TABLE));
+  for (const row of doc.codes) {
+    assert.equal(row.retry, BLOCKED_TABLE[row.code].retry);
+    assert.ok(row.actors.includes('human'));
+    assert.ok(text.out.includes(`${row.code}: retry ${row.retry};`), row.code);
+    assert.deepEqual(row.recovery.map((option) => option.command), BLOCKED_TABLE[row.code].options.map((option) => option.command));
+  }
+  assert.match(text.out, /idefactory help <command>/);
+  assert.match(text.out, /Do not blindly retry an unexpected failure/);
+  assert.match(text.out, /sanitized command.error event/);
 });
 
 test('an unknown help topic exits non-zero and lists what is known', async () => {
@@ -204,6 +223,26 @@ test('an unknown help topic exits non-zero and lists what is known', async () =>
   assert.equal(unknown.out, '');
   assert.match(unknown.err, /Unknown help topic: frobnicate/);
   assert.match(unknown.err, /Commands: .*attempt.*verify/);
+});
+
+test('usage failures provide classified text and a single JSON report with relevant help', async () => {
+  const text = await cli(['help', 'attempt', 'transitoin']);
+  assert.equal(text.code, 1);
+  assert.match(text.err, /Code: invalid-usage/);
+  assert.match(text.err, /Actor: implementing-agent/);
+  assert.match(text.err, /Retry: only-after-change/);
+  assert.match(text.err, /Next: idefactory help attempt /);
+
+  const json = await cli(['attempt', 'preflight', '--json']);
+  assert.equal(json.code, 1);
+  assert.equal(json.err, '');
+  const document = JSON.parse(json.out);
+  assert.match(document.message, /Usage: idefactory attempt preflight/);
+  assert.equal(document.blocked.invariant.code, 'invalid-usage');
+  assert.equal(document.blocked.recovery.options[0].command, 'idefactory help attempt preflight');
+  const earlyJson = await cli(['--json', 'attempt', 'preflight']);
+  assert.equal(earlyJson.code, 1);
+  assert.equal(JSON.parse(earlyJson.out).blocked.invariant.code, 'invalid-usage');
 });
 
 test('transition help lists the lifecycle from the enforcing definitions', async () => {

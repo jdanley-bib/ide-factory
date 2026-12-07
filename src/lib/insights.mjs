@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ATTEMPT_STATES, attemptsRoot } from './attempt.mjs';
@@ -209,6 +210,10 @@ const LABEL = /^[A-Za-z0-9][A-Za-z0-9._: -]{0,63}$/;
 function labelOf(value, fallback = 'unclassified') {
   if (value === undefined || value === null || value === '') return fallback;
   return typeof value === 'string' && LABEL.test(value) ? value : 'other';
+}
+
+export function isUnclassifiedFailure(event) {
+  return event.type === 'command.error' && (event.code == null || event.code === 'unclassified');
 }
 
 function stampOf(value) {
@@ -434,7 +439,7 @@ function frictionMetrics(events, sessions, autonomy, described = []) {
     correctiveAttempts: ofType('attempt.corrective-opened').length,
     repoints: ofType('attempt.repointed').length,
     reopens: ofType('attempt.reopened').length,
-    unclassifiedFailuresByCommand: tally(ofType('command.error').map((event) => labelOf(event.command, 'unknown'))),
+    unclassifiedFailuresByCommand: tally(ofType('command.error').filter(isUnclassifiedFailure).map((event) => labelOf(event.command, 'unknown'))),
     interventions: interventionCounts(autonomy),
   };
 }
@@ -501,7 +506,7 @@ export function resolveInsightsOptions(flags = {}) {
   const options = {};
   if (flags.change !== undefined) {
     if (typeof flags.change !== 'string' || !CHANGE_NAME.test(flags.change)) {
-      throw new Error('--change must be an OpenSpec change name');
+      throw new ClassifiedError('invalid-usage', '--change must be an OpenSpec change name');
     }
     options.change = flags.change;
   }
@@ -513,13 +518,13 @@ export function resolveInsightsOptions(flags = {}) {
     const value = typeof flags.tool === 'string' ? flags.tool.trim() : '';
     const tool = value === 'unknown' ? { id: 'unknown' } : toolFor(value);
     if (!tool) {
-      throw new Error(`--tool must be a tool id. Valid ids: ${[...TOOL_IDS, 'unknown'].join(', ')} (cursor is an alias of grok-build).`);
+      throw new ClassifiedError('invalid-usage', `--tool must be a tool id. Valid ids: ${[...TOOL_IDS, 'unknown'].join(', ')} (cursor is an alias of grok-build).`);
     }
     options.tool = tool.id;
   }
   if (flags.by !== undefined) {
     if (typeof flags.by !== 'string' || !GROUP_KINDS.includes(flags.by)) {
-      throw new Error(`--by must be one of: ${GROUP_KINDS.join(', ')}`);
+      throw new ClassifiedError('invalid-usage', `--by must be one of: ${GROUP_KINDS.join(', ')}`);
     }
     options.by = flags.by;
   }

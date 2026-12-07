@@ -71,7 +71,7 @@ async function claim(dir, extra = []) {
   const result = await idefactory(dir, [
     'board', 'claim', CHANGE, '--work-item', '42', '--run-url', RUN_URL, '--json', ...extra,
   ], envWithToken(dir));
-  return { ...result, json: result.code === 0 ? JSON.parse(result.out) : null };
+  return { ...result, json: JSON.parse(result.out) };
 }
 
 test('publish prints a create plan, stores the record only at ack, and starts no Azure CLI', async () => {
@@ -167,8 +167,9 @@ test('claim needs a snapshot and names the MCP read to run', async () => {
     await publishAndAck(dir);
     const result = await claim(dir);
     assert.notEqual(result.code, 0);
-    assert.match(result.err, /--snapshot/);
-    assert.match(result.err, /wit_work_item/);
+    assert.match(result.json.message, /--snapshot/);
+    assert.match(result.json.message, /wit_work_item/);
+    assert.ok(result.json.blocked.invariant.code);
     assertNoAzureCall(dir);
   } finally {
     cleanup(dir);
@@ -228,20 +229,20 @@ test('not-ready, a tag or change mismatch, and a missing rev produce no plan', a
 
     const mismatch = await claim(dir, ['--snapshot', writeSnapshot(dir, { change: 'other-change' })]);
     assert.notEqual(mismatch.code, 0);
-    assert.match(mismatch.err, /not one-click-checkout/);
+    assert.match(mismatch.json.message, /not one-click-checkout/);
     const untagged = await claim(dir, ['--snapshot', writeSnapshot(dir, { tags: 'bug' })]);
     assert.notEqual(untagged.code, 0);
-    assert.match(untagged.err, /missing the factory tag/);
+    assert.match(untagged.json.message, /missing the factory tag/);
 
     const noRev = path.join(dir, 'norev.json');
     fs.writeFileSync(noRev, JSON.stringify({ id: 42, fields: { 'System.State': 'Ready for Factory', 'System.Tags': 'factory', 'Custom.OpenSpecChange': CHANGE } }));
     const missing = await claim(dir, ['--snapshot', noRev]);
     assert.notEqual(missing.code, 0);
-    assert.match(missing.err, /no usable revision|no rev/);
+    assert.match(missing.json.message, /no usable revision|no rev/);
 
     const otherItem = await claim(dir, ['--snapshot', writeSnapshot(dir, { id: 99 })]);
     assert.notEqual(otherItem.code, 0);
-    assert.match(otherItem.err, /snapshot is work item 99/);
+    assert.match(otherItem.json.message, /snapshot is work item 99/);
 
     assert.deepEqual(fs.existsSync(path.join(dir, '.factory', 'mcp')) ? fs.readdirSync(path.join(dir, '.factory', 'mcp')) : [], []);
     assertNoAzureCall(dir);

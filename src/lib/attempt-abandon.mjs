@@ -1,5 +1,5 @@
 import { attemptPath, getAttempt, REVIEW_REJECTION_CAP } from './attempt.mjs';
-import { BlockedError } from './blocked-error.mjs';
+import { BlockedError, ClassifiedError } from './blocked-error.mjs';
 import { appendControlEvent } from './event-log.mjs';
 import { assertIdentity } from './identity.mjs';
 import { ledger, writeText } from './layout.mjs';
@@ -18,7 +18,7 @@ export const ABANDONABLE_STATES = Object.freeze([
 ]);
 
 function requireText(value, label) {
-  if (typeof value !== 'string' || value.trim().length === 0) throw new Error(`${label} is required; nothing was written`);
+  if (typeof value !== 'string' || value.trim().length === 0) throw new ClassifiedError('invalid-usage', `${label} is required; nothing was written`);
   return value.trim();
 }
 
@@ -35,14 +35,14 @@ export function abandonAttempt(project, {
   principalSubject,
 }) {
   const attempt = getAttempt(project, attemptId);
-  if (!attempt) throw new Error(`Attempt not found: ${attemptId}`);
+  if (!attempt) throw new ClassifiedError('attempt-not-found', `Attempt not found: ${attemptId}`);
   if (!ABANDONABLE_STATES.includes(attempt.state)) {
-    throw new Error(`attempt abandon refuses an attempt in ${attempt.state}; only live attempts can be abandoned`);
+    throw new ClassifiedError('attempt-state-conflict', `attempt abandon refuses an attempt in ${attempt.state}; only live attempts can be abandoned`);
   }
   const identity = assertIdentity(by, '--by');
   const note = requireText(reason, '--reason');
   if (typeof attempt.implementerId === 'string' && attempt.implementerId === identity) {
-    throw new Error('the abandoning identity must differ from the implementer. Nothing was written.');
+    throw new ClassifiedError('identity-conflict', 'the abandoning identity must differ from the implementer. Nothing was written.');
   }
   if (hasActiveLockout(project)) {
     throw new BlockedError(
@@ -53,12 +53,12 @@ export function abandonAttempt(project, {
   }
   const counts = attempt.evidence?.retryCounts || {};
   if ((counts[retryKey('review-rejection')] || 0) >= REVIEW_REJECTION_CAP) {
-    throw new Error('retry-cap: attempt abandon refused; the review rejection cap is reached. Nothing was written.');
+    throw new ClassifiedError('review-rejection-cap', 'retry-cap: attempt abandon refused; the review rejection cap is reached. Nothing was written.');
   }
   if (readPolicyVersion(project) >= 2) {
     const principal = confirmPrincipal(project, { provider: principalProvider, subject: principalSubject });
     if (identity !== principal.subject) {
-      throw new Error('the abandoning identity must equal the verified principal subject. Nothing was written.');
+      throw new ClassifiedError('identity-conflict', 'the abandoning identity must equal the verified principal subject. Nothing was written.');
     }
   }
 

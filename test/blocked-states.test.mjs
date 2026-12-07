@@ -2,18 +2,21 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { REVIEW_REJECTION_CAP, getAttempt } from '../src/lib/attempt.mjs';
+import { REVIEW_REJECTION_CAP, checkTransition, getAttempt } from '../src/lib/attempt.mjs';
+import { ClassifiedError } from '../src/lib/blocked-error.mjs';
 import { AUTHORITY } from '../src/lib/authority.mjs';
 import {
   BLOCKED_CODES,
   BLOCKED_TABLE,
   STOP_REASON_CODES,
   buildBlockedReport,
+  codeForError,
   codeForStopReason,
   nextLine,
   resolveClearedRecords,
 } from '../src/lib/blocked-states.mjs';
 import { retryKey } from '../src/lib/red-evidence.mjs';
+import { authorizeRequest } from '../src/lib/authorize.mjs';
 import { renderWorkPacket } from '../src/lib/queue.mjs';
 import { standingDecisions } from '../src/lib/standing-decisions.mjs';
 import { getWorkItem } from '../src/lib/work.mjs';
@@ -111,6 +114,37 @@ test('each code has a retry class and options that name real commands', () => {
   assert.equal(BLOCKED_TABLE['infrastructure-failure'].retry, 'safe');
   assert.equal(BLOCKED_TABLE['vacuous-red'].retry, 'only-after-change');
   assert.equal(BLOCKED_TABLE['retry-cap'].retry, 'never');
+});
+
+test('known transition refusals and unexpected errors have distinct codes', async () => {
+  const dir = tempProject();
+  try {
+    await seed(dir);
+    const started = ok(await idefactory(dir, ['attempt', 'start', 'demo', '1.1']));
+    const { id } = JSON.parse(started.out);
+    assert.throws(() => checkTransition(dir, id, 'accepted'), (error) => {
+      assert.equal(codeForError(error), 'illegal-transition');
+      assert.match(error.message, /Illegal transition/);
+      return true;
+    });
+    assert.throws(() => checkTransition(dir, 'missing-attempt', 'accepted'), (error) => {
+      assert.equal(codeForError(error), 'attempt-not-found');
+      return true;
+    });
+    assert.equal(codeForError(new Error('unexpected')), 'unexpected-failure');
+    assert.equal(codeForError(new ClassifiedError('illegal-transition', 'detail')), 'illegal-transition');
+    assert.throws(() => authorizeRequest(dir, {}), (error) => {
+      assert.equal(codeForError(error), 'invalid-usage');
+      return true;
+    });
+    assert.equal(codeForError(Object.assign(new Error('held'), { code: 'LEASE_HELD' })), 'lease-held');
+    assert.equal(codeForError(Object.assign(new Error('gh failed'), { code: 'gh-error' })), 'external-tool-failed');
+    const unexpected = buildBlockedReport(dir, { code: 'unexpected-failure' });
+    assert.equal(unexpected.retry, 'never');
+    assert.equal(unexpected.recovery.supported, false);
+  } finally {
+    cleanup(dir);
+  }
 });
 
 test('actors follow who holds the authority', async () => {
@@ -442,7 +476,7 @@ test('complete needs no red: a passing accepted code attempt completes, and a st
   }
 });
 
-test('attempt transition --json and an unmapped failure report unclassified', async () => {
+test('attempt transition --json classifies an illegal transition without recording a blocked stop', async () => {
   const dir = tempProject();
   try {
     await seed(dir);
@@ -455,10 +489,11 @@ test('attempt transition --json and an unmapped failure report unclassified', as
     assert.equal(json.code, plain.code);
     const doc = JSON.parse(json.out);
     assert.equal(doc.ok, false);
-    assert.equal(doc.blocked.invariant.code, 'unclassified');
-    assert.equal(doc.blocked.invariant.message, plain.err.trim());
+    assert.equal(doc.blocked.invariant.code, 'illegal-transition');
+    assert.ok(plain.err.startsWith(`${doc.blocked.invariant.message}\n`));
+    assert.match(plain.err, /Code: illegal-transition[\s\S]*Next:/);
     assert.equal(doc.blocked.recovery.supported, false);
-    assert.match(doc.blocked.recovery.message, /No recovery is known/);
+    assert.match(doc.blocked.recovery.message, /no supported recovery/i);
     assert.equal(fs.existsSync(path.join(dir, '.factory/blocked')), false);
   } finally {
     cleanup(dir);

@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { readText } from './layout.mjs';
@@ -22,7 +23,7 @@ export function readProfiles(project) {
   try {
     parsed = JSON.parse(readText(file));
   } catch {
-    throw new Error('invalid .factory/profiles.json');
+    throw new ClassifiedError('task-configuration-invalid', 'invalid .factory/profiles.json');
   }
   return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
 }
@@ -187,7 +188,7 @@ export function resolveRequirements(project, item) {
 export function requiredChecksFor(project, item) {
   const resolved = resolveRequirements(project, item);
   const profileProblem = resolved.problems.find((problem) => problem.id.startsWith('undefined-profile:'));
-  if (profileProblem) throw new Error(profileProblem.message);
+  if (profileProblem) throw new ClassifiedError('task-configuration-invalid', profileProblem.message);
   return resolved.checks.map((entry) => entry.kind);
 }
 
@@ -208,7 +209,7 @@ export function describeProblems(problems) {
 export function assertNoRequirementProblems(project, item) {
   const { problems } = resolveRequirements(project, item);
   if (problems.length) {
-    throw new Error(
+    throw new ClassifiedError('task-configuration-invalid',
       `requirement problems for ${item.change}/${item.id}; no attempt started:\n${describeProblems(problems).join('\n')}`,
     );
   }
@@ -217,16 +218,16 @@ export function assertNoRequirementProblems(project, item) {
 export function readCheckRegistry(project) {
   const registryPath = path.join(project, '.factory', 'checks.json');
   if (!fs.existsSync(registryPath)) {
-    throw new Error('missing check registry: .factory/checks.json');
+    throw new ClassifiedError('check-registry-invalid', 'missing check registry: .factory/checks.json');
   }
   let rawRegistry;
   try {
     rawRegistry = JSON.parse(readText(registryPath));
   } catch {
-    throw new Error('invalid check registry JSON');
+    throw new ClassifiedError('check-registry-invalid', 'invalid check registry JSON');
   }
   if (!rawRegistry || typeof rawRegistry !== 'object' || Array.isArray(rawRegistry)) {
-    throw new Error('invalid check registry');
+    throw new ClassifiedError('check-registry-invalid', 'invalid check registry');
   }
   return rawRegistry.checks && typeof rawRegistry.checks === 'object' && !Array.isArray(rawRegistry.checks)
     ? rawRegistry.checks
@@ -273,13 +274,13 @@ export function evaluateCheckKind(attempt, kind, rawEntry, {
 function assertMappedKind(rawChecks, kind) {
   const rawEntry = rawChecks[kind];
   if (rawEntry === undefined) {
-    throw new Error(`Unknown or unmapped check kind: ${kind}`);
+    throw new ClassifiedError('check-registry-invalid', `Unknown or unmapped check kind: ${kind}`);
   }
   if (!Array.isArray(rawEntry?.argv) || rawEntry.argv.length === 0) {
-    throw new Error(`Check kind has no argv mapping: ${kind}`);
+    throw new ClassifiedError('check-registry-invalid', `Check kind has no argv mapping: ${kind}`);
   }
   if (!rawEntry.argv.every((part) => typeof part === 'string' && part.length > 0)) {
-    throw new Error(`Check kind has no argv mapping: ${kind}`);
+    throw new ClassifiedError('check-registry-invalid', `Check kind has no argv mapping: ${kind}`);
   }
   return rawEntry;
 }

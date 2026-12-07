@@ -34,7 +34,7 @@ async function claim(dir, id, extra = []) {
   const result = await idefactory(dir, [
     'board', 'claim', CHANGE, '--work-item', String(id), '--run-url', RUN_URL, '--json', ...extra,
   ], azEnv(dir));
-  return { ...result, json: result.code === 0 ? JSON.parse(result.out) : null };
+  return { ...result, json: JSON.parse(result.out) };
 }
 
 function story(dir, id) {
@@ -114,18 +114,19 @@ test('claim fails without a write for a mismatched change field, a missing tag, 
     const updates = updatesFor(dir).length;
     const mismatch = await claim(dir, id);
     assert.notEqual(mismatch.code, 0);
-    assert.match(mismatch.err, /another-change/);
+    assert.match(mismatch.json.message, /another-change/);
+    assert.ok(mismatch.json.blocked.invariant.code);
 
     humanMoves(dir, id, 'Ready for Factory', { 'Custom.OpenSpecChange': CHANGE, 'System.Tags': 'ui; checkout' });
     const untagged = await claim(dir, id);
     assert.notEqual(untagged.code, 0);
-    assert.match(untagged.err, /tag/);
+    assert.match(untagged.json.message, /tag/);
 
     fs.rmSync(path.join(dir, 'openspec', 'changes', CHANGE), { recursive: true });
     humanMoves(dir, id, 'Ready for Factory', { 'System.Tags': 'factory' });
     const missing = await claim(dir, id);
     assert.notEqual(missing.code, 0);
-    assert.match(missing.err, /OpenSpec change not found/);
+    assert.match(missing.json.message, /OpenSpec change not found/);
     assert.equal(updatesFor(dir).length, updates);
   } finally {
     cleanup(dir);

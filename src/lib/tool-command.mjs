@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import { layoutFor, loadHistory } from './adapters.mjs';
 import { syncAdapters } from './adapter-sync.mjs';
 import { retireUnselected } from './retire.mjs';
@@ -46,7 +47,7 @@ function nextSelection(action, before, ids) {
   const current = before || [];
   if (action === 'add') return [...new Set([...current, ...ids])];
   if (action === 'remove') return current.filter((id) => !ids.includes(id));
-  throw new Error(`unknown tools action: ${action}`);
+  throw new ClassifiedError('invalid-usage', `unknown tools action: ${action}`);
 }
 
 /**
@@ -59,11 +60,11 @@ export function changeSelection(project, { action, tools = [], dryRun = false })
   const before = readSelection(project);
   const ids = resolveToolIds(tools.filter((value) => value !== 'none'));
   if (before === undefined && action !== 'set') {
-    throw new Error(
+    throw new ClassifiedError('tool-selection-required',
       'This project has no recorded tool selection (legacy layout). Record one with: idefactory tools set <tool>... | none',
     );
   }
-  if (action !== 'set' && ids.length === 0) throw new Error(`tools ${action} needs at least one tool id.`);
+  if (action !== 'set' && ids.length === 0) throw new ClassifiedError('invalid-usage', `tools ${action} needs at least one tool id.`);
   const after = nextSelection(action, before, ids);
   const notes = [];
   if (action === 'remove') {

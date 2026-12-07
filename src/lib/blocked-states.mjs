@@ -3,7 +3,8 @@ import path from 'node:path';
 import { REVIEW_REJECTION_CAP, TRANSITIONS, getAttempt } from './attempt.mjs';
 import { ABANDONABLE_STATES } from './attempt-abandon.mjs';
 import { openReopen } from './attempt-reopen.mjs';
-import { ACTORS, BlockedError, HALT_MESSAGE, INVALID_EVIDENCE_INPUT, RETRY_CLASSES } from './blocked-error.mjs';
+import { ACTORS, BlockedError, ClassifiedError, HALT_MESSAGE, RETRY_CLASSES } from './blocked-error.mjs';
+import { FAILURE_CATALOG } from './failure-catalog.mjs';
 import { findEntry } from './command-help.mjs';
 import { appendControlEvent, readControlEvents } from './event-log.mjs';
 import { hasActiveCappedLockout, hasActiveLockout } from './govern.mjs';
@@ -296,12 +297,40 @@ export const BLOCKED_TABLE = {
       option('detect-setup', ['setup'], 'idefactory setup --detect', 'nothing; it prints stack proposals for a person to confirm', false),
     ],
   },
+  'attempt-not-found': {
+    retry: 'only-after-change',
+    message: 'The requested attempt does not exist.',
+    options: [],
+  },
+  'illegal-transition': {
+    retry: 'only-after-change',
+    message: 'The requested transition is not allowed from the current attempt state.',
+    options: [VERIFY_STATUS],
+  },
+  'identity-conflict': {
+    ...FAILURE_CATALOG['identity-conflict'],
+    options: [
+      option('resolve-capped-lockout', ['lockout', 'resolve'], 'idefactory lockout resolve <id> --resolver <id> --reason "<what the person decided>"', 'a person who reviewed the findings; an identity other than the locked agent\'s', true,
+        (ctx) => ctx.lockoutResolverConflict && ctx.lockoutResolverCapped),
+      option('resolve-lockout', ['lockout', 'resolve'], 'idefactory lockout resolve <id> --resolver <id> --reason "<what changed>"', 'an identity other than the locked agent\'s', true,
+        (ctx) => ctx.lockoutResolverConflict && !ctx.lockoutResolverCapped),
+    ],
+  },
+  'unexpected-failure': {
+    retry: 'never',
+    message: 'An unexpected failure occurred.',
+    options: [],
+  },
   unclassified: {
     retry: 'only-after-change',
     message: 'The failure has no mapping.',
     options: [],
   },
 };
+
+for (const [code, row] of Object.entries(FAILURE_CATALOG)) {
+  if (!Object.hasOwn(BLOCKED_TABLE, code)) BLOCKED_TABLE[code] = { ...row, options: [] };
+}
 
 export const BLOCKED_CODES = Object.keys(BLOCKED_TABLE);
 
@@ -394,6 +423,8 @@ export function buildBlockedReport(project, input) {
     stopReason: input.stopReason,
     lockoutActive: hasActiveLockout(project),
     lockoutCapped: hasActiveCappedLockout(project),
+    lockoutResolverConflict: input.lockoutResolverConflict === true,
+    lockoutResolverCapped: input.lockoutResolverCapped === true,
   };
   const evaluated = row.options.map((entry) => ({
     entry,
@@ -452,8 +483,19 @@ export function agentActionable(report) {
 /** Classify a thrown error into an invariant code. */
 export function codeForError(error) {
   if (error instanceof BlockedError) return error.invariant;
+  if (error instanceof ClassifiedError) return error.classification;
   if (error?.code === 'HALT' || error?.message === HALT_MESSAGE) return 'halted';
-  return 'unclassified';
+  const specialCodes = {
+    LEASE_HELD: 'lease-held',
+    LEASE_RECOVERY: 'lease-recovery-required',
+    OWNERSHIP_LOST: 'lease-ownership-lost',
+    NO_OPENSPEC: 'external-tool-failed',
+    NO_BACKLOG: 'external-tool-failed',
+    'credentials-unavailable': 'credentials-unavailable',
+    'gh-error': 'external-tool-failed',
+  };
+  if (Object.hasOwn(specialCodes, error?.code)) return specialCodes[error.code];
+  return 'unexpected-failure';
 }
 
 const NEXT_WHO = {
@@ -483,7 +525,7 @@ export function resolveSetupStop(project, change) {
 
 export function blockedReportForError(project, error, scope = {}) {
   const code = codeForError(error);
-  const context = error instanceof BlockedError ? error.context : {};
+  const context = error instanceof BlockedError || error instanceof ClassifiedError ? error.context : {};
   return buildBlockedReport(project, {
     code,
     message: String(error?.message || error),
@@ -554,10 +596,8 @@ function emitResolved(project, { change, task, invariant, resolution, id }) {
  */
 export function recordStop(project, report) {
   if (!report) return null;
-  if (report.invariant.code === INVALID_EVIDENCE_INPUT) {
-    // The thrown text can quote the supplied evidence, so a persisted stop carries the table text.
-    report = { ...report, invariant: { ...report.invariant, message: BLOCKED_TABLE[INVALID_EVIDENCE_INPUT].message } };
-  }
+  const row = BLOCKED_TABLE[report.invariant.code];
+  if (row) report = { ...report, invariant: { ...report.invariant, message: row.message } };
   const last = lastStopEvent(project, report.change, report.task);
   if (
     last?.type === 'blocked.recorded'

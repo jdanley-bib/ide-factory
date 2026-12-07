@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,7 +21,7 @@ const GIT_BATCH = 200;
 function git(project, args) {
   const result = spawnSync('git', args, { cwd: project, encoding: 'utf8', shell: false });
   if (result.status !== 0) {
-    throw new Error(`git ${args[0]} failed: ${(result.stderr || result.stdout || '').trim()}`);
+    throw new ClassifiedError('external-tool-failed', `git ${args[0]} failed: ${(result.stderr || result.stdout || '').trim()}`);
   }
   return result.stdout;
 }
@@ -63,12 +64,12 @@ function readLocation(project) {
  */
 export function planStateMove(project) {
   if (!isGitWorktree(project)) {
-    throw new Error(
+    throw new ClassifiedError('git-worktree-required',
       `upgrade --state local needs a git worktree, and ${project} is not one. The run-state store lives in the git common directory.`,
     );
   }
   if (!fs.existsSync(path.join(project, '.factory', 'team.md'))) {
-    throw new Error('No .factory/ team state. Run idefactory init first.');
+    throw new ClassifiedError('factory-not-initialized', 'No .factory/ team state. Run idefactory init first.');
   }
   const store = path.join(path.resolve(project, git(project, ['rev-parse', '--git-common-dir']).trim()), 'idefactory');
   const tracked = trackedUnderFactory(project);
@@ -87,7 +88,7 @@ export function planStateMove(project) {
     moves.push({ rel, from, to, tracked: tracked.has(rel), present: existing !== null });
   }
   if (conflicts.length > 0) {
-    throw new Error(
+    throw new ClassifiedError('state-migration-conflict',
       `The local store ${store} already holds a different copy of: ${conflicts.join(', ')}. Nothing was moved; resolve the difference first.`,
     );
   }
@@ -124,7 +125,7 @@ export function applyStateMove(project, plan) {
       fs.writeFileSync(move.to, bytes);
     }
     if (!fs.readFileSync(move.to).equals(bytes)) {
-      throw new Error(`Copy of ${move.rel} to ${move.to} differs from the original; stopped before removing anything.`);
+      throw new ClassifiedError('state-migration-conflict', `Copy of ${move.rel} to ${move.to} differs from the original; stopped before removing anything.`);
     }
   }
   const trackedPaths = plan.moves.filter((move) => move.tracked).map((move) => move.rel);

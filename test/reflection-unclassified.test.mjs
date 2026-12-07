@@ -93,3 +93,28 @@ test('a command name that is not a registered command key is not reported', () =
     cleanup(dir);
   }
 });
+
+test('classified events do not inflate historical counts or distinct days', () => {
+  const dir = tempProject();
+  try {
+    const historical = failures('attempt transition', [0, 0, 1]);
+    delete historical[0].code;
+    const classified = failures('attempt transition', [2, 3, 4]).map((event) => ({ ...event, code: 'illegal-transition' }));
+    seed(dir, { events: [...historical, ...classified] });
+    const [finding] = unclassified(dir);
+    assert.equal(finding.status, 'observing');
+    assert.deepEqual(finding.counts, { occurrences: 3, days: 2 });
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('classified-only failures do not produce unclassified findings', () => {
+  const dir = tempProject();
+  try {
+    seed(dir, { events: failures('attempt transition', [0, 1, 2, 3, 4]).map((event) => ({ ...event, code: 'illegal-transition' })) });
+    assert.deepEqual(unclassified(dir), []);
+  } finally {
+    cleanup(dir);
+  }
+});

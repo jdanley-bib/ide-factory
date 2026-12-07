@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -39,7 +40,7 @@ export function openPullRequest(project, change, env = process.env) {
   }
   const name = String(change || '').trim();
   if (!CHANGE_NAME.test(name)) {
-    throw new Error('Usage: idefactory pr open <change>');
+    throw new ClassifiedError('invalid-usage', 'Usage: idefactory pr open <change>');
   }
 
   const branch = `factory/${name}`;
@@ -96,15 +97,15 @@ export function commentOnPullRequest(project, attemptId, env = process.env) {
     throw new Error('HALT file present. Factory commands are stopped. Remove it with idefactory resume.');
   }
   const id = String(attemptId || '').trim();
-  if (!id) throw new Error('Usage: idefactory pr comment <attemptId>');
+  if (!id) throw new ClassifiedError('invalid-usage', 'Usage: idefactory pr comment <attemptId>');
   const attempt = getAttempt(project, id);
-  if (!attempt) throw new Error(`Attempt not found: ${id}`);
+  if (!attempt) throw new ClassifiedError('attempt-not-found', `Attempt not found: ${id}`);
 
   const review = attempt.evidence?.review;
   const verdict = typeof review?.verdict === 'string' ? review.verdict.trim() : '';
   const role = typeof review?.role === 'string' ? review.role.trim() : '';
   if (!verdict || !role) {
-    throw new Error('pr comment requires a verdict and role already stored on the attempt');
+    throw new ClassifiedError('review-evidence-missing', 'pr comment requires a verdict and role already stored on the attempt');
   }
 
   const reviewerId = review.reviewerId || attempt.reviewerId;
@@ -126,10 +127,10 @@ export function commentOnPullRequest(project, attemptId, env = process.env) {
  */
 export function postVerdictComment(project, stored, env = process.env) {
   const attempt = getAttempt(project, stored.attemptId);
-  if (!attempt) throw new Error(`Attempt not found: ${stored.attemptId}`);
+  if (!attempt) throw new ClassifiedError('attempt-not-found', `Attempt not found: ${stored.attemptId}`);
   const record = readPullRequestRecord(project, attempt.change);
   if (!record) {
-    throw new Error(`No pull request record for ${attempt.change}`);
+    throw new ClassifiedError('pull-request-record-missing', `No pull request record for ${attempt.change}`);
   }
 
   const postedVerdicts = Array.isArray(record.postedVerdicts) ? record.postedVerdicts : [];
@@ -217,11 +218,11 @@ export function capturePullRequestComments(project, change, env = process.env, {
   }
   const name = String(change || '').trim();
   if (!CHANGE_NAME.test(name)) {
-    throw new Error('Usage: idefactory pr capture <change>');
+    throw new ClassifiedError('invalid-usage', 'Usage: idefactory pr capture <change>');
   }
   const record = readPullRequestRecord(project, name);
   if (!record) {
-    throw new Error(`No pull request record for ${name}`);
+    throw new ClassifiedError('pull-request-record-missing', `No pull request record for ${name}`);
   }
 
   const port = forgePort(project);
@@ -457,14 +458,14 @@ function ensureBranch(project, branch) {
     shell: false,
   });
   if (created.status !== 0) {
-    throw new Error(created.stderr.trim() || `failed to create branch ${branch}`);
+    throw new ClassifiedError('external-tool-failed', created.stderr.trim() || `failed to create branch ${branch}`);
   }
 }
 
 function parseCreatedPullRequestUrl(stdout) {
   const url = String(stdout || '').trim();
   if (!/^https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/pull\/[1-9]\d*$/.test(url)) {
-    throw new Error('forge create did not return a pull request URL');
+    throw new ClassifiedError('external-tool-failed', 'forge create did not return a pull request URL');
   }
   return url;
 }
@@ -472,7 +473,7 @@ function parseCreatedPullRequestUrl(stdout) {
 function runChecked(project, argv, env) {
   const result = runForge(project, argv, env);
   if (result.status !== 0) {
-    throw new Error(result.stderr.trim() || result.stdout.trim() || `forge exited ${result.status}`);
+    throw new ClassifiedError('external-tool-failed', result.stderr.trim() || result.stdout.trim() || `forge exited ${result.status}`);
   }
   return result.stdout;
 }
@@ -481,7 +482,7 @@ function parseForgeJson(stdout, what) {
   try {
     return JSON.parse(stdout);
   } catch {
-    throw new Error(`forge ${what} returned invalid JSON`);
+    throw new ClassifiedError('external-tool-failed', `forge ${what} returned invalid JSON`);
   }
 }
 
@@ -491,7 +492,7 @@ const githubPort = {
     const url = parseCreatedPullRequestUrl(runChecked(project, buildCreatePullRequestArgv({ branch, title, body }), env));
     const number = Number(url.split('/').at(-1));
     if (!Number.isInteger(number) || number <= 0) {
-      throw new Error('forge create returned an invalid pull request URL');
+      throw new ClassifiedError('external-tool-failed', 'forge create returned an invalid pull request URL');
     }
     return { number, url };
   },
@@ -527,7 +528,7 @@ function azurePort(forge) {
       }), env), 'create');
       const number = Number(parsed?.pullRequestId);
       if (!Number.isInteger(number) || number <= 0) {
-        throw new Error('forge create did not return a pull request id');
+        throw new ClassifiedError('external-tool-failed', 'forge create did not return a pull request id');
       }
       return { number, url: azurePullRequestUrl(forge, number) };
     },
@@ -693,7 +694,7 @@ function planOpenPullRequest(project, { name, branch, existing, body, bodyDigest
 
 export function readThreadsFile(forge, file, number) {
   if (!file) {
-    throw new Error(
+    throw new ClassifiedError('thread-snapshot-invalid',
       `pr capture needs --threads-file <file>. Run repo_pull_request_thread with action list, orgName ${mcpOrgName(forge.organization)}, project ${forge.project}, repositoryId ${forge.repository}, pullRequestId ${number}, and save the result to a file.`,
     );
   }
@@ -701,11 +702,11 @@ export function readThreadsFile(forge, file, number) {
   try {
     raw = readJsonFile(file);
   } catch (error) {
-    throw new Error(`cannot read threads file ${file}: ${error.message}`);
+    throw new ClassifiedError('thread-snapshot-invalid', `cannot read threads file ${file}: ${error.message}`);
   }
   const threads = Array.isArray(raw) ? raw : (raw?.value ?? raw?.threads);
   if (!Array.isArray(threads)) {
-    throw new Error(`threads file ${file} has no thread list. Save the repo_pull_request_thread list result unchanged.`);
+    throw new ClassifiedError('thread-snapshot-invalid', `threads file ${file} has no thread list. Save the repo_pull_request_thread list result unchanged.`);
   }
   return threads;
 }
@@ -723,7 +724,7 @@ export function forgeDefersWrites(project) {
 function forgePort(project) {
   const forge = readForgeConfig(project);
   const errors = forgeConfigErrors(forge);
-  if (errors.length) throw new Error(errors.join('\n'));
+  if (errors.length) throw new ClassifiedError('thread-snapshot-invalid', errors.join('\n'));
   if (forge.provider !== 'azure-devops') return githubPort;
   return forge.transport === 'az' ? azurePort(forge) : azureMcpPort(forge);
 }

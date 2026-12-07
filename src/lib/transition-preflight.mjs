@@ -1,6 +1,6 @@
 import { checkTransition, getAttempt } from './attempt.mjs';
 import { blockedReportForError, nextLine } from './blocked-states.mjs';
-import { haltError } from './blocked-error.mjs';
+import { haltError, ClassifiedError } from './blocked-error.mjs';
 import { readTransitionEvidence } from './evidence-input.mjs';
 import { hasActiveLockout } from './govern.mjs';
 import { halted } from './layout.mjs';
@@ -17,7 +17,7 @@ export const PREFLIGHT_USAGE = 'Usage: idefactory attempt preflight <attemptId> 
  * @returns {{ code: number, document: object, text: string }}
  */
 export function preflightTransition(project, { attemptId, state, flags, cwd }) {
-  if (!attemptId || !state) throw new Error(PREFLIGHT_USAGE);
+  if (!attemptId || !state) throw new ClassifiedError('invalid-usage', PREFLIGHT_USAGE);
   const document = {
     schemaVersion: PREFLIGHT_SCHEMA_VERSION,
     ok: false,
@@ -31,7 +31,7 @@ export function preflightTransition(project, { attemptId, state, flags, cwd }) {
     if (document.halted) throw haltError();
     const evidence = readTransitionEvidence(flags, { cwd, project });
     const { atRetryCap } = checkTransition(project, attemptId, state, { evidence, supplied: true });
-    if (atRetryCap) throw new Error('retry-cap: review rejection refused');
+    if (atRetryCap) throw new ClassifiedError('review-rejection-cap', 'retry-cap: review rejection refused');
     document.ok = true;
     return {
       code: 0,

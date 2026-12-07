@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -131,28 +132,28 @@ export function recordRedInvalidation(project, {
   by,
   now = new Date(),
 } = {}) {
-  if (!kind) throw new Error('red invalidate requires --kind');
+  if (!kind) throw new ClassifiedError('invalid-usage', 'red invalidate requires --kind');
   if (!INVALIDATION_CLASSES.includes(invalidationClass)) {
-    throw new Error(`red invalidate --class must be one of: ${INVALIDATION_CLASSES.join(', ')}`);
+    throw new ClassifiedError('invalid-usage', `red invalidate --class must be one of: ${INVALIDATION_CLASSES.join(', ')}`);
   }
-  if (typeof note !== 'string' || note.trim() === '') throw new Error('red invalidate requires --note');
-  if (typeof by !== 'string' || by.trim() === '') throw new Error('red invalidate requires --by');
+  if (typeof note !== 'string' || note.trim() === '') throw new ClassifiedError('invalid-usage', 'red invalidate requires --note');
+  if (typeof by !== 'string' || by.trim() === '') throw new ClassifiedError('invalid-usage', 'red invalidate requires --by');
   const attempt = getAttempt(project, attemptId);
-  if (!attempt) throw new Error(`Attempt not found: ${attemptId}`);
+  if (!attempt) throw new ClassifiedError('attempt-not-found', `Attempt not found: ${attemptId}`);
   const red = redForKind(attempt, kind);
   if (!isFailingRed(red)) {
-    throw new Error(`attempt ${attemptId} has no failing CLI red for ${kind}; there is nothing to invalidate`);
+    throw new ClassifiedError('red-evidence-unmet', `attempt ${attemptId} has no failing CLI red for ${kind}; there is nothing to invalidate`);
   }
   if (currentRedInvalidation(project, attempt, kind)) {
-    throw new Error(`the failing red for ${kind} is already invalidated`);
+    throw new ClassifiedError('attempt-state-conflict', `the failing red for ${kind} is already invalidated`);
   }
   const exception = attempt.evidence?.redExceptions?.[kind];
   if (exception) {
-    throw new Error(`attempt already has a ${exception.type} for ${kind}; red invalidate does not apply`);
+    throw new ClassifiedError('attempt-state-conflict', `attempt already has a ${exception.type} for ${kind}; red invalidate does not apply`);
   }
   const used = (attempt.evidence?.redInvalidations?.[kind] || []).length;
   if (used >= MAX_INVALIDATIONS_PER_KIND) {
-    throw new Error(
+    throw new ClassifiedError('red-invalidation-limit',
       `attempt ${attemptId} already has ${used} invalidations for ${kind}; the remaining exit is a human waiver: red waive --invalid-red`,
     );
   }
@@ -169,7 +170,7 @@ export function recordRedInvalidation(project, {
     by: by.trim(),
     issuedAt: now.toISOString(),
   };
-  if (!INVALIDATION_ID.test(record.id)) throw new Error('red invalidation id is invalid');
+  if (!INVALIDATION_ID.test(record.id)) throw new ClassifiedError('red-record-invalid', 'red invalidation id is invalid');
   const file = bindInvalidation(project, attempt, record);
   appendControlEvent(project, {
     type: 'red.invalidated',

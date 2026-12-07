@@ -305,7 +305,7 @@ A CLI check record written by this release SHALL include a configuration digest 
 - **AND** the record is stale with the reason `re-run verify`
 
 ### Requirement: Verification status report
-`idefactory verify status <attemptId>` SHALL print, for each required check of the attempt, one state from `valid`, `stale`, `missing`, `failed`, or `untrusted`, with a reason. With `--json` it SHALL print one document with `schemaVersion` 1, `allValid`, and one entry per check. The command SHALL NOT write any file, SHALL NOT take the writer lease, and SHALL exit zero whether or not every check is valid.
+`idefactory verify status <attemptId>` SHALL print, for each required check of the attempt, one state from `valid`, `stale`, `missing`, `failed`, or `untrusted`, with a reason. With `--json` it SHALL print one document with `schemaVersion` 1, `allValid`, and one entry per check. The command SHALL NOT write any file, SHALL NOT take the writer lease, and SHALL exit zero whether or not every check is valid. On non-zero exit in an initialized project, a classified `command.error` and, where already required, deduplicated blocked-stop events and per-item reports are the only exceptions to any no-write condition here.
 
 #### Scenario: Valid check is reported
 - **WHEN** a required check has a valid record
@@ -330,7 +330,7 @@ A CLI check record written by this release SHALL include a configuration digest 
 - **THEN** the command exits zero and `allValid` is false
 
 #### Scenario: Status writes nothing
-- **WHEN** `verify status` runs on an attempt
+- **WHEN** `verify status` runs successfully on an attempt
 - **THEN** no file under the project changes
 
 ### Requirement: Registered argv runs exactly as stored
@@ -370,7 +370,7 @@ Every failing red recorded for a check kind on an attempt SHALL be kept, in orde
 - **THEN** it reads as a history with that single entry
 
 ### Requirement: Reds can be listed
-`idefactory red list <attemptId>` SHALL print every red in the history for every kind with its digest, order, and time. For each it SHALL state whether it is the current red, whether an exception references its digest, and what satisfies red for that kind. With `--json` it SHALL print one JSON document with `schemaVersion` 1. It SHALL write nothing.
+`idefactory red list <attemptId>` SHALL print every red in the history for every kind with its digest, order, and time. For each it SHALL state whether it is the current red, whether an exception references its digest, and what satisfies red for that kind. With `--json` it SHALL print one JSON document with `schemaVersion` 1. It SHALL write nothing. On non-zero exit in an initialized project, a classified `command.error` and, where already required, deduplicated blocked-stop events and per-item reports are the only exceptions to any no-write condition here.
 
 #### Scenario: List after an invalidation and a later red
 - **WHEN** an attempt has an invalidated red and a later failing red for `unit`
@@ -378,7 +378,7 @@ Every failing red recorded for a check kind on an attempt SHALL be kept, in orde
 - **AND** it marks the first as referenced by the waiver and the second as current
 
 #### Scenario: Read-only
-- **WHEN** `red list` runs
+- **WHEN** `red list` runs successfully
 - **THEN** no file in the project changes
 
 ### Requirement: Red failure entries bind to a revision and command
@@ -406,7 +406,7 @@ Recording a passing check, a red record, or an acceptance bound to the current r
 - **AND** the refusal names the missing check
 
 ### Requirement: Register one check
-`idefactory checks add <kind> --argv <part>...` SHALL add one entry to `checks.json` with the project working-directory policy and the default timeout and artifact list, validated by the same registry rules. It SHALL accept `--argv-file` and `--argv-json` as setup does, SHALL reject a shell command string, and SHALL refuse to replace an entry that already exists. It SHALL NOT change governance settings or the test decision.
+`idefactory checks add <kind> --argv <part>...` SHALL add one entry to `checks.json` with the project working-directory policy and the default timeout and artifact list, validated by the same registry rules. It SHALL accept `--argv-file` and `--argv-json` as setup does, SHALL reject a shell command string, and SHALL refuse to replace an entry that already exists. It SHALL NOT change governance settings or the test decision. On non-zero exit in an initialized project, a classified `command.error` and, where already required, deduplicated blocked-stop events and per-item reports are the only exceptions to any no-write condition here.
 
 #### Scenario: Add a new kind
 - **WHEN** the user runs `idefactory checks add sast --argv semgrep --argv scan`
@@ -419,4 +419,4 @@ Recording a passing check, a red record, or an acceptance bound to the current r
 
 #### Scenario: Shell string refused
 - **WHEN** the user passes one argument that contains whitespace as the whole command
-- **THEN** the command fails with the setup message about shell strings and writes nothing
+- **THEN** the command fails with the setup message about shell strings and writes no operational state

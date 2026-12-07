@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { attemptPath, getAttempt } from './attempt.mjs';
-import { BlockedError } from './blocked-error.mjs';
+import { BlockedError, ClassifiedError } from './blocked-error.mjs';
 import { appendControlEvent } from './event-log.mjs';
 import {
   appendRed,
@@ -97,10 +97,10 @@ export function runEnvironment() {
  */
 export function validateCheckRecord(record) {
   if (!record || typeof record !== 'object' || Array.isArray(record)) {
-    throw new Error('check record must be an object');
+    throw new ClassifiedError('check-record-invalid', 'check record must be an object');
   }
   if (record.exitCode === undefined || record.exitCode === null) {
-    throw new Error('check record requires exitCode');
+    throw new ClassifiedError('check-record-invalid', 'check record requires exitCode');
   }
 }
 
@@ -115,21 +115,21 @@ export function validateCheckRecord(record) {
  */
 export function validateCheckRegistry(registry, options = {}) {
   if (!registry || typeof registry !== 'object' || Array.isArray(registry)) {
-    throw new Error('check registry must be an object');
+    throw new ClassifiedError('check-registry-invalid', 'check registry must be an object');
   }
   if (registry.schemaVersion !== SUPPORTED_SCHEMA_VERSION) {
-    throw new Error(`unsupported check registry schema version: ${registry.schemaVersion}`);
+    throw new ClassifiedError('check-registry-invalid', `unsupported check registry schema version: ${registry.schemaVersion}`);
   }
 
   const projectRoot = options.projectRoot;
   if (!projectRoot || typeof projectRoot !== 'string') {
-    throw new Error('projectRoot is required to validate check registry paths');
+    throw new ClassifiedError('check-registry-invalid', 'projectRoot is required to validate check registry paths');
   }
   const resolvedRoot = path.resolve(projectRoot);
 
   const checksIn = registry.checks;
   if (!checksIn || typeof checksIn !== 'object' || Array.isArray(checksIn)) {
-    throw new Error('check registry must include a checks object');
+    throw new ClassifiedError('check-registry-invalid', 'check registry must include a checks object');
   }
 
   const checks = {};
@@ -142,38 +142,38 @@ export function validateCheckRegistry(registry, options = {}) {
 
 function validateCheckEntry(kind, entry, projectRoot) {
   if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
-    throw new Error(`check "${kind}" must be an object`);
+    throw new ClassifiedError('check-registry-invalid', `check "${kind}" must be an object`);
   }
 
   if (typeof entry.command === 'string') {
-    throw new Error(`check "${kind}" rejects shell command string; use argv array`);
+    throw new ClassifiedError('check-registry-invalid', `check "${kind}" rejects shell command string; use argv array`);
   }
 
   const { argv } = entry;
   if (typeof argv === 'string') {
-    throw new Error(`check "${kind}" rejects shell command string; argv must be a string array`);
+    throw new ClassifiedError('check-registry-invalid', `check "${kind}" rejects shell command string; argv must be a string array`);
   }
   if (!Array.isArray(argv)) {
-    throw new Error(`check "${kind}" requires a non-empty argv string array`);
+    throw new ClassifiedError('check-registry-invalid', `check "${kind}" requires a non-empty argv string array`);
   }
   if (argv.length === 0) {
-    throw new Error(`check "${kind}" rejects empty argv`);
+    throw new ClassifiedError('check-registry-invalid', `check "${kind}" rejects empty argv`);
   }
   if (!argv.every((part) => typeof part === 'string' && part.length > 0)) {
-    throw new Error(`check "${kind}" argv entries must be non-empty strings`);
+    throw new ClassifiedError('check-registry-invalid', `check "${kind}" argv entries must be non-empty strings`);
   }
 
   if (entry.cwdPolicy !== ALLOWED_CWD_POLICY) {
-    throw new Error(`check "${kind}" cwdPolicy must be "${ALLOWED_CWD_POLICY}"`);
+    throw new ClassifiedError('check-registry-invalid', `check "${kind}" cwdPolicy must be "${ALLOWED_CWD_POLICY}"`);
   }
 
   const timeoutMs = entry.timeoutMs;
   if (!Number.isInteger(timeoutMs) || timeoutMs <= 0) {
-    throw new Error(`check "${kind}" timeoutMs must be a positive integer`);
+    throw new ClassifiedError('check-registry-invalid', `check "${kind}" timeoutMs must be a positive integer`);
   }
 
   if (!Array.isArray(entry.artifacts)) {
-    throw new Error(`check "${kind}" artifacts must be an array`);
+    throw new ClassifiedError('check-registry-invalid', `check "${kind}" artifacts must be an array`);
   }
   const artifacts = entry.artifacts.map((artifact) =>
     validateArtifactPath(kind, artifact, projectRoot));
@@ -194,9 +194,9 @@ function validateCheckEntry(kind, entry, projectRoot) {
 function assertLaterRedAllowed(project, attempt, kind) {
   const refusal = `red for ${kind} on attempt ${attempt.id} is already excepted; a new red cannot replace it`;
   const bound = readBoundException(project, attempt, kind);
-  if (!bound?.invalidRed) throw new Error(refusal);
+  if (!bound?.invalidRed) throw new ClassifiedError('attempt-state-conflict', refusal);
   if (laterRedFor(attempt, kind, bound)) {
-    throw new Error(
+    throw new ClassifiedError('attempt-state-conflict',
       `a later red for ${kind} on attempt ${attempt.id} was already recorded after the invalid-red waiver ${bound.id}`,
     );
   }
@@ -218,25 +218,25 @@ export async function verifyRun(project, attemptId, options = {}) {
   }
   const kind = options.check;
   if (!kind || typeof kind !== 'string') {
-    throw new Error('verify run requires --check <kind>');
+    throw new ClassifiedError('invalid-usage', 'verify run requires --check <kind>');
   }
   const asRed = Boolean(options.asRed);
   // Caller-supplied red payloads are intentionally ignored.
 
   const attempt = getAttempt(project, attemptId);
-  if (!attempt) throw new Error(`Attempt not found: ${attemptId}`);
+  if (!attempt) throw new ClassifiedError('attempt-not-found', `Attempt not found: ${attemptId}`);
   if (asRed && attempt.evidence?.redExceptions?.[kind]) {
     assertLaterRedAllowed(project, attempt, kind);
   }
 
   const registryPath = path.join(project, '.factory', 'checks.json');
   if (!fs.existsSync(registryPath)) {
-    throw new Error('missing check registry: .factory/checks.json');
+    throw new ClassifiedError('check-registry-invalid', 'missing check registry: .factory/checks.json');
   }
   const registry = JSON.parse(fs.readFileSync(registryPath, 'utf8'));
   const validated = validateCheckRegistry(registry, { projectRoot: project });
   const entry = validated.checks[kind];
-  if (!entry) throw new Error(`Unknown check kind: ${kind}`);
+  if (!entry) throw new ClassifiedError('check-registry-invalid', `Unknown check kind: ${kind}`);
 
   const startedAt = new Date().toISOString();
   const { exitCode, timedOut, stdout, stderr, spawnError } = await spawnCheck(entry.argv, {
@@ -244,7 +244,7 @@ export async function verifyRun(project, attemptId, options = {}) {
     timeoutMs: entry.timeoutMs,
   });
   if (spawnError && !asRed) {
-    throw new Error(
+    throw new ClassifiedError('check-infrastructure-failure',
       `infrastructure-failure: ${spawnFailureDetail(entry.argv[0], String(spawnError.code || 'UNKNOWN'))}`,
       { cause: spawnError },
     );
@@ -297,7 +297,7 @@ export async function verifyRun(project, attemptId, options = {}) {
         { attemptId },
       );
     }
-    throw new Error(`${classification}: red run did not record an assertion failure for ${kind} (${detail})`);
+    throw new ClassifiedError('check-infrastructure-failure', `${classification}: red run did not record an assertion failure for ${kind} (${detail})`);
   }
 
   const { artifactDigests, allPresent } = hashArtifacts(project, entry.artifacts);
@@ -369,38 +369,38 @@ export async function verifyImport(project, attemptId, options = {}) {
   }
   const filePath = options.file;
   if (!filePath || typeof filePath !== 'string' || filePath === true) {
-    throw new Error('verify import requires --file <path>');
+    throw new ClassifiedError('invalid-usage', 'verify import requires --file <path>');
   }
 
   const attempt = getAttempt(project, attemptId);
-  if (!attempt) throw new Error(`Attempt not found: ${attemptId}`);
+  if (!attempt) throw new ClassifiedError('attempt-not-found', `Attempt not found: ${attemptId}`);
 
   const registryPath = path.join(project, '.factory', 'checks.json');
   if (!fs.existsSync(registryPath)) {
-    throw new Error('missing check registry: .factory/checks.json');
+    throw new ClassifiedError('check-registry-invalid', 'missing check registry: .factory/checks.json');
   }
   const registry = JSON.parse(fs.readFileSync(registryPath, 'utf8'));
   const validated = validateCheckRegistry(registry, { projectRoot: project });
 
   const importKeys = registry.importKeys;
   if (!Array.isArray(importKeys) || importKeys.length === 0) {
-    throw new Error('importKeys missing from check registry');
+    throw new ClassifiedError('check-registry-invalid', 'importKeys missing from check registry');
   }
 
   const attestation = readAttestationFile(filePath);
 
   const keyId = attestation.keyId;
   if (!keyId || typeof keyId !== 'string') {
-    throw new Error('attestation requires keyId');
+    throw new ClassifiedError('attestation-invalid', 'attestation requires keyId');
   }
   const keyEntry = importKeys.find((entry) => entry && entry.id === keyId);
   if (!keyEntry || typeof keyEntry.publicKeyPem !== 'string') {
-    throw new Error(`unknown import key id: ${keyId}`);
+    throw new ClassifiedError('attestation-invalid', `unknown import key id: ${keyId}`);
   }
 
   const signature = attestation.signature;
   if (!signature || typeof signature !== 'string') {
-    throw new Error('attestation requires base64 signature');
+    throw new ClassifiedError('attestation-invalid', 'attestation requires base64 signature');
   }
 
   const signedPayload = { ...attestation };
@@ -411,40 +411,40 @@ export async function verifyImport(project, attemptId, options = {}) {
   try {
     publicKey = createPublicKey(keyEntry.publicKeyPem);
   } catch {
-    throw new Error(`invalid import public key for id: ${keyId}`);
+    throw new ClassifiedError('attestation-invalid', `invalid import public key for id: ${keyId}`);
   }
   const signatureValid = verify(null, data, publicKey, signatureBytes);
   if (!signatureValid) {
-    throw new Error('invalid attestation signature');
+    throw new ClassifiedError('attestation-invalid', 'invalid attestation signature');
   }
 
   if (attestation.attemptId !== attemptId) {
-    throw new Error(`attestation attemptId does not match target attempt: ${attemptId}`);
+    throw new ClassifiedError('attestation-invalid', `attestation attemptId does not match target attempt: ${attemptId}`);
   }
 
   const kind = attestation.kind;
   if (!kind || typeof kind !== 'string') {
-    throw new Error('attestation requires kind');
+    throw new ClassifiedError('attestation-invalid', 'attestation requires kind');
   }
   const entry = validated.checks[kind];
-  if (!entry) throw new Error(`Unknown check kind: ${kind}`);
+  if (!entry) throw new ClassifiedError('check-registry-invalid', `Unknown check kind: ${kind}`);
   if (attestation.commandDigest !== entry.commandDigest) {
-    throw new Error('attestation commandDigest does not match registry argv');
+    throw new ClassifiedError('attestation-invalid', 'attestation commandDigest does not match registry argv');
   }
 
   const { sourceRevision, worktreeClean } = resolveGitBinding(project);
   if (!worktreeClean) {
-    throw new Error('import rejected: worktree is dirty');
+    throw new ClassifiedError('worktree-not-clean', 'import rejected: worktree is dirty');
   }
   if (sourceRevision === undefined) {
-    throw new Error('import rejected: git HEAD is unresolvable');
+    throw new ClassifiedError('revision-unavailable', 'import rejected: git HEAD is unresolvable');
   }
   if (attestation.sourceRevision !== sourceRevision) {
-    throw new Error('attestation sourceRevision does not match current clean HEAD');
+    throw new ClassifiedError('attestation-invalid', 'attestation sourceRevision does not match current clean HEAD');
   }
 
   if (attestation.exitCode === undefined || attestation.exitCode === null) {
-    throw new Error('attestation requires exitCode');
+    throw new ClassifiedError('attestation-invalid', 'attestation requires exitCode');
   }
 
   const passed = attestation.exitCode === 0;
@@ -831,15 +831,15 @@ export function revisionReuse(project, revision, snapshot, { requireCleanWorktre
 
 function validateArtifactPath(kind, artifact, projectRoot) {
   if (typeof artifact !== 'string' || artifact.length === 0) {
-    throw new Error(`check "${kind}" artifact paths must be non-empty strings`);
+    throw new ClassifiedError('check-registry-invalid', `check "${kind}" artifact paths must be non-empty strings`);
   }
   if (artifact.includes('\0')) {
-    throw new Error(`check "${kind}" artifact path is invalid`);
+    throw new ClassifiedError('check-registry-invalid', `check "${kind}" artifact path is invalid`);
   }
 
   const segments = artifact.split(/[/\\]/).filter((part) => part.length > 0);
   if (segments.some((part) => part === '..')) {
-    throw new Error(`check "${kind}" artifact path rejects parent-directory segments: ${artifact}`);
+    throw new ClassifiedError('check-registry-invalid', `check "${kind}" artifact path rejects parent-directory segments: ${artifact}`);
   }
 
   const resolved = path.isAbsolute(artifact)
@@ -852,7 +852,7 @@ function validateArtifactPath(kind, artifact, projectRoot) {
     || relative === '..'
     || path.isAbsolute(relative)
   ) {
-    throw new Error(`check "${kind}" artifact path is outside the project: ${artifact}`);
+    throw new ClassifiedError('check-registry-invalid', `check "${kind}" artifact path is outside the project: ${artifact}`);
   }
 
   return artifact;
@@ -860,11 +860,11 @@ function validateArtifactPath(kind, artifact, projectRoot) {
 
 export function readAttestationFile(filePath) {
   if (!fs.existsSync(filePath)) {
-    throw new Error(`attestation file not found: ${filePath}`);
+    throw new ClassifiedError('attestation-invalid', `attestation file not found: ${filePath}`);
   }
   const attestation = readJsonFile(filePath);
   if (!attestation || typeof attestation !== 'object' || Array.isArray(attestation)) {
-    throw new Error('attestation must be an object');
+    throw new ClassifiedError('attestation-invalid', 'attestation must be an object');
   }
   return attestation;
 }

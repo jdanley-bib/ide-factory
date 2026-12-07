@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -57,18 +58,18 @@ function digestText(text) {
 
 function validateRecord(record) {
   if (!record || typeof record !== 'object' || Array.isArray(record)) {
-    throw new Error('red exception must be an object');
+    throw new ClassifiedError('red-record-invalid', 'red exception must be an object');
   }
   for (const field of REQUIRED_RECORD_FIELDS) {
     if (record[field] === undefined || record[field] === null || record[field] === '') {
-      throw new Error(`red exception missing required field: ${field}`);
+      throw new ClassifiedError('red-record-invalid', `red exception missing required field: ${field}`);
     }
   }
   if (!EXCEPTION_TYPES.includes(record.type)) {
-    throw new Error(`red exception type must be one of: ${EXCEPTION_TYPES.join(', ')}`);
+    throw new ClassifiedError('red-record-invalid', `red exception type must be one of: ${EXCEPTION_TYPES.join(', ')}`);
   }
   if (typeof record.id !== 'string' || !EXCEPTION_ID.test(record.id)) {
-    throw new Error('red exception id is invalid');
+    throw new ClassifiedError('red-record-invalid', 'red exception id is invalid');
   }
 }
 
@@ -84,12 +85,12 @@ function validateRecord(record) {
 export function bindRedException(project, attemptId, record) {
   validateRecord(record);
   if (record.attemptId !== attemptId) {
-    throw new Error('red exception attemptId does not match the target attempt');
+    throw new ClassifiedError('red-record-invalid', 'red exception attemptId does not match the target attempt');
   }
   const attempt = getAttempt(project, attemptId);
-  if (!attempt) throw new Error(`Attempt not found: ${attemptId}`);
+  if (!attempt) throw new ClassifiedError('attempt-not-found', `Attempt not found: ${attemptId}`);
   if (attempt.evidence?.redExceptions?.[record.kind]) {
-    throw new Error(`attempt already has an exception for ${record.kind} (${attempt.evidence.redExceptions[record.kind].id})`);
+    throw new ClassifiedError('attempt-state-conflict', `attempt already has an exception for ${record.kind} (${attempt.evidence.redExceptions[record.kind].id})`);
   }
 
   const file = exceptionFilePath(project, record.id);
@@ -203,18 +204,18 @@ const PRE_VERIFYING_STATES = ['planned', 'assigned', 'implementing', 'red-confir
 
 function loadAttempts(project, targetAttemptId, sourceAttemptId) {
   const target = getAttempt(project, targetAttemptId);
-  if (!target) throw new Error(`Attempt not found: ${targetAttemptId}`);
+  if (!target) throw new ClassifiedError('attempt-not-found', `Attempt not found: ${targetAttemptId}`);
   const source = getAttempt(project, sourceAttemptId);
-  if (!source) throw new Error(`Attempt not found: ${sourceAttemptId}`);
+  if (!source) throw new ClassifiedError('attempt-not-found', `Attempt not found: ${sourceAttemptId}`);
   if (source.id === target.id) {
-    throw new Error('reuse requires a source attempt different from the target attempt');
+    throw new ClassifiedError('invalid-usage', 'reuse requires a source attempt different from the target attempt');
   }
   return { target, source };
 }
 
 function requireText(value, label) {
   if (typeof value !== 'string' || value.trim().length === 0) {
-    throw new Error(`${label} is required`);
+    throw new ClassifiedError('invalid-usage', `${label} is required`);
   }
   return value.trim();
 }
@@ -227,7 +228,7 @@ function requireText(value, label) {
 function authorizeApprover(project, target, options) {
   const approver = requireText(options.approver, 'approver');
   if (typeof target.implementerId === 'string' && target.implementerId === approver) {
-    throw new Error("red exception approver must be an identity other than the implementer's");
+    throw new ClassifiedError('identity-conflict', "red exception approver must be an identity other than the implementer's");
   }
   if (readPolicyVersion(project) < 2) return { approver };
   const principal = confirmPrincipal(project, {
@@ -235,7 +236,7 @@ function authorizeApprover(project, target, options) {
     subject: options.principalSubject,
   });
   if (approver !== principal.subject) {
-    throw new Error('red exception approver must equal the verified principal subject');
+    throw new ClassifiedError('identity-conflict', 'red exception approver must equal the verified principal subject');
   }
   return { approver, principal };
 }
@@ -246,26 +247,26 @@ function requireAmendable(target, kinds) {
   if (open) {
     const outside = kinds.filter((kind) => !open.kinds.includes(kind));
     if (outside.length === 0) return;
-    throw new Error(
+    throw new ClassifiedError('attempt-state-conflict',
       `attempt was reopened for ${open.kinds.join(', ')}; ${outside.join(', ')} is outside that reopen`,
     );
   }
   const hint = target.state === 'accepted'
     ? '; to amend an accepted attempt run idefactory attempt reopen <attemptId> --kind <kind> --for method|exception --by <id> --reason "text"'
     : '';
-  throw new Error(`red exceptions apply only before verifying (target state=${target.state})${hint}`);
+  throw new ClassifiedError('attempt-state-conflict', `red exceptions apply only before verifying (target state=${target.state})${hint}`);
 }
 
 function requireCodeItem(project, attempt, kinds) {
   const item = getWorkItem(project, attempt.change, attempt.taskId);
-  if (!item) throw new Error(`Work item not found: ${attempt.change}/${attempt.taskId}`);
+  if (!item) throw new ClassifiedError('work-item-not-found', `Work item not found: ${attempt.change}/${attempt.taskId}`);
   if (item.factory?.taskType === 'lightweight') {
-    throw new Error('red exceptions do not apply to a lightweight work item');
+    throw new ClassifiedError('attempt-state-conflict', 'red exceptions do not apply to a lightweight work item');
   }
   const required = redKindsFor(project, item);
   for (const kind of kinds) {
     if (!required.includes(kind)) {
-      throw new Error(`${kind} is not a required test kind of ${attempt.change}/${attempt.taskId}`);
+      throw new ClassifiedError('attempt-state-conflict', `${kind} is not a required test kind of ${attempt.change}/${attempt.taskId}`);
     }
   }
   return item;
@@ -273,16 +274,16 @@ function requireCodeItem(project, attempt, kinds) {
 
 function registryDigestFor(project, kind) {
   const file = path.join(project, '.factory', 'checks.json');
-  if (!fs.existsSync(file)) throw new Error('missing check registry: .factory/checks.json');
+  if (!fs.existsSync(file)) throw new ClassifiedError('check-registry-invalid', 'missing check registry: .factory/checks.json');
   let registry;
   try {
     registry = JSON.parse(readText(file));
   } catch {
-    throw new Error('invalid check registry JSON');
+    throw new ClassifiedError('check-registry-invalid', 'invalid check registry JSON');
   }
   const argv = registry?.checks?.[kind]?.argv;
   if (!Array.isArray(argv) || argv.length === 0) {
-    throw new Error(`Check kind has no argv mapping: ${kind}`);
+    throw new ClassifiedError('check-registry-invalid', `Check kind has no argv mapping: ${kind}`);
   }
   return commandDigest(argv);
 }
@@ -324,18 +325,18 @@ function newExceptionId() {
  */
 export function reuseRed(project, options) {
   const kinds = [...new Set(options.kinds || [])];
-  if (kinds.length === 0) throw new Error('reuse requires at least one --kind');
+  if (kinds.length === 0) throw new ClassifiedError('invalid-usage', 'reuse requires at least one --kind');
   const reason = requireText(options.reason, 'reason');
   const { target, source } = loadAttempts(project, options.targetAttemptId, options.sourceAttemptId);
 
   if (source.change !== target.change || source.taskId !== target.taskId) {
-    throw new Error('reuse requires source and target attempts for the same change and task');
+    throw new ClassifiedError('attempt-state-conflict', 'reuse requires source and target attempts for the same change and task');
   }
   if (source.state !== 'rejected') {
-    throw new Error(`reuse requires a rejected source attempt (state=${source.state})`);
+    throw new ClassifiedError('attempt-state-conflict', `reuse requires a rejected source attempt (state=${source.state})`);
   }
   if (String(source.createdAt || '') >= String(target.createdAt || '')) {
-    throw new Error('reuse requires a source attempt created before the target attempt');
+    throw new ClassifiedError('attempt-state-conflict', 'reuse requires a source attempt created before the target attempt');
   }
   requireAmendable(target, kinds);
   requireCodeItem(project, target, kinds);
@@ -343,20 +344,20 @@ export function reuseRed(project, options) {
   const sourceReds = {};
   for (const kind of kinds) {
     if (target.evidence?.redExceptions?.[kind]) {
-      throw new Error(`attempt already has an exception for ${kind} (${target.evidence.redExceptions[kind].id})`);
+      throw new ClassifiedError('attempt-state-conflict', `attempt already has an exception for ${kind} (${target.evidence.redExceptions[kind].id})`);
     }
     const red = redForKind(source, kind);
     if (redSatisfaction(project, source, kind) !== 'cli' || red.attemptId !== source.id) {
-      throw new Error(`source attempt has no failing CLI red for ${kind}`);
+      throw new ClassifiedError('red-evidence-unmet', `source attempt has no failing CLI red for ${kind}`);
     }
     try {
       validateCheckRecord(red);
     } catch {
-      throw new Error(`source attempt has no failing CLI red for ${kind}`);
+      throw new ClassifiedError('red-evidence-unmet', `source attempt has no failing CLI red for ${kind}`);
     }
     const registryDigest = registryDigestFor(project, kind);
     if (red.commandDigest !== registryDigest) {
-      throw new Error(
+      throw new ClassifiedError('red-evidence-unmet',
         `source red command digest for ${kind} does not match the current registry argv`,
       );
     }
@@ -365,7 +366,7 @@ export function reuseRed(project, options) {
 
   const { sourceRevision: headSha, worktreeClean } = resolveGitBinding(project);
   if (!headSha || !worktreeClean) {
-    throw new Error('reuse requires a clean worktree at a resolvable HEAD');
+    throw new ClassifiedError('worktree-not-clean', 'reuse requires a clean worktree at a resolvable HEAD');
   }
   for (const kind of kinds) {
     const green = passingTargetRecord(target, kind, {
@@ -373,7 +374,7 @@ export function reuseRed(project, options) {
       headSha,
     });
     if (!green) {
-      throw new Error(
+      throw new ClassifiedError('red-evidence-unmet',
         `reuse requires a passing CLI verification for ${kind} on the target attempt at the current clean HEAD`,
       );
     }
@@ -460,47 +461,47 @@ function isStuck(attempt, kind) {
  */
 export function waiveRed(project, options) {
   const kinds = [...new Set(options.kinds || [])];
-  if (kinds.length === 0) throw new Error('waive requires at least one --kind');
+  if (kinds.length === 0) throw new ClassifiedError('invalid-usage', 'waive requires at least one --kind');
   const reason = requireText(options.reason, 'reason');
   const invalidRedGiven = options.invalidRed !== undefined;
   if (invalidRedGiven && (typeof options.invalidRed !== 'string' || options.invalidRed.trim() === '')) {
-    throw new Error('--invalid-red needs a reason');
+    throw new ClassifiedError('invalid-usage', '--invalid-red needs a reason');
   }
   const invalidRedReason = invalidRedGiven ? options.invalidRed.trim() : '';
   const target = getAttempt(project, options.targetAttemptId);
-  if (!target) throw new Error(`Attempt not found: ${options.targetAttemptId}`);
+  if (!target) throw new ClassifiedError('attempt-not-found', `Attempt not found: ${options.targetAttemptId}`);
 
   requireAmendable(target, kinds);
   requireCodeItem(project, target, kinds);
   for (const kind of kinds) {
     if (target.evidence?.redExceptions?.[kind]) {
-      throw new Error(`attempt already has an exception for ${kind} (${target.evidence.redExceptions[kind].id})`);
+      throw new ClassifiedError('attempt-state-conflict', `attempt already has an exception for ${kind} (${target.evidence.redExceptions[kind].id})`);
     }
   }
 
   if (invalidRedGiven) {
     const withoutRed = kinds.filter((kind) => !isFailingRed(redForKind(target, kind)));
     if (withoutRed.length > 0) {
-      throw new Error(`--invalid-red needs a failing CLI red stored on this attempt for: ${withoutRed.join(', ')}`);
+      throw new ClassifiedError('red-evidence-unmet', `--invalid-red needs a failing CLI red stored on this attempt for: ${withoutRed.join(', ')}`);
     }
-    if (!options.acknowledgeNotStuck) throw new Error(invalidRedWarning(kinds));
+    if (!options.acknowledgeNotStuck) throw new ClassifiedError('red-waiver-decision-required', invalidRedWarning(kinds));
   } else {
     const withRed = kinds.filter((kind) => isFailingRed(redForKind(target, kind)));
     if (withRed.length > 0) {
       const red = redForKind(target, withRed[0]);
-      throw new Error(
+      throw new ClassifiedError('red-waiver-decision-required',
         `a failing CLI red is stored for ${withRed.join(', ')} (exit ${red.exitCode}, started ${red.startedAt}); `
         + 'if that red is not genuine, withdraw it with idefactory red invalidate; if a human accepts it, use --invalid-red "<reason>" and --acknowledge-not-stuck',
       );
     }
     const notStuck = kinds.filter((kind) => !isStuck(target, kind));
     if (notStuck.length > 0 && !options.acknowledgeNotStuck) {
-      throw new Error(waiverWarning(notStuck));
+      throw new ClassifiedError('red-waiver-decision-required', waiverWarning(notStuck));
     }
   }
 
   const { sourceRevision: headSha } = resolveGitBinding(project);
-  if (!headSha) throw new Error('waive requires a resolvable git HEAD');
+  if (!headSha) throw new ClassifiedError('revision-unavailable', 'waive requires a resolvable git HEAD');
 
   const { approver, principal } = authorizeApprover(project, target, options);
   const issuance = new Date().toISOString();

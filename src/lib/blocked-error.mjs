@@ -12,6 +12,16 @@ export class BlockedError extends Error {
   }
 }
 
+/** A classified refusal that retains ordinary Error catch behavior. */
+export class ClassifiedError extends Error {
+  constructor(invariant, message, options) {
+    super(message, options);
+    this.name = 'ClassifiedError';
+    this.classification = invariant;
+    this.context = options?.context || {};
+  }
+}
+
 export const INVALID_EVIDENCE_INPUT = 'invalid-evidence-input';
 
 /** A refusal of supplied transition evidence. It is thrown before the attempt changes. */

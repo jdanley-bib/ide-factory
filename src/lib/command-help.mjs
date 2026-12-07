@@ -1,6 +1,7 @@
 import { actionHelpLines, actionIds, AUTHORIZATION_REASONS } from './approval-actions.mjs';
-import { gateLabel } from './authority.mjs';
 import { ACTORS, RETRY_CLASSES } from './blocked-error.mjs';
+import { AUTHORITY, actorFor, gateLabel } from './authority.mjs';
+import { BLOCKED_TABLE } from './blocked-states.mjs';
 import { IDENTITY_FORMAT_TEXT } from './identity.mjs';
 import {
   CHECKS_ADD_USAGE,
@@ -414,7 +415,7 @@ export const COMMANDS = [
     flags: [PATH_FLAG],
     examples: ['idefactory checks preview'],
     notes: [
-      'Read-only: it never writes checks.json, replaces an entry, or runs a check.',
+      'Read-only: it changes no operational state, replaces no entry, and runs no check. A failure in an initialized project appends a classified command.error event when available.',
       'The JSON has missing (profile kinds with no entry, each with its checks add command), blocking (open work items that require a kind with no registered command), and advisory (inferred kinds with no registered command).',
       'It exits 1 only when the blocking list is not empty. Advisory kinds alone exit zero.',
     ],
@@ -1464,6 +1465,45 @@ export function renderCommandList() {
   }, null, 2)}\n`;
 }
 
+function failureHelp() {
+  const codes = Object.entries(BLOCKED_TABLE).map(([code, row]) => {
+    const recovery = row.options.map((entry) => ({
+      command: entry.command,
+      actor: actorFor(AUTHORITY[entry.id]),
+      requires: entry.requires,
+    }));
+    return {
+      code,
+      retry: row.retry,
+      actors: [...new Set(['human', ...recovery.map((option) => option.actor)])],
+      description: row.message,
+      recovery,
+    };
+  });
+  return {
+    schemaVersion: HELP_SCHEMA_VERSION,
+    command: 'help failures',
+    codes,
+    guidance: [
+      'Actors and recovery commands depend on current state and project authority; the failure report identifies what is supported now.',
+      'For invalid usage, run idefactory help <command> to inspect the invocation; any user may read help.',
+      'Text failures include a Next: line; JSON failures include a blocked report with actor, retry and recovery.',
+      'If no recovery is supported, a person must decide what to do. Do not blindly retry an unexpected failure.',
+      'A failed command in an initialized project appends a sanitized command.error event when available; successful read-only commands write nothing.',
+    ],
+  };
+}
+
+function renderFailureHelp(json) {
+  const help = failureHelp();
+  if (json) return `${JSON.stringify(help, null, 2)}\n`;
+  const lines = ['Failure codes:', ...help.codes.map((row) => {
+    const commands = row.recovery.map((entry) => entry.command).join('; ') || 'no generally supported recovery';
+    return `  ${row.code}: retry ${row.retry}; actors ${row.actors.join(', ')}; ${commands}`;
+  }), '', ...help.guidance];
+  return `${lines.join('\n')}\n`;
+}
+
 export function unknownTopicMessage(words) {
   const { entry, matched } = resolveTopic(words);
   if (entry && isGroup(entry)) {
@@ -1506,12 +1546,15 @@ export function answerHelp(argv, { explicitHelp, globalText }) {
   let words = topicWords(argv);
   if (words[0] === 'help') words = words.slice(1);
   if (words.length === 0) {
-    return { code: 0, stdout: json ? renderCommandList() : globalText, stderr: '' };
+    return { code: 0, stdout: json ? renderCommandList() : `${globalText}\nRun idefactory help failures for failure codes and recovery guidance.\n`, stderr: '' };
+  }
+  if (explicitHelp && words.length === 1 && words[0] === 'failures') {
+    return { code: 0, stdout: renderFailureHelp(json), stderr: '' };
   }
   const { entry, matched } = resolveTopic(words);
   if (!entry) {
     if (explicitHelp) return { code: 1, stdout: '', stderr: `${unknownTopicMessage(words)}\n` };
-    return { code: 0, stdout: globalText, stderr: '' };
+    return { code: 0, stdout: `${globalText}\nRun idefactory help failures for failure codes and recovery guidance.\n`, stderr: '' };
   }
   if (explicitHelp && isGroup(entry) && words.length > matched.length) {
     return { code: 1, stdout: '', stderr: `${unknownTopicMessage(words)}\n` };

@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import { authorizeRequest } from './authorize.mjs';
 import { appendControlEvent } from './event-log.mjs';
 import { PortError, createIssuePort } from './issue-port.mjs';
@@ -33,7 +34,7 @@ function findingLine(finding) {
 
 function requireFingerprint(parsed) {
   const [, fingerprint, extra] = parsed.rest;
-  if (!fingerprint || extra !== undefined) throw new Error(REFLECT_USAGE);
+  if (!fingerprint || extra !== undefined) throw new ClassifiedError('invalid-usage', REFLECT_USAGE);
   return fingerprint;
 }
 
@@ -90,7 +91,7 @@ function declineReflect(project, parsed, out) {
 function shareReflect(project, parsed, env, out) {
   const [, value, extra] = parsed.rest;
   if (!['on', 'off', 'status'].includes(value) || extra !== undefined) {
-    throw new Error('Usage: idefactory reflect share on|off|status [--json] [--path dir]');
+    throw new ClassifiedError('invalid-usage', 'Usage: idefactory reflect share on|off|status [--json] [--path dir]');
   }
   if (value !== 'status') writeShareSetting(project, value);
   const state = effectiveShare(project, env);
@@ -99,7 +100,11 @@ function shareReflect(project, parsed, env, out) {
   return 0;
 }
 
-function stopSubmit(parsed, out, stop) {
+function stopSubmit(parsed, out, stop, setFailure) {
+  if (stop.exitCode) {
+    const codes = { 'body-invalid': 'finding-invalid', 'credentials-unavailable': 'credentials-unavailable', 'gh-error': 'external-tool-failed' };
+    setFailure(codes[stop.reason] || 'unexpected-failure');
+  }
   if (parsed.flags.json) {
     const { previews = [], ...result } = stop;
     out(JSON.stringify({ previews, ok: false, ...result }, null, 2));
@@ -214,18 +219,18 @@ function submitOne(project, port, finding, state, now, issue) {
   return { action: 'commented', issue: remote.number };
 }
 
-function submitReflect(project, parsed, env, out) {
-  if (parsed.rest.length > 1) throw new Error(REFLECT_USAGE);
+function submitReflect(project, parsed, env, out, setFailure) {
+  if (parsed.rest.length > 1) throw new ClassifiedError('invalid-usage', REFLECT_USAGE);
   if (halted(project)) throw new Error('HALT file present. Factory commands are stopped. Remove it with idefactory resume.');
   const { rows, invalid } = warrantedFindings(project);
   if (invalid.length > 0) {
-    return stopSubmit(parsed, out, { reason: 'body-invalid', fields: [...new Set(invalid.flatMap((row) => row.problems))], actions: [], exitCode: 1 });
+    return stopSubmit(parsed, out, { reason: 'body-invalid', fields: [...new Set(invalid.flatMap((row) => row.problems))], actions: [], exitCode: 1 }, setFailure);
   }
   const previews = rows.map((row) => ({ fingerprint: row.fingerprint, ...buildIssue(row.finding) }));
   if (!parsed.flags.json) renderIssuePreviews(previews, out);
   const consent = authorizeRequest(project, { action: 'share-report', target: SHARE_TARGET }, env);
   if (!consent.authorized) {
-    return stopSubmit(parsed, out, { reason: consent.reason, command: consent.command, actions: [], previews, exitCode: 0 });
+    return stopSubmit(parsed, out, { reason: consent.reason, command: consent.command, actions: [], previews, exitCode: 0 }, setFailure);
   }
   if (parsed.flags['dry-run']) return dryRunSubmit(rows, previews, parsed, out);
 
@@ -239,14 +244,14 @@ function submitReflect(project, parsed, env, out) {
     if (rows.length > 0 && !port.authenticated()) throw new PortError('credentials-unavailable', 'gh is not signed in');
   } catch (error) {
     if (!(error instanceof PortError)) throw error;
-    return stopSubmit(parsed, out, { reason: error.code, actions, exitCode: 1 });
+    return stopSubmit(parsed, out, { reason: error.code, actions, exitCode: 1 }, setFailure);
   }
   for (const row of rows) {
     try {
       actions.push({ fingerprint: row.fingerprint, ...submitOne(project, port, row.finding, state, now, issues.get(row.fingerprint)) });
     } catch (error) {
       if (!(error instanceof PortError)) throw error;
-      return stopSubmit(parsed, out, { reason: error.code, actions, exitCode: 1 });
+      return stopSubmit(parsed, out, { reason: error.code, actions, exitCode: 1 }, setFailure);
     }
   }
   if (parsed.flags.json) out(JSON.stringify({ previews, ok: true, actions }, null, 2));
@@ -257,7 +262,7 @@ function submitReflect(project, parsed, env, out) {
 
 /** Dispatch `idefactory reflect <sub>`. Returns the exit code. */
 export async function handleReflect(project, parsed, ctx) {
-  const { out, env } = ctx;
+  const { out, env, setFailure = () => {} } = ctx;
   switch (parsed.rest[0]) {
     case 'run':
       return runReflect(project, parsed, out);
@@ -270,8 +275,8 @@ export async function handleReflect(project, parsed, ctx) {
     case 'share':
       return shareReflect(project, parsed, env, out);
     case 'submit':
-      return submitReflect(project, parsed, env, out);
+      return submitReflect(project, parsed, env, out, setFailure);
     default:
-      throw new Error(REFLECT_USAGE);
+      throw new ClassifiedError('invalid-usage', REFLECT_USAGE);
   }
 }

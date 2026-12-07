@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -60,10 +61,10 @@ export function runOpenspec(project, args, env = process.env) {
     env: { ...env, OPENSPEC_TELEMETRY: '0' },
     encoding: 'utf8',
   });
-  if (result.error) throw result.error;
+  if (result.error) throw new ClassifiedError('external-tool-failed', result.error.message, { cause: result.error });
   if (result.status !== 0) {
     const detail = `${result.stderr || ''}${result.stdout || ''}`.trim();
-    throw new Error(detail || `openspec exited ${result.status}`);
+    throw new ClassifiedError('external-tool-failed', detail || `openspec exited ${result.status}`);
   }
   return result;
 }

@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -44,7 +45,7 @@ export function assertNoTokenOnArgv(argv, env = {}) {
   for (const key of ['ADO_TOKEN', 'AZURE_DEVOPS_EXT_PAT', 'GH_TOKEN']) {
     const value = env[key];
     if (typeof value === 'string' && value.length >= 4 && argv.some((arg) => String(arg).includes(value))) {
-      throw new Error(`${key} must not appear on argv`);
+      throw new ClassifiedError('unexpected-failure', `${key} must not appear on argv`);
     }
   }
 }
@@ -66,15 +67,15 @@ export function runAzJson(project, args, env, override) {
     encoding: 'utf8',
     shell: false,
   });
-  if (result.error) throw result.error;
+  if (result.error) throw new ClassifiedError('external-tool-failed', result.error.message, { cause: result.error });
   if (result.status !== 0) {
-    throw new Error((result.stderr || '').trim() || (result.stdout || '').trim() || `az exited ${result.status}`);
+    throw new ClassifiedError('external-tool-failed', (result.stderr || '').trim() || (result.stdout || '').trim() || `az exited ${result.status}`);
   }
   const stdout = (result.stdout || '').trim();
   if (!stdout) return null;
   try {
     return JSON.parse(stdout);
   } catch {
-    throw new Error(`az ${args.slice(0, 3).join(' ')} returned invalid JSON`);
+    throw new ClassifiedError('external-tool-failed', `az ${args.slice(0, 3).join(' ')} returned invalid JSON`);
   }
 }

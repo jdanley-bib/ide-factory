@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { readPolicyVersion } from './principal.mjs';
@@ -143,7 +144,7 @@ export function configuredAuthority(project) {
 
 /** The effective authority of one gate for a project. Raised gates report level human and source config. */
 export function describeGate(project, id) {
-  if (!Object.hasOwn(AUTHORITY, id)) throw new Error(`unknown authority gate: ${id}`);
+  if (!Object.hasOwn(AUTHORITY, id)) throw new ClassifiedError('unexpected-failure', `unknown authority gate: ${id}`);
   const entry = AUTHORITY[id];
   const isRaised = configuredAuthority(project).raised.has(id);
   const enforcement = enforcementFor(entry, readPolicyVersion(project));
@@ -161,7 +162,7 @@ export function describeGate(project, id) {
 /** The table's label for help text, read without any project config. */
 export function gateLabel(id) {
   const entry = AUTHORITY[id];
-  if (!entry) throw new Error(`unknown authority gate: ${id}`);
+  if (!entry) throw new ClassifiedError('unexpected-failure', `unknown authority gate: ${id}`);
   const principal = entry.principalUnderV2 ? ' (principal under policy version 2)' : '';
   return `level ${entry.level}, enforcement ${entry.enforcement}${principal}`;
 }

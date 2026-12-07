@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline/promises';
@@ -83,7 +84,7 @@ export async function setupProject(project, options = {}) {
   const config = JSON.parse(readText(configPath));
   const registry = JSON.parse(readText(registryPath));
   if (!registry.checks || typeof registry.checks !== 'object' || Array.isArray(registry.checks)) {
-    throw new Error('check registry must include a checks object');
+    throw new ClassifiedError('check-registry-invalid', 'check registry must include a checks object');
   }
 
   const nextConfig = structuredClone(config);
@@ -96,7 +97,7 @@ export async function setupProject(project, options = {}) {
   } else {
     for (const map of answers.maps) {
       if (!map.kind || isShellString(map.argv)) {
-        throw new Error(SHELL_STRING_MESSAGE);
+        throw new ClassifiedError('invalid-usage', SHELL_STRING_MESSAGE);
       }
       nextChecks[map.kind] = {
         argv: [...map.argv],
@@ -142,14 +143,14 @@ function structuredHint(flag) {
 }
 
 function requireValue(token) {
-  if (typeof token.value !== 'string') throw new Error(structuredHint(token.key));
+  if (typeof token.value !== 'string') throw new ClassifiedError('invalid-usage', structuredHint(token.key));
   return token.value;
 }
 
 function assertArgvArray(parsed, describe, shown) {
   if (!Array.isArray(parsed) || parsed.length === 0
     || !parsed.every((part) => typeof part === 'string' && part.length > 0)) {
-    throw new Error(`${describe} must be a non-empty JSON array of non-empty strings${shown === undefined ? '' : `: ${shown}`}`);
+    throw new ClassifiedError('invalid-usage', `${describe} must be a non-empty JSON array of non-empty strings${shown === undefined ? '' : `: ${shown}`}`);
   }
   return parsed;
 }
@@ -159,7 +160,7 @@ function parseArgvJson(value) {
   try {
     parsed = JSON.parse(value);
   } catch {
-    throw new Error(`setup --argv-json is not valid JSON: ${value}. Put the array in a file and pass --argv-file <path> to avoid shell quoting.`);
+    throw new ClassifiedError('invalid-usage', `setup --argv-json is not valid JSON: ${value}. Put the array in a file and pass --argv-file <path> to avoid shell quoting.`);
   }
   return assertArgvArray(parsed, 'setup --argv-json', value);
 }
@@ -169,7 +170,7 @@ function parseArgvFile(file) {
   try {
     parsed = readJsonFile(file);
   } catch (error) {
-    throw new Error(`setup --argv-file ${file} could not be read as JSON: ${error.message}`);
+    throw new ClassifiedError('invalid-usage', `setup --argv-file ${file} could not be read as JSON: ${error.message}`);
   }
   return assertArgvArray(parsed, `setup --argv-file ${file}`);
 }
@@ -184,26 +185,26 @@ export function mapsFromSequence(sequence) {
   let current = null;
   const verifierArgv = [];
   const combine = (flag) => {
-    throw new Error(`setup ${flag} cannot be combined with --${current.source} for the same --map`);
+    throw new ClassifiedError('invalid-usage', `setup ${flag} cannot be combined with --${current.source} for the same --map`);
   };
   for (const token of sequence) {
     if (token.key === 'map') {
       current = { kind: requireValue(token), argv: [], source: null };
       maps.push(current);
     } else if (token.key === 'argv') {
-      if (!current) throw new Error('setup --argv requires a preceding --map <kind>');
-      if (current.source === 'argv-json') throw new Error('setup --argv cannot follow --argv-json for the same --map');
+      if (!current) throw new ClassifiedError('invalid-usage', 'setup --argv requires a preceding --map <kind>');
+      if (current.source === 'argv-json') throw new ClassifiedError('invalid-usage', 'setup --argv cannot follow --argv-json for the same --map');
       if (current.source === 'argv-file') combine('--argv');
       current.source = 'argv';
       current.argv.push(requireValue(token));
     } else if (token.key === 'argv-json') {
-      if (!current) throw new Error('setup --argv-json requires a preceding --map <kind>');
-      if (current.source === 'argv') throw new Error('setup --argv-json cannot be combined with --argv for the same --map');
+      if (!current) throw new ClassifiedError('invalid-usage', 'setup --argv-json requires a preceding --map <kind>');
+      if (current.source === 'argv') throw new ClassifiedError('invalid-usage', 'setup --argv-json cannot be combined with --argv for the same --map');
       if (current.source) combine('--argv-json');
       current.source = 'argv-json';
       current.argv = parseArgvJson(requireValue(token));
     } else if (token.key === 'argv-file') {
-      if (!current) throw new Error('setup --argv-file requires a preceding --map <kind>');
+      if (!current) throw new ClassifiedError('invalid-usage', 'setup --argv-file requires a preceding --map <kind>');
       if (current.source) combine('--argv-file');
       current.source = 'argv-file';
       current.argv = parseArgvFile(requireValue(token));
@@ -217,7 +218,7 @@ export function mapsFromSequence(sequence) {
 function assertFactory(project) {
   if (!fs.existsSync(path.join(project, '.factory', 'config.json'))
     || !fs.existsSync(path.join(project, '.factory', 'checks.json'))) {
-    throw new Error('No .factory/ team state. Run idefactory init first.');
+    throw new ClassifiedError('factory-not-initialized', 'No .factory/ team state. Run idefactory init first.');
   }
 }
 
@@ -230,7 +231,7 @@ async function resolveAnswers(project, options) {
   const needsPrompt = !governance || (!noTest && maps.length === 0) || (governance === 'strict' && verifierArgv.length === 0);
   if (needsPrompt) {
     if (!options.isTTY) {
-      throw new Error(nonInteractiveMessage(proposals, { governance, maps, noTest, verifierArgv }));
+      throw new ClassifiedError('setup-decision-required', nonInteractiveMessage(proposals, { governance, maps, noTest, verifierArgv }));
     }
     const ask = options.ask || defaultAsk;
     if (!noTest && maps.length === 0) {
@@ -248,19 +249,19 @@ async function resolveAnswers(project, options) {
     }
   }
   if (governance !== 'lightweight' && governance !== 'strict') {
-    throw new Error('setup --governance must be lightweight or strict');
+    throw new ClassifiedError('invalid-usage', 'setup --governance must be lightweight or strict');
   }
   if (noTest && maps.length > 0) {
-    throw new Error('setup --no-test cannot be combined with --map');
+    throw new ClassifiedError('invalid-usage', 'setup --no-test cannot be combined with --map');
   }
   if (!noTest && (maps.length === 0 || maps.some((map) => map.argv.length === 0))) {
-    throw new Error(nonInteractiveMessage(proposals, { governance, maps, noTest, verifierArgv }));
+    throw new ClassifiedError('setup-decision-required', nonInteractiveMessage(proposals, { governance, maps, noTest, verifierArgv }));
   }
   if (governance === 'strict' && verifierArgv.length === 0) {
-    throw new Error('strict governance requires a principal verifier argv');
+    throw new ClassifiedError('setup-decision-required', 'strict governance requires a principal verifier argv');
   }
   if (!noTest && maps.some((map) => isShellString(map.argv))) {
-    throw new Error(SHELL_STRING_MESSAGE);
+    throw new ClassifiedError('invalid-usage', SHELL_STRING_MESSAGE);
   }
   return { governance, maps, noTest, verifierArgv };
 }
@@ -285,14 +286,14 @@ async function promptForTests(proposals, ask) {
     ? keptAnswer.split(',').map((part) => part.trim()).filter(Boolean)
     : proposals.map((item) => item.id);
   const kept = proposals.filter((item) => keptIds.includes(item.id));
-  if (kept.length === 0) throw new Error('setup requires at least one kept stack or an explicit no-test decision');
+  if (kept.length === 0) throw new ClassifiedError('setup-decision-required', 'setup requires at least one kept stack or an explicit no-test decision');
   let unitId = kept[0].id;
   if (kept.length > 1) {
     const named = (await ask(`Which stack is unit? [${unitId}]: `)).trim();
     if (named) unitId = named;
   }
   if (!kept.some((item) => item.id === unitId)) {
-    throw new Error(`unit stack must be one of: ${kept.map((item) => item.id).join(', ')}`);
+    throw new ClassifiedError('invalid-usage', `unit stack must be one of: ${kept.map((item) => item.id).join(', ')}`);
   }
   const maps = kept.map((item) => ({
     kind: item.id === unitId ? 'unit' : `unit-${item.id}`,

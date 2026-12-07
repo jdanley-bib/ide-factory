@@ -105,7 +105,7 @@ test('other refusals keep their handling', async () => {
   const illegal = await transition(ctx.dir, ctx.attemptId, 'verifying', ['--evidence', '{}']);
   assert.equal(illegal.code, 1);
   assert.match(illegal.doc.message, /Illegal transition awaiting-review/);
-  assert.equal(illegal.doc.blocked.invariant.code, 'unclassified');
+  assert.equal(illegal.doc.blocked.invariant.code, 'illegal-transition');
 });
 
 test('the retry class and options of the new row', () => {
@@ -121,12 +121,13 @@ test('two identical refusals record one stop', async () => {
     await toAwaitingReview(fresh.dir, fresh.attemptId);
     const bad = ['--evidence', '{"reviewerId": '];
     await transition(fresh.dir, fresh.attemptId, 'rejected', bad);
-    assert.equal(readControlEvents(fresh.dir).filter((event) => event.type === 'command.error').length, 0);
+    assert.equal(readControlEvents(fresh.dir).filter((event) => event.type === 'command.error' && event.code === CODE).length, 1);
     await Promise.all([
       transition(fresh.dir, fresh.attemptId, 'rejected', bad),
       transition(fresh.dir, fresh.attemptId, 'rejected', bad),
     ]);
     await transition(fresh.dir, fresh.attemptId, 'rejected', bad);
+    assert.equal(readControlEvents(fresh.dir).filter((event) => event.type === 'command.error').length, 4);
     const events = stopEvents(fresh.dir).filter((event) => event.invariant === CODE);
     assert.equal(events.length, 1);
     assert.equal(events[0].retry, 'safe');

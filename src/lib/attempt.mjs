@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { classifyHandoffRefusal } from './handoff.mjs';
-import { BlockedError, evidenceInputError } from './blocked-error.mjs';
+import { BlockedError, ClassifiedError, evidenceInputError } from './blocked-error.mjs';
 import { assertIdentity } from './identity.mjs';
 import { FINDING_FIELDS, FINDING_FIELD_LIMITS, FINDING_ID_PATTERN, FINDING_SEVERITIES, MAX_FINDINGS } from './findings.mjs';
 import { ledger, writeText, factoryPath } from './layout.mjs';
@@ -165,10 +165,10 @@ export function startAttempt(project, change, taskId, {
   env = process.env,
 } = {}) {
   const item = getWorkItem(project, change, taskId);
-  if (!item) throw new Error(`Work item not found: ${change}/${taskId}`);
-  if (item.status === 'done') throw new Error(`Work item already done: ${change}/${taskId}`);
+  if (!item) throw new ClassifiedError('work-item-not-found', `Work item not found: ${change}/${taskId}`);
+  if (item.status === 'done') throw new ClassifiedError('work-item-complete', `Work item already done: ${change}/${taskId}`);
   if (isHeld(item)) {
-    throw new Error(`Work item ${change}/${taskId} is ${describeHold(item)}; resume it with idefactory sync-tasks ${change} --apply before starting an attempt`);
+    throw new ClassifiedError('work-item-held', `Work item ${change}/${taskId} is ${describeHold(item)}; resume it with idefactory sync-tasks ${change} --apply before starting an attempt`);
   }
   assertNoRequirementProblems(project, item);
 
@@ -301,11 +301,11 @@ export function reviewRejectionAtCap(attempt, nextState) {
  */
 export function checkTransition(project, attemptId, nextState, { evidence = {}, supplied = false } = {}) {
   const attempt = getAttempt(project, attemptId);
-  if (!attempt) throw new Error(`Attempt not found: ${attemptId}`);
+  if (!attempt) throw new ClassifiedError('attempt-not-found', `Attempt not found: ${attemptId}`);
   const allowed = TRANSITIONS[attempt.state] || [];
   if (!allowed.includes(nextState)) {
     const hint = nextState === 'abandoned' ? '; use idefactory attempt abandon' : '';
-    throw new Error(`Illegal transition ${attempt.state} → ${nextState}${hint}`);
+    throw new ClassifiedError('illegal-transition', `Illegal transition ${attempt.state} → ${nextState}${hint}`);
   }
   // Reject check-result payloads before any mutation so the attempt file stays unchanged.
   rejectCallerSuppliedCheckResults(evidence);
@@ -431,7 +431,7 @@ export function transitionAttempt(project, attemptId, nextState, {
     if (counts[key] >= REVIEW_REJECTION_CAP) {
       attempt.updatedAt = new Date().toISOString();
       writeText(attemptPath(project, attemptId), JSON.stringify(attempt, null, 2));
-      throw new Error('retry-cap: review rejection refused');
+      throw new ClassifiedError('review-rejection-cap', 'retry-cap: review rejection refused');
     }
   }
 
@@ -564,12 +564,12 @@ function validateEvidence(project, attempt, nextState, evidence) {
   if (nextState === 'security-checking' && attempt.state === 'verifying') {
     const item = getWorkItem(project, attempt.change, attempt.taskId);
     if (!requiresSecurityStage(item)) {
-      throw new Error('only security-stage work can transition verifying → security-checking');
+      throw new ClassifiedError('security-stage-mismatch', 'only security-stage work can transition verifying → security-checking');
     }
   }
   if (nextState === 'red-confirmed') {
     if (!hasAnyFailingRed(attempt)) {
-      throw new Error(
+      throw new ClassifiedError('stored-red-required',
         'red-confirmed requires stored evidence.red from verify run (passed:false); do not supply red in the transition payload',
       );
     }
@@ -577,7 +577,7 @@ function validateEvidence(project, attempt, nextState, evidence) {
   if (nextState === 'awaiting-review' && attempt.state === 'verifying') {
     const item = getWorkItem(project, attempt.change, attempt.taskId);
     if (requiresSecurityStage(item)) {
-      throw new Error(
+      throw new ClassifiedError('security-stage-mismatch',
         'security-sensitive work cannot transition verifying → awaiting-review; remain in verifying and use security-checking',
       );
     }
@@ -648,7 +648,7 @@ function assertSecurityReviewerVerdict(attempt, evidence, requiredVerdict) {
     );
   }
   if (securityReviewerId === attempt.implementerId) {
-    throw new Error('securityReviewerId must differ from implementerId');
+    throw new ClassifiedError('identity-conflict', 'securityReviewerId must differ from implementerId');
   }
 }
 

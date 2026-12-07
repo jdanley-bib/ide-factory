@@ -1,3 +1,4 @@
+import { ClassifiedError } from './blocked-error.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { appendControlEvent } from './event-log.mjs';
@@ -47,7 +48,7 @@ function recordPath(project, id) {
 
 function assertChange(change) {
   if (!change || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(change)) {
-    throw new Error('Usage: idefactory sync-tasks <change-name> --plan | --apply');
+    throw new ClassifiedError('invalid-usage', 'Usage: idefactory sync-tasks <change-name> --plan | --apply');
   }
 }
 
@@ -224,19 +225,19 @@ export function readDecisions(file) {
   try {
     doc = readJsonFile(file);
   } catch (error) {
-    throw new Error(`--decisions-file could not be read as JSON: ${error.message}`);
+    throw new ClassifiedError('reconciliation-decision-invalid', `--decisions-file could not be read as JSON: ${error.message}`);
   }
   if (!doc || typeof doc !== 'object' || Array.isArray(doc)) {
-    throw new Error('--decisions-file must hold a JSON object keyed by stored item id');
+    throw new ClassifiedError('reconciliation-decision-invalid', '--decisions-file must hold a JSON object keyed by stored item id');
   }
   const decisions = {};
   for (const [id, raw] of Object.entries(doc)) {
     const value = typeof raw === 'string' ? { decision: raw } : raw;
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
-      throw new Error(`decision for ${id} must be a name or an object with a decision field`);
+      throw new ClassifiedError('reconciliation-decision-invalid', `decision for ${id} must be a name or an object with a decision field`);
     }
     if (!DECISIONS.includes(value.decision)) {
-      throw new Error(`decision for ${id} must be one of: ${DECISIONS.join(', ')}`);
+      throw new ClassifiedError('reconciliation-decision-invalid', `decision for ${id} must be one of: ${DECISIONS.join(', ')}`);
     }
     decisions[id] = { ...value };
   }
@@ -246,7 +247,7 @@ export function readDecisions(file) {
 function targetRef(change, ref) {
   if (typeof ref === 'string') return { change, id: ref };
   if (ref && typeof ref === 'object' && typeof ref.id === 'string') return { change: ref.change || change, id: ref.id };
-  throw new Error('a successor must be a task id or { change, id }');
+  throw new ClassifiedError('reconciliation-decision-invalid', 'a successor must be a task id or { change, id }');
 }
 
 function classifyFor(task) {
@@ -297,7 +298,7 @@ function authorize(project, plan, decisions, items, options) {
     needsPrincipal = true;
     for (const attempt of past) {
       if (typeof attempt.implementerId === 'string' && attempt.implementerId === decidedBy) {
-        throw new Error(`${why} on ${item.id} needs a --decided-by identity other than the implementer's of attempt ${attempt.id}`);
+        throw new ClassifiedError('identity-conflict', `${why} on ${item.id} needs a --decided-by identity other than the implementer's of attempt ${attempt.id}`);
       }
     }
   }
@@ -307,7 +308,7 @@ function authorize(project, plan, decisions, items, options) {
       subject: options.principalSubject,
     });
     if (decidedBy !== principal.subject) {
-      throw new Error('--decided-by must equal the verified principal subject');
+      throw new ClassifiedError('identity-conflict', '--decided-by must equal the verified principal subject');
     }
     return { decidedBy, principal };
   }
@@ -328,18 +329,18 @@ function buildOperations(project, plan, decisions, recordId) {
   const itemById = new Map(items.map((item) => [item.id, item]));
 
   for (const id of Object.keys(decisions)) {
-    if (!itemById.has(id)) throw new Error(`decision names ${id}, which is not a stored item of ${change}`);
+    if (!itemById.has(id)) throw new ClassifiedError('reconciliation-decision-invalid', `decision names ${id}, which is not a stored item of ${change}`);
   }
   const missing = plan.requiredDecisions.filter((id) => !decisions[id]);
   if (missing.length) {
-    throw new Error(`decisions file has no decision for: ${missing.join(', ')}. Run idefactory sync-tasks ${change} --plan.`);
+    throw new ClassifiedError('reconciliation-decision-invalid', `decisions file has no decision for: ${missing.join(', ')}. Run idefactory sync-tasks ${change} --plan.`);
   }
   const driftIds = new Set(plan.drift.map((row) => row.id));
 
   const claimedTasks = new Map();
   const claim = (taskId, byId) => {
     if (claimedTasks.has(taskId) && claimedTasks.get(taskId) !== byId) {
-      throw new Error(`decisions conflict: task ${taskId} is claimed by both ${claimedTasks.get(taskId)} and ${byId}`);
+      throw new ClassifiedError('reconciliation-decision-invalid', `decisions conflict: task ${taskId} is claimed by both ${claimedTasks.get(taskId)} and ${byId}`);
     }
     claimedTasks.set(taskId, byId);
   };
@@ -357,10 +358,10 @@ function buildOperations(project, plan, decisions, recordId) {
   const dropLike = (item, decision, successors) => {
     const dependents = dependentsOf(items, item.id);
     if (DROPPING.has(decision.decision) && dependents.length && !['block', 'release'].includes(decision.dependents)) {
-      throw new Error(`${decision.decision} of ${item.id} needs dependents: block or release (dependents: ${dependents.join(', ')})`);
+      throw new ClassifiedError('reconciliation-decision-invalid', `${decision.decision} of ${item.id} needs dependents: block or release (dependents: ${dependents.join(', ')})`);
     }
     if (decision.dependents !== undefined && !['block', 'release'].includes(decision.dependents)) {
-      throw new Error(`dependents for ${item.id} must be block or release`);
+      throw new ClassifiedError('reconciliation-decision-invalid', `dependents for ${item.id} must be block or release`);
     }
     holds.push({
       item,
@@ -376,14 +377,14 @@ function buildOperations(project, plan, decisions, recordId) {
     const item = itemById.get(id);
     const name = decision.decision;
     if (isHeld(item) && name !== 'resume') {
-      throw new Error(`${id} is ${item.hold.kind}; only resume applies to a held item`);
+      throw new ClassifiedError('reconciliation-decision-invalid', `${id} is ${item.hold.kind}; only resume applies to a held item`);
     }
-    if (!isHeld(item) && name === 'resume') throw new Error(`${id} is not held, so there is nothing to resume`);
+    if (!isHeld(item) && name === 'resume') throw new ClassifiedError('reconciliation-decision-invalid', `${id} is not held, so there is nothing to resume`);
     if (SAME_ID.has(name)) {
       const task = allTaskById.get(id);
-      if (!task) throw new Error(`${name} for ${id} needs a task with the same id in tasks.md`);
+      if (!task) throw new ClassifiedError('reconciliation-decision-invalid', `${name} for ${id} needs a task with the same id in tasks.md`);
       if (name === 'keep' && driftIds.has(id)) {
-        throw new Error(`${id} has classification drift; use adopt-classification or keep-classification`);
+        throw new ClassifiedError('reconciliation-decision-invalid', `${id} has classification drift; use adopt-classification or keep-classification`);
       }
       if (name === 'resume') {
         const { hold, ...rest } = item;
@@ -415,8 +416,8 @@ function buildOperations(project, plan, decisions, recordId) {
     if (name === 'renumber') {
       const to = typeof decision.to === 'string' ? decision.to : '';
       const task = taskById.get(to);
-      if (!task) throw new Error(`renumber for ${id} needs "to" naming a current task id`);
-      if (to === id) throw new Error(`renumber for ${id} names its own id; use keep`);
+      if (!task) throw new ClassifiedError('reconciliation-decision-invalid', `renumber for ${id} needs "to" naming a current task id`);
+      if (to === id) throw new ClassifiedError('reconciliation-decision-invalid', `renumber for ${id} names its own id; use keep`);
       claim(to, id);
       writes.set(to, {
         ...item,
@@ -440,32 +441,32 @@ function buildOperations(project, plan, decisions, recordId) {
       successors = (decision.supersededBy || []).map((ref) => targetRef(change, ref));
     } else if (name === 'split') {
       const into = Array.isArray(decision.into) ? decision.into.map(String) : [];
-      if (into.length < 2) throw new Error(`split for ${id} needs "into" naming at least two current task ids`);
+      if (into.length < 2) throw new ClassifiedError('reconciliation-decision-invalid', `split for ${id} needs "into" naming at least two current task ids`);
       for (const taskId of into) {
-        if (!taskById.has(taskId)) throw new Error(`split for ${id} names ${taskId}, which is not a current task`);
-        if (exactIds.has(taskId)) throw new Error(`split for ${id} names ${taskId}, which already has an unchanged item`);
+        if (!taskById.has(taskId)) throw new ClassifiedError('reconciliation-decision-invalid', `split for ${id} names ${taskId}, which is not a current task`);
+        if (exactIds.has(taskId)) throw new ClassifiedError('reconciliation-decision-invalid', `split for ${id} names ${taskId}, which already has an unchanged item`);
         claim(taskId, id);
         creations.add(taskId);
       }
       successors = into.map((taskId) => ({ change, id: taskId }));
     } else if (name === 'merge') {
       const into = typeof decision.into === 'string' ? decision.into : '';
-      if (!allTaskById.has(into)) throw new Error(`merge for ${id} needs "into" naming a task id in tasks.md`);
-      if (into === id) throw new Error(`merge for ${id} names its own id`);
+      if (!allTaskById.has(into)) throw new ClassifiedError('reconciliation-decision-invalid', `merge for ${id} needs "into" naming a task id in tasks.md`);
+      if (into === id) throw new ClassifiedError('reconciliation-decision-invalid', `merge for ${id} names its own id`);
       if (!exactIds.has(into) && !itemById.has(into)) creations.add(into);
       successors = [{ change, id: into }];
     } else if (name === 'move') {
       const target = targetRef(change, decision.to);
-      if (target.change === change) throw new Error(`move for ${id} needs "to" in another change; use renumber or merge here`);
+      if (target.change === change) throw new ClassifiedError('reconciliation-decision-invalid', `move for ${id} needs "to" in another change; use renumber or merge here`);
       assertChange(target.change);
       let otherTasks;
       try {
         otherTasks = loadChangeTasks(project, target.change);
       } catch (error) {
-        throw new Error(`move for ${id}: ${error.message}`);
+        throw new ClassifiedError('reconciliation-decision-invalid', `move for ${id}: ${error.message}`);
       }
       if (!otherTasks.some((task) => task.id === target.id)) {
-        throw new Error(`move for ${id} needs task ${target.id} in openspec/changes/${target.change}/tasks.md`);
+        throw new ClassifiedError('reconciliation-decision-invalid', `move for ${id} needs task ${target.id} in openspec/changes/${target.change}/tasks.md`);
       }
       successors = [target];
     }
@@ -474,7 +475,7 @@ function buildOperations(project, plan, decisions, recordId) {
 
   for (const { from, to } of retargets) {
     if (itemById.has(to) && decisions[to]?.decision !== 'renumber') {
-      throw new Error(`renumber of ${from} to ${to}: ${to} is already used by a stored item that stays`);
+      throw new ClassifiedError('reconciliation-decision-invalid', `renumber of ${from} to ${to}: ${to} is already used by a stored item that stays`);
     }
   }
 
@@ -558,7 +559,7 @@ function executeOperations(project, record) {
     if (entry.op === 'create') {
       const tasks = loadChangeTasks(project, entry.change);
       const task = tasks.find((candidate) => candidate.id === entry.id);
-      if (!task) throw new Error(`task ${entry.id} is no longer in tasks.md`);
+      if (!task) throw new ClassifiedError('reconciliation-decision-invalid', `task ${entry.id} is no longer in tasks.md`);
       writeNewWorkItem(project, entry.change, task);
     } else if (entry.op === 'write') {
       upsertWorkItem(project, entry.item);
@@ -585,8 +586,8 @@ function executeOperations(project, record) {
 export function applyReconciliation(project, change, options) {
   if (halted(project)) throw new Error('HALT file present. Factory commands are stopped. Remove it with idefactory resume.');
   assertChange(change);
-  if (!options.decisionsFile) throw new Error('--apply needs --decisions-file <path>');
-  if (!options.planDigest) throw new Error('--apply needs --plan-digest <digest>');
+  if (!options.decisionsFile) throw new ClassifiedError('invalid-usage', '--apply needs --decisions-file <path>');
+  if (!options.planDigest) throw new ClassifiedError('invalid-usage', '--apply needs --plan-digest <digest>');
   const decisions = readDecisions(options.decisionsFile);
   const key = applyKeyFor({ change, digest: options.planDigest }, decisions);
   const recordId = `rec-${key}`;
@@ -601,7 +602,7 @@ export function applyReconciliation(project, change, options) {
 
   const plan = buildReconciliationPlan(project, change);
   if (plan.digest !== options.planDigest) {
-    throw new Error(`plan digest mismatch: the queue or tasks.md changed since the plan (current ${plan.digest}). Run idefactory sync-tasks ${change} --plan again.`);
+    throw new ClassifiedError('stale-plan', `plan digest mismatch: the queue or tasks.md changed since the plan (current ${plan.digest}). Run idefactory sync-tasks ${change} --plan again.`);
   }
   const built = buildOperations(project, plan, decisions, recordId);
   const authority = authorize(project, plan, decisions, built.items, options);
