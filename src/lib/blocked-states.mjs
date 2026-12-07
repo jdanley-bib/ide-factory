@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { notifyBlocked } from './notify.mjs';
 import { REVIEW_REJECTION_CAP, TRANSITIONS, getAttempt } from './attempt.mjs';
 import { ABANDONABLE_STATES } from './attempt-abandon.mjs';
 import { openReopen } from './attempt-reopen.mjs';
@@ -628,6 +629,7 @@ export function recordStop(project, report) {
     retry: report.retry,
     agentActionable: agentActionable(report),
   });
+  notifyBlocked(project, report, time);
   if (!report.change || !report.task || HANDOFF_CODES.has(report.invariant.code)) return null;
   const file = blockedRecordPath(project, report.change, report.task);
   writeText(file, `${JSON.stringify({ ...report, status: 'open', recordedAt: time }, null, 2)}\n`);
@@ -701,6 +703,18 @@ function evidenceIsValid(project, attemptId) {
   } catch {
     return false;
   }
+}
+
+/**
+ * Whether live state still shows a recorded stop as unresolved. A stop with no work item scope
+ * cannot be evaluated and counts as open. Read-only.
+ */
+export function stopStillOpen(project, { change, task, invariant, attemptId, attemptState }) {
+  if (!change || !task) return true;
+  const item = getWorkItem(project, change, task);
+  const attempt = item?.attemptId ? getAttempt(project, item.attemptId) : null;
+  const record = { change, task, attemptId, attemptState, invariant: { code: invariant } };
+  return resolutionFor(project, record, item, attempt) === null;
 }
 
 /**

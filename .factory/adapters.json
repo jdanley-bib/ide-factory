@@ -18,7 +18,7 @@
       "digest": "9095e9532e4412d28f584d1037c7b59c7a97c135828f38eace0220dac603f7ab"
     },
     ".agents/skills/factory-governance/SKILL.md": {
-      "digest": "e0509c352ae5fcd72ced208520934d7d6972cffce00262852d4e87d69d8c3aab"
+      "digest": "6867fc1cc6da3462781af2870109715439f9f5a4470b5a15fa0c5a57e56aacb0"
     },
     ".agents/skills/factory-openspec/SKILL.md": {
       "digest": "9ac4836e4bc7d56d1fd93f40cac4e42a28c74dbc593d0260edba8d8cbc29a9a3"
@@ -81,7 +81,7 @@
       "digest": "9095e9532e4412d28f584d1037c7b59c7a97c135828f38eace0220dac603f7ab"
     },
     ".claude/skills/factory-governance/SKILL.md": {
-      "digest": "e0509c352ae5fcd72ced208520934d7d6972cffce00262852d4e87d69d8c3aab"
+      "digest": "6867fc1cc6da3462781af2870109715439f9f5a4470b5a15fa0c5a57e56aacb0"
     },
     ".claude/skills/factory-openspec/SKILL.md": {
       "digest": "9ac4836e4bc7d56d1fd93f40cac4e42a28c74dbc593d0260edba8d8cbc29a9a3"
@@ -126,7 +126,7 @@
       "digest": "9095e9532e4412d28f584d1037c7b59c7a97c135828f38eace0220dac603f7ab"
     },
     ".cline/skills/factory-governance/SKILL.md": {
-      "digest": "e0509c352ae5fcd72ced208520934d7d6972cffce00262852d4e87d69d8c3aab"
+      "digest": "6867fc1cc6da3462781af2870109715439f9f5a4470b5a15fa0c5a57e56aacb0"
     },
     ".cline/skills/factory-openspec/SKILL.md": {
       "digest": "9ac4836e4bc7d56d1fd93f40cac4e42a28c74dbc593d0260edba8d8cbc29a9a3"
@@ -213,7 +213,7 @@
       "digest": "9095e9532e4412d28f584d1037c7b59c7a97c135828f38eace0220dac603f7ab"
     },
     ".cursor/skills/factory-governance/SKILL.md": {
-      "digest": "e0509c352ae5fcd72ced208520934d7d6972cffce00262852d4e87d69d8c3aab"
+      "digest": "6867fc1cc6da3462781af2870109715439f9f5a4470b5a15fa0c5a57e56aacb0"
     },
     ".cursor/skills/factory-openspec/SKILL.md": {
       "digest": "9ac4836e4bc7d56d1fd93f40cac4e42a28c74dbc593d0260edba8d8cbc29a9a3"
@@ -285,7 +285,7 @@
       "digest": "9095e9532e4412d28f584d1037c7b59c7a97c135828f38eace0220dac603f7ab"
     },
     ".github/skills/factory-governance/SKILL.md": {
-      "digest": "e0509c352ae5fcd72ced208520934d7d6972cffce00262852d4e87d69d8c3aab"
+      "digest": "6867fc1cc6da3462781af2870109715439f9f5a4470b5a15fa0c5a57e56aacb0"
     },
     ".github/skills/factory-openspec/SKILL.md": {
       "digest": "9ac4836e4bc7d56d1fd93f40cac4e42a28c74dbc593d0260edba8d8cbc29a9a3"

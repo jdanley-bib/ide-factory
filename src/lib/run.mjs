@@ -7,6 +7,8 @@ import { approve, createLockout, doctor, orphanAttemptLines, reject, resolveLock
 import { BLOCKED_TABLE, blockedReportForError, buildBlockedReport, codeForError, nextLine, recordStop, resolveSetupStop } from './blocked-states.mjs';
 import { buildAutonomyReport, renderAutonomyText } from './autonomy.mjs';
 import { insightsReport, renderInsightsText } from './insights.mjs';
+import { pendingApprovals, renderApprovalsText } from './approvals-pending.mjs';
+import { notifyReminders } from './notify.mjs';
 import { authorizeRequest, renderAuthorizeText } from './authorize.mjs';
 import { handleReflect } from './reflect-command.mjs';
 import { readShareSetting, shareNoticeLines } from './reflection-consent.mjs';
@@ -358,6 +360,13 @@ async function dispatchCommand(cmd, ctx) {
         since: typeof parsed.flags.since === 'string' ? parsed.flags.since : (parsed.flags.since === true ? '' : undefined),
       });
       out(parsed.flags.json ? JSON.stringify(report, null, 2) : renderAutonomyText(report));
+      return 0;
+    }
+    case 'approvals': {
+      if (parsed.rest[0] !== 'pending' || parsed.rest.length > 1) throw new ClassifiedError('invalid-usage', 'Usage: idefactory approvals pending [--notify] [--json] [--path dir]');
+      const report = pendingApprovals(project);
+      if (parsed.flags.notify) report.notifications = notifyReminders(project, report.expiring, { env });
+      out(parsed.flags.json ? JSON.stringify(report, null, 2) : renderApprovalsText(report));
       return 0;
     }
     case 'insights': {

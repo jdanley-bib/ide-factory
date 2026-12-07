@@ -1,3 +1,4 @@
+import { notifyConfigErrors } from './notify.mjs';
 import { ClassifiedError } from './blocked-error.mjs';
 import { listReopenLines } from './attempt-reopen.mjs';
 import { createHash, randomUUID } from 'node:crypto';
@@ -100,6 +101,7 @@ export function doctor(project, env = process.env) {
       if (config.ideation !== false) errors.push('config.json ideation must be false');
       for (const item of forgeConfigErrors(config.forge)) errors.push(item);
       for (const item of boardConfigErrors(config.board)) errors.push(item);
+      for (const item of notifyConfigErrors(config.notify)) errors.push(item);
       if (effectiveShare(project, env).effective === 'undecided') {
         warnings.push('reflection sharing is undecided, so findings stay local. Run idefactory reflect share on or idefactory reflect share off');
       }

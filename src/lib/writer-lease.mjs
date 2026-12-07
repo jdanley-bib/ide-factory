@@ -26,6 +26,7 @@ const READ_ONLY = new Set([
   'checks preview',
   'authorize',
   'autonomy report',
+  'approvals pending',
   'insights',
   'reflect list',
   'reflect preview',
@@ -72,6 +73,7 @@ const MUTATING = new Set([
   'board transition',
   'mcp ack',
   'mcp record',
+  'approvals pending notify',
   'approve',
   'revoke',
   'reject',
@@ -185,6 +187,10 @@ export function cliCommandKey(cmd, rest = [], flags = {}) {
     return sub ? `checks ${sub}` : 'checks';
   }
   if (head === 'autonomy') return 'autonomy report';
+  if (head === 'approvals') {
+    if (String(rest[0] || '').trim() !== 'pending') return 'approvals';
+    return flags.notify ? 'approvals pending notify' : 'approvals pending';
+  }
   if (head === 'sync-tasks' && flags.plan) return 'sync-tasks plan';
   if (head === 'setup' && flags.detect) return 'setup detect';
   if ((head === 'init' || head === 'upgrade') && flags['dry-run']) return `${head} dry-run`;
