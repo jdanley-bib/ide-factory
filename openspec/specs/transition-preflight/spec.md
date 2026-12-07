@@ -27,16 +27,21 @@ With `--json` the preflight SHALL print one object that holds `ok`, the attempt 
 - **AND** the exit code is non-zero
 
 ### Requirement: Preflight has no effects
-The preflight SHALL NOT write any file, append any event, post any comment, or record any verdict, approval, or reviewer identity, in any outcome.
+The preflight SHALL NOT change operational state, post any comment, or record any verdict, approval, or reviewer identity. A successful preflight SHALL NOT write any file or append any event. A non-zero preflight in an initialized project SHALL append only its classified `command.error` event.
 
 #### Scenario: Nothing is written
-- **WHEN** the preflight runs in any outcome
+- **WHEN** the preflight succeeds
 - **THEN** the files under `.factory`, including the attempt, are byte for byte unchanged
 - **AND** no control event is appended
 
 #### Scenario: Passing preflight records nothing
 - **WHEN** the preflight reports `ok` true for a rejection
 - **THEN** the attempt still has no review verdict and no reviewer identity from it
+
+#### Scenario: Refused preflight
+- **WHEN** the preflight exits non-zero in an initialized project
+- **THEN** operational state including the attempt is unchanged
+- **AND** the only appended event is its classified `command.error`
 
 ### Requirement: Preflight and transition share one check
 The checks that `attempt transition` runs before its first write SHALL be one function that both `attempt transition` and `attempt preflight` call. The function SHALL cover the attempt lookup, the allowed state change, the evidence checks, and the gate preconditions for the target state. A check added to the transition SHALL apply to the preflight without a second change.

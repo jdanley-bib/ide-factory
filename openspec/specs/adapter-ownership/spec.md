@@ -19,7 +19,7 @@ Init and upgrade SHALL write `.factory/adapters.json` listing each generated ada
 - **AND** the run finishes without a conflict
 
 ### Requirement: Unmodified files are replaced
-For each generated adapter file, upgrade SHALL write the new rendering when the local file matches the recorded baseline, and SHALL write nothing when the local file already matches the new rendering. A missing file SHALL be created.
+For each generated adapter file, upgrade SHALL write the new rendering when the local file matches the recorded baseline, and SHALL write nothing when the local file already matches the new rendering. A missing file SHALL be created. On non-zero exit in an initialized project, a classified `command.error` and, where already required, deduplicated blocked-stop events and per-item reports are the only exceptions to any no-write condition here.
 
 #### Scenario: Template changed upstream
 - **WHEN** a local generated file matches its recorded digest and the factory template for it changed
@@ -105,7 +105,7 @@ For each preserved file, init and upgrade SHALL save the incoming rendering and 
 - **AND** no `.factory/upgrade/` run directory is created
 
 ### Requirement: No partial destructive update
-Init and upgrade SHALL compute the full plan before writing, SHALL write each replaced file atomically, and SHALL NOT delete a file or overwrite local bytes except for a file classified as unmodified or an explicitly forced file.
+Init and upgrade SHALL compute the full plan before writing, SHALL write each replaced file atomically, and SHALL NOT delete a file or overwrite local bytes except for a file classified as unmodified or an explicitly forced file. On non-zero exit in an initialized project, a classified `command.error` and, where already required, deduplicated blocked-stop events and per-item reports are the only exceptions to any no-write condition here.
 
 #### Scenario: Plan before write
 - **WHEN** the plan contains a malformed instruction-file marker pair
@@ -117,12 +117,12 @@ Init and upgrade SHALL compute the full plan before writing, SHALL write each re
 - **THEN** those files are byte-for-byte unchanged
 
 ### Requirement: Preview without writing
-Init and upgrade SHALL accept `--dry-run`, which prints the plan per file as create, update, current, preserved, pinned, or orphan, and writes nothing, including the manifest, the ledger, and `.factory/upgrade/`. `--json` SHALL print the same plan as one JSON document. The exit code SHALL follow the same rule as a real run.
+Init and upgrade SHALL accept `--dry-run`, which prints the plan per file as create, update, current, preserved, pinned, or orphan, and writes nothing, including the manifest, the ledger, and `.factory/upgrade/`. `--json` SHALL print the same plan as one JSON document. The exit code SHALL follow the same rule as a real run. On non-zero exit in an initialized project, a classified `command.error` and, where already required, deduplicated blocked-stop events and per-item reports are the only exceptions to any no-write condition here.
 
 #### Scenario: Dry run
 - **WHEN** upgrade runs with `--dry-run` and one file was edited while its template changed
 - **THEN** the report marks that file preserved
-- **AND** every file, the manifest, and the ledger are byte-for-byte unchanged
+- **AND** operational files, the manifest, and the ledger are byte-for-byte unchanged; a non-zero exit in an initialized project appends the classified failure event when available
 - **AND** the exit code is 3
 
 #### Scenario: Dry run needs no writer lease
@@ -134,7 +134,7 @@ Init and upgrade SHALL accept `--dry-run`, which prints the plan per file as cre
 - **THEN** the output is one JSON document with a status and a digest for each generated path
 
 ### Requirement: Explicit forced replacement
-`--force` SHALL replace every preserved file and `--replace <path>` SHALL replace one preserved or modified file. Each replaced file SHALL first be copied to `.factory/upgrade/<run>/backups/` and the manifest SHALL record the new digest. A pinned or malformed file SHALL NOT be replaced by either option.
+`--force` SHALL replace every preserved file and `--replace <path>` SHALL replace one preserved or modified file. Each replaced file SHALL first be copied to `.factory/upgrade/<run>/backups/` and the manifest SHALL record the new digest. A pinned or malformed file SHALL NOT be replaced by either option. On non-zero exit in an initialized project, a classified `command.error` and, where already required, deduplicated blocked-stop events and per-item reports are the only exceptions to any no-write condition here.
 
 #### Scenario: Replace one file
 - **WHEN** two files are preserved and upgrade runs with `--replace` for one of them
@@ -148,7 +148,7 @@ Init and upgrade SHALL accept `--dry-run`, which prints the plan per file as cre
 
 #### Scenario: Path that is not generated
 - **WHEN** `--replace` names a path that the factory does not generate
-- **THEN** the command fails and nothing is written
+- **THEN** the command fails and no operational state changes
 
 #### Scenario: Force all
 - **WHEN** upgrade runs with `--force`
@@ -158,7 +158,7 @@ Init and upgrade SHALL accept `--dry-run`, which prints the plan per file as cre
 #### Scenario: Force given a value
 - **WHEN** `--force` is followed by a path argument
 - **THEN** the command fails with a message that names `--replace <path>` and `--path`
-- **AND** nothing is written
+- **AND** no operational state changes
 
 ### Requirement: Project-owned files can be pinned
 `idefactory adapters pin <path>` SHALL mark a generated file as project-owned in the manifest and record the current upstream rendering digest. Upgrade SHALL NOT write a pinned file and SHALL report it as pinned, noting when the current rendering differs from the one recorded at pin time. `idefactory adapters unpin <path>` SHALL remove the pin.
@@ -211,7 +211,7 @@ Init and upgrade SHALL report each file that a past release generated and the cu
 - **THEN** its manifest entry is gone
 
 ### Requirement: Init and upgrade share one planner
-`idefactory init` in a directory that already has generated files SHALL classify them exactly as upgrade does, and both commands SHALL print the same per-file report. A repeated run with no template or extension change SHALL write nothing.
+`idefactory init` in a directory that already has generated files SHALL classify them exactly as upgrade does, and both commands SHALL print the same per-file report. A repeated run with no template or extension change SHALL write nothing. On non-zero exit in an initialized project, a classified `command.error` and, where already required, deduplicated blocked-stop events and per-item reports are the only exceptions to any no-write condition here.
 
 #### Scenario: Re-init after an edit
 - **WHEN** a generated file was edited and init runs again
@@ -299,7 +299,7 @@ A `.factory/governance.md` that matches no recorded baseline or past rendering S
 
 ### Requirement: Replacing or pinning custom governance is explicit
 
-Custom governance SHALL be replaced only by `upgrade --replace .factory/governance.md`, which keeps a backup of the previous content, and SHALL be left alone when pinned.
+Custom governance SHALL be replaced only by `upgrade --replace .factory/governance.md`, which keeps a backup of the previous content, and SHALL be left alone when pinned. On non-zero exit in an initialized project, a classified `command.error` and, where already required, deduplicated blocked-stop events and per-item reports are the only exceptions to any no-write condition here.
 
 #### Scenario: Explicit replacement
 - **WHEN** upgrade runs with `--replace .factory/governance.md` on a preserved governance file
@@ -312,4 +312,4 @@ Custom governance SHALL be replaced only by `upgrade --replace .factory/governan
 
 #### Scenario: Preview
 - **WHEN** upgrade runs with `--dry-run`
-- **THEN** the plan lists the governance file's status and nothing is written
+- **THEN** the plan lists the governance file's status and no operational state changes
