@@ -40,7 +40,7 @@ Read the report with `--json` before you act on it. Take the first option that i
 A person is needed only for these gates, which the authority table marks `human`:
 - `record-approval`: approve a publish, deploy, spend, or account action, or a human gate on a task. Command: `idefactory approve <id> --note "<why>" --change <change> --task <task> --action <action> --approver <id> --expiry <iso>`
 - `resume`: remove HALT. Command: `idefactory resume`
-- `raise-new-run-cap`: raise a configured run cap or ceiling. Command: `set run.maxNewRuns in .factory/config.json`
+- `raise-new-run-cap`: raise a configured run cap or ceiling. Command: `set run.maxNewRunsPerDay in .factory/config.json`
 - `new-run-spend`: open a new run session after max-tokens or max-cost. Command: `idefactory run --change <change> --new-run`
 - `new-run-human`: open a new run session on a stop that a person must decide. Command: `idefactory run --change <change> --new-run`
 - `record-setup`: record the test command and governance mode, which are project decisions. Command: `idefactory setup --governance <lightweight|strict> --map unit --argv <part>... (or --no-test)`

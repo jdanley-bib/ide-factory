@@ -72,7 +72,7 @@ const EVIDENCE_FILE_NEEDED = 'a valid JSON object in a file outside the project'
 const SPEND_STOP_REASONS = new Set(['max-tokens', 'max-cost']);
 const isSpendStop = (ctx) => SPEND_STOP_REASONS.has(ctx.stopReason);
 const NEW_RUN = option(
-  'new-run', ['run'], 'idefactory run --change {change} --new-run', 'a new run session within run.maxNewRuns', true,
+  'new-run', ['run'], 'idefactory run --change {change} --new-run', 'a new run session within run.maxNewRunsPerDay', true,
   (ctx) => Boolean(ctx.change) && !isSpendStop(ctx),
 );
 const NEW_RUN_HUMAN = option(
@@ -257,9 +257,9 @@ export const BLOCKED_TABLE = {
   },
   'new-run-cap': {
     retry: 'never',
-    message: 'The change reached its new-run cap. A human must raise run.maxNewRuns or decide what happens next.',
+    message: 'The change reached its daily new-run cap. A human must raise run.maxNewRunsPerDay or decide what happens next.',
     options: [
-      option('raise-new-run-cap', ['config'], 'set run.maxNewRuns in .factory/config.json', 'a person raising run.maxNewRuns', true, (ctx) => Boolean(ctx.change)),
+      option('raise-new-run-cap', ['config'], 'set run.maxNewRunsPerDay in .factory/config.json', 'a person raising run.maxNewRunsPerDay', true, (ctx) => Boolean(ctx.change)),
     ],
   },
   'unchanged-state': {

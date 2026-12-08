@@ -455,11 +455,38 @@ function usageOf(sessions, key) {
   };
 }
 
+function perItemBudgetMetrics(sessions) {
+  const byKey = new Map();
+  for (const session of sessions) {
+    const items = session.itemBudgets;
+    if (!items || typeof items !== 'object') continue;
+    for (const [taskId, entry] of Object.entries(items)) {
+      if (!entry || typeof entry !== 'object') continue;
+      const key = `${session.change || ''}:${taskId}`;
+      const prev = byKey.get(key) || { agentSteps: 0, failures: 0, elapsedMs: 0, stopped: false };
+      prev.agentSteps += Number.isFinite(entry.agentSteps) ? entry.agentSteps : 0;
+      prev.failures += Number.isFinite(entry.failureCount) ? entry.failureCount : 0;
+      prev.elapsedMs += Number.isFinite(entry.elapsedMs) ? entry.elapsedMs : 0;
+      if (entry.stoppedReason) prev.stopped = true;
+      byKey.set(key, prev);
+    }
+  }
+  const rows = [...byKey.values()];
+  return {
+    items: rows.length,
+    agentSteps: summarize(rows.map((row) => row.agentSteps)),
+    failures: summarize(rows.map((row) => row.failures)),
+    elapsedMs: summarize(rows.map((row) => row.elapsedMs)),
+    stoppedByBudget: rows.filter((row) => row.stopped).length,
+  };
+}
+
 function costMetrics(sessions) {
   return {
     sessions: sessions.length,
     agentSteps: { total: sessions.reduce((sum, session) => sum + session.agentSteps, 0), perSession: summarize(sessions.map((session) => session.agentSteps)) },
     completedTasks: { total: sessions.reduce((sum, session) => sum + session.completedTasks, 0), perSession: summarize(sessions.map((session) => session.completedTasks)) },
+    perItem: perItemBudgetMetrics(sessions),
     tokens: usageOf(sessions, 'hostTokens'),
     cost: usageOf(sessions, 'hostCost'),
   };
@@ -748,6 +775,9 @@ function renderGroup(group, range) {
   lines.push(`  run sessions: ${cost.sessions}`);
   lines.push(`  agent steps: total ${cost.agentSteps.total}; per session ${asNumber(cost.agentSteps.perSession)}`);
   lines.push(`  completed tasks: total ${cost.completedTasks.total}; per session ${asNumber(cost.completedTasks.perSession)}`);
+  if (cost.perItem && cost.perItem.items > 0) {
+    lines.push(`  per-item budgets: ${cost.perItem.items} items (${cost.perItem.stoppedByBudget} stopped by budget); steps ${asNumber(cost.perItem.agentSteps)}; failures ${asNumber(cost.perItem.failures)}`);
+  }
   lines.push(`  tokens: ${describeUsage(cost.tokens)}`);
   lines.push(`  cost: ${describeUsage(cost.cost)}`);
   return lines;

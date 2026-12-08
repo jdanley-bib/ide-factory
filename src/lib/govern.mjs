@@ -102,6 +102,9 @@ export function doctor(project, env = process.env) {
       for (const item of forgeConfigErrors(config.forge)) errors.push(item);
       for (const item of boardConfigErrors(config.board)) errors.push(item);
       for (const item of notifyConfigErrors(config.notify)) errors.push(item);
+      if (config.run?.maxNewRuns !== undefined) {
+        warnings.push('run.maxNewRuns is deprecated; use run.maxNewRunsPerDay instead.');
+      }
       if (effectiveShare(project, env).effective === 'undecided') {
         warnings.push('reflection sharing is undecided, so findings stay local. Run idefactory reflect share on or idefactory reflect share off');
       }

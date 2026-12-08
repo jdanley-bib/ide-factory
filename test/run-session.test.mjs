@@ -581,7 +581,7 @@ test('--new-run baselines historical failure ids so failureCount stays zero unti
     await seedDemoChange(dir);
     const configPath = path.join(dir, '.factory', 'config.json');
     const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-    config.run = { ...config.run, defaultMaxFailures: maxFailures };
+    config.run = { ...config.run, defaultMaxFailures: maxFailures, changeMaxFailures: maxFailures };
     fs.writeFileSync(configPath, `${JSON.stringify(config, null, 2)}\n`);
 
     const first = spawnRun(dir, ['--max-tasks', '1']);
@@ -704,7 +704,7 @@ test('timed-out verification failures at maxFailures exit 0 with max-failures an
       files[0],
       `${JSON.stringify({
         ...created,
-        budgets: { ...created.budgets, maxFailures },
+        budgets: { ...created.budgets, maxFailures, changeMaxFailures: maxFailures },
         failureCount: 0,
         countedFailureIds: [],
       }, null, 2)}\n`,
@@ -1546,7 +1546,7 @@ test('the new-run cap counts only sessions not opened by a resume', () => {
     writeRunSession(dir, { ...stopped(4), runId: 'run-4' });
     writeRunSession(dir, { ...stopped(5), runId: 'run-5' });
     writeRunSession(dir, { ...stopped(6), runId: 'run-6' });
-    const refused = newRunRefusal(dir, 'demo', readRunSession(path.join(dir, '.factory', 'orchestration', 'runs', 'run-6.json')), { run: { maxNewRuns: 3 } });
+    const refused = newRunRefusal(dir, 'demo', readRunSession(path.join(dir, '.factory', 'orchestration', 'runs', 'run-6.json')), { run: { maxNewRuns: 3 } }, { now: new Date('2026-10-21T20:00:00.000Z') });
     assert.equal(refused.stopReason, 'new-run-cap');
   } finally {
     cleanup(dir);

@@ -539,7 +539,7 @@ export const COMMANDS = [
         { name: 'until', value: 'human-gate', required: false, description: 'Where to stop. Defaults to human-gate.' },
         { name: 'max-tasks', value: 'N', required: false, description: 'Stop after this many tasks.' },
         { name: 'max-agent-steps', value: 'N', required: false, description: 'Stop after this many agent steps.' },
-        { name: 'new-run', value: null, required: false, description: 'Open a new run session after a budget stop or retry-cap, up to run.maxNewRuns session files per change (default 3). Spend ceilings are never reset by it. A vacuous-red stop clears on the next run, and other condition stops clear once resolved, without this flag.' },
+        { name: 'new-run', value: null, required: false, description: 'Open a new run session after a budget stop or retry-cap, up to run.maxNewRunsPerDay session files per UTC day per change (default 3; legacy run.maxNewRuns still works with a deprecation notice). Spend ceilings are never reset by it. A vacuous-red stop clears on the next run, and other condition stops clear once resolved, without this flag.' },
         { name: 'resume', value: null, required: false, description: 'Continue the latest session for the change: an open, paused, or abandoned session, or one that stopped for a condition that clears. Plain run does the same. Refused, and nothing is created, when there is no session or the session stopped for a budget or spend ceiling. Cannot be combined with --new-run.' },
         { name: 'accept-baseline', value: null, required: false, description: 'Accept a failing baseline for this HEAD only. Needs --reason.' },
         { name: 'reason', value: '"text"', required: false, description: 'Why the baseline is accepted. Required with --accept-baseline; recorded with the HEAD and time, and shown to the reviewer.' },
@@ -1298,7 +1298,7 @@ const GATED_NOTES = {
   run: [
     'Authority levels: agent means the agent doing the work may take the action. independent means an identity other than the implementer\'s is required, which may be an agent. human means a person must decide.',
     'Enforcement labels: none means the CLI checks nothing about who acts. identity means the CLI checks that the supplied identity differs from the implementer\'s or the locked agent\'s, which does not prove a person. principal means the policy version 2 verifier confirms the identity.',
-    `--new-run within run.maxNewRuns: ${gateLabel('new-run')}.`,
+    `--new-run within run.maxNewRunsPerDay: ${gateLabel('new-run')}.`,
     `--new-run after max-tokens or max-cost: ${gateLabel('new-run-spend')}.`,
     `--accept-baseline with --reason: ${gateLabel('accept-baseline')}.`,
   ],
