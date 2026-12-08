@@ -91,6 +91,9 @@ function sanitizeEvent(event) {
     'previousStatus',
     'successorRunId',
     'idleMs',
+    'hookId',
+    'trigger',
+    'approvalId',
   ];
   const clean = {};
   for (const key of allowed) {

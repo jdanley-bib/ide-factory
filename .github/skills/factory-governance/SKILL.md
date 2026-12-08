@@ -144,6 +144,31 @@ idefactory attempt abandon <attemptId> --by <id> --reason "what stopped the atte
 
 Abandon needs an identity other than the implementer, so `--by` must differ from the implementer's id. Under governance policy version 2 it must equal the verified principal subject, which `--principal-provider` and `--principal-subject` confirm. Abandon keeps every evidence record, grants no verdict, and does not bypass a lockout, HALT, or the retry cap; it refuses each of them. A later `idefactory attempt start` replaces the abandoned attempt, with cause `after-abandon`. The authority table marks abandon `independent`, so an identity other than the implementer may run it.
 
+## Notify people who must act
+
+A stop that needs a person can reach them without a terminal. `idefactory approvals pending [--json]` lists the open stops with level `human` and the approvals in force with their time left, and writes nothing. Optional `notify` hooks in `.factory/config.json` run once when a human-level stop is recorded, and `idefactory approvals pending --notify` sends one reminder per approval and hook inside `reminderWindowMinutes` of expiry. A hook only informs: it holds no authority, receives codes and ids only, and its failure changes no exit code, stop, or gate. A hook's output is never an approval.
+
+Settings go in `.factory/config.json`:
+
+```json
+{
+  "notify": {
+    "reminderWindowMinutes": 120,
+    "timeoutSeconds": 5,
+    "hooks": [
+      { "id": "desktop", "kind": "command", "argv": ["notify-send", "idefactory", "{change}/{task} needs a person: {invariant}"] },
+      { "id": "teams", "kind": "webhook", "urlEnv": "IDEFACTORY_TEAMS_WEBHOOK", "on": ["blocked", "reminder"] }
+    ]
+  }
+}
+```
+
+Desktop recipes, each a `command` hook with an argv array and no shell. Linux: `["notify-send", "idefactory", "{change}/{task}: {invariant}"]`. macOS: `["osascript", "-e", "display notification \"{change}/{task}: {invariant}\" with title \"idefactory\""]`. Windows: `["powershell", "-NoProfile", "-Command", "New-BurntToastNotification -Text 'idefactory', '{change}/{task}: {invariant}'"]` with the BurntToast module installed. A placeholder fills one argv element and cannot add arguments, and the payload is also on standard input as JSON.
+
+Teams recipe: create a Workflows webhook ("When a Teams webhook request is received") that posts a message to a channel or chat from the `change`, `task`, `invariant`, and `command` fields, and keep its URL out of the repository: `export IDEFACTORY_TEAMS_WEBHOOK='https://...'` in the shell or service that runs `idefactory`. The `webhook` hook reads that variable when it sends and never stores the URL.
+
+Reminders need a scheduler, because the factory runs no background process. Run `idefactory approvals pending --notify` every 15 minutes: `*/15 * * * * cd /path/to/project && idefactory approvals pending --notify` in cron, an `OnCalendar=*:0/15` systemd timer, a launchd job with `StartInterval` 900, or a Task Scheduler task that repeats every 15 minutes.
+
 ## Halt
 
 If `HALT` exists at the project root, stop. The human clears it with `idefactory resume`.

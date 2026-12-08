@@ -238,6 +238,30 @@ export const COMMANDS = [
     flags: [JSON_FLAG('Print the status document as JSON.')],
     examples: ['idefactory status', 'idefactory status --json'],
   }),
+  group(['approvals'], 'List what is waiting on a person.', 'idefactory approvals pending [--notify] [--json] [--path dir]'),
+  leaf(
+    ['approvals', 'pending'],
+    'List the stops that wait on a person and the approvals in force with their time left. With --notify, send one reminder per approval and hook.',
+    'idefactory approvals pending [--notify] [--json] [--path dir]',
+    {
+      effects: READ_ONLY,
+      flags: [
+        { name: 'notify', value: null, required: false, description: 'Send one reminder, per hook that listens for reminder, for each approval within reminderWindowMinutes of its expiry. Without it nothing is sent and nothing is written.' },
+        JSON_FLAG('Print one JSON document with schemaVersion, generatedAt, waiting, expiring, and, with --notify, notifications.'),
+        PATH_FLAG,
+      ],
+      examples: ['idefactory approvals pending', 'idefactory approvals pending --json', 'idefactory approvals pending --notify'],
+      notes: [
+        'waiting lists each open stop whose level is human, with its change, task, invariant code, age, and the command that resolves it. An approval-missing stop is a waiting approval; every other human-level stop is a waiting decision. A stop that live state shows as resolved is not listed.',
+        'expiring lists each approval that is not revoked, not expired, and bound to a work item that is not done, plus standing authorizations, with the seconds left.',
+        'Without --notify the command is read-only: it writes no file and no event. With --notify it holds the writer lease and appends one notification event per hook run.',
+        'Notifier hooks are set in .factory/config.json under notify: hooks (at most 8), reminderWindowMinutes (5 to 1440, default 120), and timeoutSeconds (1 to 60, default 5). A command hook holds an argv array run without a shell, with the payload on standard input and the placeholders {change}, {task}, {invariant}, {command}, and {event}. A webhook hook names an environment variable in urlEnv that holds an https URL (http only for a loopback host); the URL is never stored. A hook listens for blocked, reminder, or both through on.',
+        'A hook runs once for each newly recorded stop with level human, and once per approval and hook for a reminder. Standing authorizations are listed and not reminded. A hook that fails, times out, or exits non-zero is recorded as a notification.failed event and changes no exit code, stop, or gate. It is not retried.',
+        'The payload holds codes and ids only: event, time, change, task, attemptId, invariant, actor, level, command, and for a reminder approvalId, action, expiry, and minutesLeft. A command hook runs project-configured argv on the machine of whoever runs idefactory, as the check registry does.',
+        'The factory runs no background process. To send reminders, schedule idefactory approvals pending --notify with cron, a systemd timer, launchd, or Task Scheduler.',
+      ],
+    },
+  ),
   group(['autonomy'], 'Report how often and why a human was needed.', 'idefactory autonomy report [--change <name>] [--since <iso>] [--json] [--path dir]'),
   leaf(
     ['autonomy', 'report'],

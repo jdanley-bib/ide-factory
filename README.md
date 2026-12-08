@@ -235,6 +235,31 @@ Mutating commands take a single writer lease at `orchestration/writer.lease` in 
 
 `idefactory verify run <attemptId> --check <kind>` stores the check result from the registry command. Completion does not accept a pass/fail flag supplied on the transition.
 
+### Notifying people who must act
+
+`idefactory approvals pending [--json]` lists what waits on a person: each open stop whose level is `human` (an `approval-missing` stop is a waiting approval, any other is a waiting decision), with its age and the command that resolves it, and each approval in force that is not revoked, expired, or bound to a finished work item, with the time left. It writes nothing. Optional `notify` hooks tell a person without waiting for them to look. A hook runs once when a human-level stop is recorded, and `idefactory approvals pending --notify` sends one reminder per approval and hook when an approval is within `reminderWindowMinutes` (default 120) of expiring. A standing authorization is listed and not reminded. A hook receives codes and ids only, never a note, message, finding, or path. A hook that fails or times out is recorded as a `notification.failed` event and changes no exit code, stop, or gate. A command hook runs project-configured argv on the machine of whoever runs `idefactory`, as the check registry does, so review a change to `notify` as you review one to `.factory/checks.json`. With no `notify` setting nothing changes.
+
+Settings go in `.factory/config.json`:
+
+```json
+{
+  "notify": {
+    "reminderWindowMinutes": 120,
+    "timeoutSeconds": 5,
+    "hooks": [
+      { "id": "desktop", "kind": "command", "argv": ["notify-send", "idefactory", "{change}/{task} needs a person: {invariant}"] },
+      { "id": "teams", "kind": "webhook", "urlEnv": "IDEFACTORY_TEAMS_WEBHOOK", "on": ["blocked", "reminder"] }
+    ]
+  }
+}
+```
+
+Desktop recipes, each a `command` hook with an argv array and no shell. Linux: `["notify-send", "idefactory", "{change}/{task}: {invariant}"]`. macOS: `["osascript", "-e", "display notification \"{change}/{task}: {invariant}\" with title \"idefactory\""]`. Windows: `["powershell", "-NoProfile", "-Command", "New-BurntToastNotification -Text 'idefactory', '{change}/{task}: {invariant}'"]` with the BurntToast module installed. A placeholder fills one argv element and cannot add arguments, and the payload is also on standard input as JSON.
+
+Teams recipe: create a Workflows webhook ("When a Teams webhook request is received") that posts a message to a channel or chat from the `change`, `task`, `invariant`, and `command` fields, and keep its URL out of the repository: `export IDEFACTORY_TEAMS_WEBHOOK='https://...'` in the shell or service that runs `idefactory`. The `webhook` hook reads that variable when it sends and never stores the URL.
+
+Reminders need a scheduler, because the factory runs no background process. Run `idefactory approvals pending --notify` every 15 minutes: `*/15 * * * * cd /path/to/project && idefactory approvals pending --notify` in cron, an `OnCalendar=*:0/15` systemd timer, a launchd job with `StartInterval` 900, or a Task Scheduler task that repeats every 15 minutes.
+
 ### Reflection and sharing
 
 `idefactory reflect run` applies seven detectors to the insights and the autonomy report and writes one finding per pattern to `.factory/reflections/<fingerprint>.json`. The detectors watch factory mechanisms, not project speed: `recurring-stop` (a stop code on distinct tasks), `redundant-intervention` (a human asked when an agent option existed), `unrecorded-stop` (a stop with no event), `new-run-churn`, `retry-heavy-attempts`, `finalize-failures`, and `unclassified-failure` (a command that keeps failing with no blocked-state code). A finding is `observing` until its detector's bar is met and `warranted` after. Counts are recomputed from the records each run and never decrease, two runs over the same records write the same bytes, and a finding holds no change name, task id, path, note, reason, or check output. `reflect list`, `reflect preview <fingerprint>`, and `reflect decline <fingerprint>` read, show the exact issue body, and silence a finding. `init` does not create `.factory/reflections/`; the first `reflect run` does, and the files are committed with the project.
@@ -379,6 +404,7 @@ flowchart TD
 
 | Command | What it does |
 | --- | --- |
+| `idefactory approvals pending` | List stops that wait on a person and approvals in force; `--notify` sends one reminder per approval and hook |
 | `idefactory init` | Install `.factory/` and IDE adapters |
 | `idefactory setup` | Record the test command and lightweight or strict governance |
 | `idefactory tools list` / `add` / `remove` / `set` | Show or change which tools the project installs files for. Retiring deletes only unmodified files. Takes `--dry-run`, `--json` |
