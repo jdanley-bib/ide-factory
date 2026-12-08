@@ -21,18 +21,31 @@ The run session SHALL track rolled-up agent steps and failures across the change
 - **AND** the persisted stop reason is `max-agent-steps`
 
 ### Requirement: Deprecated maxNewRuns alias
-When `.factory/config.json` sets `run.maxNewRuns` and omits `run.maxNewRunsPerDay`, the run command SHALL use that value as the daily new-run cap and SHALL print a notice naming `run.maxNewRunsPerDay` as the replacement. When both keys are set, `run.maxNewRunsPerDay` SHALL take precedence.
+When `.factory/config.json` sets `run.maxNewRuns` and omits `run.maxNewRunsPerDay`, the run command SHALL use that value as the daily new-run cap and SHALL print a notice naming `run.maxNewRunsPerDay` as the replacement. `idefactory doctor` SHALL also warn when `run.maxNewRuns` is present. When both keys are set, `run.maxNewRunsPerDay` SHALL take precedence.
 
 #### Scenario: Legacy key still works with notice
 - **WHEN** `.factory/config.json` sets `run.maxNewRuns` to 5 and omits `run.maxNewRunsPerDay`
 - **THEN** the effective daily new-run cap is 5
 - **AND** the command output includes a notice naming `run.maxNewRunsPerDay`
+- **AND** `idefactory doctor` warns about `run.maxNewRuns`
 
 #### Scenario: New key takes precedence
 - **WHEN** `.factory/config.json` sets both `run.maxNewRuns` and `run.maxNewRunsPerDay`
 - **THEN** the effective daily new-run cap is `run.maxNewRunsPerDay`
 
 ## MODIFIED Requirements
+
+### Requirement: Completed-task budget
+The run command SHALL count work items finalized during the session against `maxTasks` (default 50). `maxTasks` MAY be configured as uncapped (`"uncapped"` or `null`). When a numeric `maxTasks` limit is reached, the command SHALL emit no request and SHALL persist stop reason `max-tasks`.
+
+#### Scenario: Finalized tasks reach the cap
+- **WHEN** the session has finalized its maximum number of tasks
+- **THEN** a later run prints no orchestration request
+- **AND** the persisted stop reason is `max-tasks`
+
+#### Scenario: Uncapped maxTasks allows healthy work to continue
+- **WHEN** `run.defaultMaxTasks` is set to `"uncapped"` and more than 50 tasks are finalized in one session
+- **THEN** the run does not stop with `max-tasks`
 
 ### Requirement: Agent-step budget
 The run command SHALL persist an incremented per-item and session agent-step count before emitting an agent-step request. Only an agent-step request increments those counts. When a work item reaches its per-item agent-step budget, the run SHALL stop that item and continue to the next ready item; when the change-level safety ceiling is reached, the run SHALL emit no request and persist `max-agent-steps`.

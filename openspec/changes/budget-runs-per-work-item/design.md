@@ -16,7 +16,7 @@
   - Portfolio-wide cost or token budgets (`measure-cost-per-accepted-slice`).
   - General parking of non-budget blocked items (`park-blocked-work-items`).
 
-## Decisions
+## Decisions (approved)
 
 ### 1. Per-item budget tracking on the run session
 Keep `schemaVersion: 1` for backward compatibility and add an optional `itemBudgets` map keyed by work-item id on the session object:
@@ -36,24 +36,24 @@ Existing sessions without `itemBudgets` remain valid and normalize to `{}`.
 
 ### 2. Per-item defaults vs. change-level safety ceiling
 - Per-item defaults reuse the existing familiar values: `maxAgentSteps` 20, `maxFailures` 5, `maxWallClockMs` 14,400,000 ms (4 hours).
-- Change-level safety ceilings default to generous multiples (or explicit `run.changeMaxAgentSteps`, `run.changeMaxFailures`, `run.changeMaxWallClockMs`) so a 30-item healthy change runs without hitting a session ceiling:
-  - `changeMaxAgentSteps`: default `200` (or `max(200, maxAgentSteps * 10)`).
-  - `changeMaxFailures`: default `25` (or `max(25, maxFailures * 5)`).
+- Change-level safety ceilings default to:
+  - `changeMaxAgentSteps`: default `200` (or `max(200, maxAgentSteps * 10)` when not explicitly configured).
+  - `changeMaxFailures`: default `25` (or `max(25, maxFailures * 5)` when not explicitly configured).
   - `changeMaxWallClockMs`: default `14_400_000` (4 hours per working segment, which pauses with a checkpoint and resumes cleanly without `--new-run`).
-  - `maxTasks`: default raised or treated as per-session segment cap that pauses/continues cleanly, or default `50` so 30 healthy items never require `--new-run`.
+  - `maxTasks`: default `50`; may be explicitly configured as uncapped (`"uncapped"` or `null` in `run.defaultMaxTasks` or `--max-tasks uncapped`).
 
 ### 3. Stopping an exhausted work item and continuing
 When the active work item hits its per-item `maxAgentSteps`, `maxFailures`, or `maxWallClockMs`:
 - Record `stoppedReason` (`max-agent-steps`, `max-failures`, or `wall-clock`) in `session.itemBudgets[item.id]`.
 - Mark the work item `status: 'blocked'` with a structured `budgetStop` field (so `selectReady` skips it and any dependent items, and `park-blocked-work-items` can later unify it).
-- Append a control event / ledger note naming the change, task, and budget reason.
-- Continue the `while` loop in `orchestrate.mjs` to pick the next ready work item. If no ready work item remains, stop with `blocked`.
+- Append a ledger note naming the change, task, and budget reason.
+- Continue the `while` loop in `orchestrate.mjs` to pick the next ready work item. If no ready work item remains (including on a single-item change), stop with `stopReason: 'blocked'`.
 
 ### 4. Daily new-run cap and `run.maxNewRuns` alias
 - Add `run.maxNewRunsPerDay` (integer 1..20, default 3).
 - `newRunRefusal` counts only non-resume session files for the change whose `startedAt` falls on the same UTC calendar date (`YYYY-MM-DD`) as `now`.
-- If `run.maxNewRunsPerDay` is absent and `run.maxNewRuns` is set, use `run.maxNewRuns` and emit one stderr/output notice: `run.maxNewRuns is deprecated; use run.maxNewRunsPerDay instead.`
-- If both are set, `run.maxNewRunsPerDay` wins.
+- If `run.maxNewRunsPerDay` is absent and `run.maxNewRuns` is set, use `run.maxNewRuns`, print a notice naming `run.maxNewRunsPerDay` in run output / stderr, and emit an `idefactory doctor` warning.
+- If both are set, `run.maxNewRunsPerDay` wins (and `doctor` still warns if the legacy key remains).
 
 ### 5. Per-item budget metrics in `insights`
 In `src/lib/insights.mjs`, aggregate `itemBudgets` across selected sessions (deduplicating or summing per `(change, taskId)` across sessions for the same item):

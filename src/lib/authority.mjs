@@ -34,7 +34,7 @@ export const AUTHORITY = Object.freeze({
   'abandon-attempt': gate('independent', 'identity', 'abandon a live attempt with an identity other than the implementer', { principalUnderV2: true }),
   'method-review': gate('independent', 'identity', 'review a red method with an identity other than the implementer'),
 
-  'new-run': gate('agent', 'none', 'open a new run session within run.maxNewRuns after a budget stop or retry-cap', { actor: 'implementing-agent' }),
+  'new-run': gate('agent', 'none', 'open a new run session within run.maxNewRunsPerDay after a budget stop or retry-cap', { actor: 'implementing-agent' }),
   'accept-baseline': gate('agent', 'none', 'accept a failing baseline for one HEAD with a recorded reason', { actor: 'implementing-agent' }),
   'red-invalidate': gate('agent', 'none', 'withdraw a failing red that is not genuine; grants nothing', { actor: 'implementing-agent' }),
   'continue-attempt': gate('agent', 'none', 'continue the live attempt', { actor: 'implementing-agent' }),

@@ -19,14 +19,19 @@ import {
   checkHostUsageBudgets,
   closeLatestRunSession,
   CONDITION_STOP_REASONS,
+  ensureItemBudget,
   InvalidBudgetError,
   latestRunSession,
+  markItemBudgetStopped,
+  maxNewRunsDeprecationNotice,
   newRunRefusal,
   openOrResumeRunSession,
   parseExposedHostMetric,
   pauseRunSession,
+  recordItemAgentStep,
   refreshCompletedTasks,
   refreshFailures,
+  refreshItemFailures,
   resolveNewSessionBudgets,
   STICKY_STOP_REASONS,
   writeRunSession,
@@ -45,7 +50,7 @@ import {
   revisionReuse,
   validateCheckRegistry,
 } from './verification-evidence.mjs';
-import { describeHold, getWorkItem, isHeld, listWorkItems, selectReady, workCounts } from './work.mjs';
+import { describeHold, getWorkItem, isHeld, listWorkItems, upsertWorkItem, selectReady, workCounts } from './work.mjs';
 
 export const EXIT_OK = 0;
 export const EXIT_ERROR = 1;
@@ -58,6 +63,7 @@ export function runFactory(project, env, options = {}) {
   const resumeText = resumeNotice(focus);
   if (resumeText) result.text = `${resumeText}${result.text}`;
   if (focus.advisory) result.text = `${focus.advisory}${result.text}`;
+  if (focus.deprecationNotice) result.text = `Notice: ${focus.deprecationNotice}\n${result.text}`;
   const scope = { change: options.change, ...(focus.task ? { task: focus.task } : {}), ...(focus.attemptId ? { attemptId: focus.attemptId } : {}), ...(focus.action ? { action: focus.action } : {}) };
   const blocked = blockedReportForStop(project, result, scope);
   if (blocked) {
@@ -146,8 +152,10 @@ function runFactoryCore(project, env, {
     throw err;
   }
   const now = new Date();
+  const deprecationNotice = maxNewRunsDeprecationNotice(config);
+  if (deprecationNotice) focus.deprecationNotice = deprecationNotice;
   const existingSession = latestRunSession(project, change);
-  const refusal = newRun ? newRunRefusal(project, change, existingSession, config) : null;
+  const refusal = newRun ? newRunRefusal(project, change, existingSession, config, { now }) : null;
   if (refusal) {
     return {
       code: EXIT_ERROR,
@@ -224,7 +232,8 @@ function runFactoryCore(project, env, {
       request: null,
     };
   }
-  if (session.agentSteps >= session.budgets.maxAgentSteps) {
+  const changeMaxAgentSteps = session.budgets.changeMaxAgentSteps ?? session.budgets.maxAgentSteps;
+  if (session.agentSteps >= changeMaxAgentSteps) {
     session = closeRunSession(project, session, 'max-agent-steps');
     return {
       code: EXIT_OK,
@@ -240,7 +249,7 @@ function runFactoryCore(project, env, {
     if (advisory) focus.advisory = advisory;
   }
   session = refreshCompletedTasks(project, session);
-  if (session.completedTasks >= session.budgets.maxTasks) {
+  if (session.budgets.maxTasks !== null && session.completedTasks >= session.budgets.maxTasks) {
     session = closeRunSession(project, session, 'max-tasks');
     return {
       code: EXIT_OK,
@@ -250,7 +259,8 @@ function runFactoryCore(project, env, {
     };
   }
   session = refreshFailures(project, session);
-  if (session.failureCount >= session.budgets.maxFailures) {
+  const changeMaxFailures = session.budgets.changeMaxFailures ?? session.budgets.maxFailures;
+  if (session.failureCount >= changeMaxFailures) {
     session = closeRunSession(project, session, 'max-failures');
     return {
       code: EXIT_OK,
@@ -260,12 +270,20 @@ function runFactoryCore(project, env, {
     };
   }
 
-  const limit = session.budgets.maxTasks;
+  const limit = session.budgets.maxTasks ?? Number.POSITIVE_INFINITY;
   let progressed = 0;
 
   while (progressed < limit) {
     const counts = workCounts(project, change);
     if (counts.todo === 0 && counts.in_progress === 0) {
+      if (counts.blocked > 0) {
+        return {
+          code: EXIT_OK,
+          text: `No ready work items for ${change}. Remaining items are blocked.\n${heldCauseText(project, change)}`,
+          stopReason: 'blocked',
+          request: null,
+        };
+      }
       ledger(project, 'run-complete', { change, reason: 'all-done' });
       return {
         code: EXIT_OK,
@@ -286,6 +304,22 @@ function runFactoryCore(project, env, {
         text: `No ready work items for ${change}. Remaining todos may be blocked by dependencies.\n${heldCauseText(project, change)}`,
         stopReason: 'blocked',
       };
+    }
+
+    session = ensureItemBudget(project, session, item.id, { now });
+    session = refreshItemFailures(project, session, item.id, { now });
+    const itemBudget = session.itemBudgets?.[item.id];
+    const itemBudgetStop = itemBudget?.failureCount >= session.budgets.maxFailures
+      ? 'max-failures'
+      : itemBudget?.elapsedMs >= session.budgets.maxWallClockMs
+        ? 'wall-clock'
+        : null;
+    if (itemBudgetStop) {
+      session = markItemBudgetStopped(project, session, item.id, itemBudgetStop, { now });
+      item = { ...item, status: 'blocked', budgetStop: { reason: itemBudgetStop, at: now.toISOString(), runId: session.runId } };
+      upsertWorkItem(project, item);
+      ledger(project, 'work-item-budget-stopped', { change, taskId: item.id, reason: itemBudgetStop, runId: session.runId });
+      continue;
     }
 
     let attempt = item.attemptId ? getAttempt(project, item.attemptId) : null;
@@ -376,7 +410,14 @@ function runFactoryCore(project, env, {
           request: null,
         };
       }
-      if (session.agentSteps >= session.budgets.maxAgentSteps) {
+      if ((session.itemBudgets?.[item.id]?.agentSteps ?? 0) >= session.budgets.maxAgentSteps) {
+        session = markItemBudgetStopped(project, session, item.id, 'max-agent-steps', { now });
+        item = { ...item, status: 'blocked', budgetStop: { reason: 'max-agent-steps', at: now.toISOString(), runId: session.runId } };
+        upsertWorkItem(project, item);
+        ledger(project, 'work-item-budget-stopped', { change, taskId: item.id, reason: 'max-agent-steps', runId: session.runId });
+        continue;
+      }
+      if (session.agentSteps >= changeMaxAgentSteps) {
         session = closeRunSession(project, session, 'max-agent-steps');
         return {
           code: EXIT_OK,
@@ -436,7 +477,7 @@ function runFactoryCore(project, env, {
       }
       if (focus.resume) focus.resume.liveFingerprint = fingerprint;
       session = recordPendingStopCleared(project, session);
-      session = persistAgentStepBeforeRequest(project, session, fingerprint);
+      session = recordItemAgentStep(project, session, item.id, fingerprint, { now });
       ledger(project, 'run-needs-agent', { change, taskId: item.id, role: stage.role, state: attempt.state });
       return {
         code: EXIT_NEEDS_AGENT,

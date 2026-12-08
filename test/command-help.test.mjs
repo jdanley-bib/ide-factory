@@ -575,7 +575,7 @@ test('run help defines the authority levels and enforcement labels', async () =>
   for (const word of ['agent', 'independent', 'human', 'none', 'identity', 'principal']) {
     assert.match(result.out, new RegExp(`\\b${word}\\b`), word);
   }
-  assert.ok(result.out.includes(`--new-run within run.maxNewRuns: ${gateLabel('new-run')}.`));
+    assert.ok(result.out.includes(`--new-run within run.maxNewRunsPerDay: ${gateLabel('new-run')}.`));
   assert.ok(result.out.includes(`--accept-baseline with --reason: ${gateLabel('accept-baseline')}.`));
 });
 

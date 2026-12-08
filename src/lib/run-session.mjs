@@ -24,9 +24,11 @@ const REQUIRED_BUDGET_KEYS = [
 /** Built-in positive defaults when config keys are absent (design.md). */
 export const BUILTIN_RUN_BUDGETS = {
   maxAgentSteps: 20,
-  maxTasks: 20,
+  maxTasks: 50,
   maxWallClockMs: 14_400_000,
   maxFailures: 5,
+  changeMaxAgentSteps: 200,
+  changeMaxFailures: 25,
 };
 
 /** Budget stops: a budget was consumed. Stay closed until a bounded `--new-run`. */
@@ -61,7 +63,8 @@ export const STICKY_STOP_REASONS = new Set([
   'invalid-session',
 ]);
 
-export const DEFAULT_MAX_NEW_RUNS = 3;
+export const DEFAULT_MAX_NEW_RUNS_PER_DAY = 3;
+export const DEFAULT_MAX_NEW_RUNS = DEFAULT_MAX_NEW_RUNS_PER_DAY;
 const MIN_MAX_NEW_RUNS = 1;
 const MAX_MAX_NEW_RUNS = 20;
 
@@ -76,10 +79,20 @@ export function resolveIdleAbandonMs(config = {}) {
   return DEFAULT_IDLE_ABANDON_MS;
 }
 
-export function resolveMaxNewRuns(config = {}) {
-  const raw = config.run?.maxNewRuns;
+export function resolveMaxNewRunsPerDay(config = {}) {
+  const hasNew = config.run?.maxNewRunsPerDay !== undefined;
+  const raw = hasNew ? config.run.maxNewRunsPerDay : config.run?.maxNewRuns;
   if (Number.isInteger(raw) && raw >= MIN_MAX_NEW_RUNS && raw <= MAX_MAX_NEW_RUNS) return raw;
-  return DEFAULT_MAX_NEW_RUNS;
+  return DEFAULT_MAX_NEW_RUNS_PER_DAY;
+}
+
+export function resolveMaxNewRuns(config = {}) {
+  return resolveMaxNewRunsPerDay(config);
+}
+
+export function maxNewRunsDeprecationNotice(config = {}) {
+  if (config.run?.maxNewRuns === undefined) return null;
+  return 'run.maxNewRuns is deprecated; use run.maxNewRunsPerDay instead.';
 }
 
 export class InvalidBudgetError extends Error {
@@ -118,7 +131,13 @@ export function validateRunSession(session) {
     throw new ClassifiedError('invalid-session', 'run session requires budgets object');
   }
   for (const key of REQUIRED_BUDGET_KEYS) {
+    if (key === 'maxTasks' && budgets[key] === null) continue;
     if (!Number.isInteger(budgets[key]) || budgets[key] <= 0) {
+      throw new ClassifiedError('invalid-session', `run session budgets.${key} must be a positive integer`);
+    }
+  }
+  for (const key of ['changeMaxAgentSteps', 'changeMaxFailures']) {
+    if (budgets[key] !== undefined && (!Number.isInteger(budgets[key]) || budgets[key] <= 0)) {
       throw new ClassifiedError('invalid-session', `run session budgets.${key} must be a positive integer`);
     }
   }
@@ -147,9 +166,14 @@ export function validateRunSession(session) {
       maxTasks: budgets.maxTasks,
       maxWallClockMs: budgets.maxWallClockMs,
       maxFailures: budgets.maxFailures,
+      ...(budgets.changeMaxAgentSteps !== undefined ? { changeMaxAgentSteps: budgets.changeMaxAgentSteps } : {}),
+      ...(budgets.changeMaxFailures !== undefined ? { changeMaxFailures: budgets.changeMaxFailures } : {}),
       ...(budgets.maxTokens !== undefined ? { maxTokens: budgets.maxTokens } : {}),
       ...(budgets.maxCost !== undefined ? { maxCost: budgets.maxCost } : {}),
     },
+    ...(session.itemBudgets && typeof session.itemBudgets === 'object' && !Array.isArray(session.itemBudgets)
+      ? { itemBudgets: normalizeItemBudgets(session.itemBudgets) }
+      : {}),
     agentSteps: session.agentSteps,
     completedTasks: session.completedTasks,
     failureCount: session.failureCount,
@@ -274,7 +298,7 @@ export function sessionFilesFor(project, change) {
  * @param {object} [config]
  * @returns {{ stopReason: string, text: string }|null}
  */
-export function newRunRefusal(project, change, existing, config = {}) {
+export function newRunRefusal(project, change, existing, config = {}, { now = new Date() } = {}) {
   if (!existing) return null;
   if (existing.status === 'closed' && SPEND_STOP_REASONS.has(existing.stopReason)) {
     return {
@@ -282,12 +306,15 @@ export function newRunRefusal(project, change, existing, config = {}) {
       text: `Run stopped (${existing.stopReason}) for ${change}. --new-run is refused after a spend ceiling; a human must decide.\n`,
     };
   }
-  const cap = resolveMaxNewRuns(config);
-  const files = sessionFilesFor(project, change).filter((session) => session.openedBy !== 'resume').length;
+  const cap = resolveMaxNewRunsPerDay(config);
+  const today = now.toISOString().slice(0, 10);
+  const files = sessionFilesFor(project, change)
+    .filter((session) => session.openedBy !== 'resume' && typeof session.startedAt === 'string' && session.startedAt.slice(0, 10) === today)
+    .length;
   if (files > cap) {
     return {
       stopReason: 'new-run-cap',
-      text: `Run stopped (new-run-cap) for ${change}: ${files} session files reach run.maxNewRuns ${cap}. A human must raise the cap or decide what happens next.\n`,
+      text: `Run stopped (new-run-cap) for ${change}: ${files} session files today reach run.maxNewRunsPerDay ${cap}. A human must raise the cap or decide what happens next.\n`,
     };
   }
   return null;
@@ -334,13 +361,10 @@ export function mergeResumeBudgets(storedBudgets, { maxTasks, maxAgentSteps } = 
     merged.maxAgentSteps = Math.min(merged.maxAgentSteps, requested);
   }
   if (maxTasks !== undefined && maxTasks !== '') {
-    const requested = resolveCliBudget(
-      maxTasks,
-      undefined,
-      merged.maxTasks,
-      'max-tasks',
-    );
-    merged.maxTasks = Math.min(merged.maxTasks, requested);
+    const requested = resolveMaxTasksBudget(maxTasks, undefined, merged.maxTasks ?? BUILTIN_RUN_BUDGETS.maxTasks);
+    if (requested !== null) {
+      merged.maxTasks = merged.maxTasks === null ? requested : Math.min(merged.maxTasks, requested);
+    }
   }
   return merged;
 }
@@ -352,18 +376,24 @@ export function resolveNewSessionBudgets(config = {}, {
   maxCost,
 } = {}) {
   const run = config.run || {};
+  const resolvedMaxAgentSteps = resolveCliBudget(
+    maxAgentSteps,
+    run.defaultMaxAgentSteps,
+    BUILTIN_RUN_BUDGETS.maxAgentSteps,
+    'max-agent-steps',
+  );
+  const resolvedMaxFailures = resolveRequiredBudget(
+    undefined,
+    run.defaultMaxFailures,
+    BUILTIN_RUN_BUDGETS.maxFailures,
+    'maxFailures',
+  );
   const budgets = {
-    maxAgentSteps: resolveCliBudget(
-      maxAgentSteps,
-      run.defaultMaxAgentSteps,
-      BUILTIN_RUN_BUDGETS.maxAgentSteps,
-      'max-agent-steps',
-    ),
-    maxTasks: resolveCliBudget(
+    maxAgentSteps: resolvedMaxAgentSteps,
+    maxTasks: resolveMaxTasksBudget(
       maxTasks,
       run.defaultMaxTasks,
       BUILTIN_RUN_BUDGETS.maxTasks,
-      'max-tasks',
     ),
     maxWallClockMs: resolveRequiredBudget(
       undefined,
@@ -371,11 +401,20 @@ export function resolveNewSessionBudgets(config = {}, {
       BUILTIN_RUN_BUDGETS.maxWallClockMs,
       'maxWallClockMs',
     ),
-    maxFailures: resolveRequiredBudget(
+    maxFailures: resolvedMaxFailures,
+    changeMaxAgentSteps: resolveRequiredBudget(
       undefined,
-      run.defaultMaxFailures,
-      BUILTIN_RUN_BUDGETS.maxFailures,
-      'maxFailures',
+      run.changeMaxAgentSteps,
+      maxAgentSteps !== undefined && maxAgentSteps !== ''
+        ? resolvedMaxAgentSteps
+        : Math.max(BUILTIN_RUN_BUDGETS.changeMaxAgentSteps, resolvedMaxAgentSteps * 10),
+      'changeMaxAgentSteps',
+    ),
+    changeMaxFailures: resolveRequiredBudget(
+      undefined,
+      run.changeMaxFailures,
+      Math.max(BUILTIN_RUN_BUDGETS.changeMaxFailures, resolvedMaxFailures * 5),
+      'changeMaxFailures',
     ),
   };
   const tokenCeiling = resolveOptionalTokenCeiling(maxTokens, run.maxTokens, 'max-tokens');
@@ -965,6 +1004,178 @@ export function reopenRunSession(project, session, { budgets, now = new Date(), 
     resolution,
   });
   return written;
+}
+
+function normalizeItemBudgets(raw) {
+  const out = {};
+  for (const [taskId, entry] of Object.entries(raw || {})) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+    out[taskId] = {
+      agentSteps: Number.isInteger(entry.agentSteps) && entry.agentSteps >= 0 ? entry.agentSteps : 0,
+      failureCount: Number.isInteger(entry.failureCount) && entry.failureCount >= 0 ? entry.failureCount : 0,
+      countedFailureIds: Array.isArray(entry.countedFailureIds) ? [...entry.countedFailureIds] : [],
+      ...(typeof entry.startedAt === 'string' && entry.startedAt ? { startedAt: entry.startedAt } : {}),
+      elapsedMs: Number.isFinite(entry.elapsedMs) && entry.elapsedMs >= 0 ? Math.round(entry.elapsedMs) : 0,
+      stoppedReason: typeof entry.stoppedReason === 'string' && entry.stoppedReason ? entry.stoppedReason : null,
+    };
+  }
+  return out;
+}
+
+export function collectFailureRecordIdsByTask(project, change) {
+  const root = attemptsRoot(project);
+  const byTask = new Map();
+  if (!fs.existsSync(root)) return byTask;
+  for (const name of fs.readdirSync(root)) {
+    if (!name.endsWith('.json')) continue;
+    let attempt;
+    try {
+      attempt = JSON.parse(fs.readFileSync(path.join(root, name), 'utf8'));
+    } catch {
+      continue;
+    }
+    if (attempt.change !== change || !attempt.taskId) continue;
+    const red = attempt.evidence?.red;
+    for (const record of attempt.evidence?.verification || []) {
+      if (!isCountableVerificationFailure(record)) continue;
+      if (recordMatchesRed(record, red)) continue;
+      if (!byTask.has(attempt.taskId)) byTask.set(attempt.taskId, new Set());
+      byTask.get(attempt.taskId).add(failureRecordId(attempt.id, record));
+    }
+  }
+  return new Map([...byTask.entries()].map(([k, v]) => [k, [...v].sort()]));
+}
+
+export function ensureItemBudget(project, session, taskId, { now = new Date() } = {}) {
+  const itemBudgets = { ...(session.itemBudgets || {}) };
+  const existing = itemBudgets[taskId];
+  const nowIso = now.toISOString();
+  if (existing && existing.startedAt) {
+    const startMs = Date.parse(existing.startedAt);
+    const elapsedMs = Number.isFinite(startMs) ? Math.max(existing.elapsedMs || 0, Math.max(0, now.getTime() - startMs)) : (existing.elapsedMs || 0);
+    if (elapsedMs === existing.elapsedMs) return session;
+    itemBudgets[taskId] = { ...existing, elapsedMs };
+    return writeRunSession(project, { ...session, itemBudgets, lastObservedAt: nowIso });
+  }
+  itemBudgets[taskId] = {
+    agentSteps: existing?.agentSteps ?? 0,
+    failureCount: existing?.failureCount ?? 0,
+    countedFailureIds: existing?.countedFailureIds ? [...existing.countedFailureIds] : [],
+    startedAt: nowIso,
+    elapsedMs: existing?.elapsedMs ?? 0,
+    stoppedReason: existing?.stoppedReason ?? null,
+  };
+  return writeRunSession(project, { ...session, itemBudgets, lastObservedAt: nowIso });
+}
+
+export function refreshItemFailures(project, session, taskId, { now = new Date() } = {}) {
+  const baseline = new Set(session.baselineFailureIds || []);
+  const byTask = collectFailureRecordIdsByTask(project, session.change);
+  const taskIds = byTask.get(taskId) || [];
+  const itemBudgets = { ...(session.itemBudgets || {}) };
+  const current = itemBudgets[taskId] || {
+    agentSteps: 0,
+    failureCount: 0,
+    countedFailureIds: [],
+    startedAt: now.toISOString(),
+    elapsedMs: 0,
+    stoppedReason: null,
+  };
+  const counted = new Set(current.countedFailureIds || []);
+  let changed = false;
+  for (const id of taskIds) {
+    if (baseline.has(id)) continue;
+    if (!counted.has(id)) {
+      counted.add(id);
+      changed = true;
+    }
+  }
+  if (!changed && counted.size === current.failureCount && itemBudgets[taskId]) {
+    return session;
+  }
+  itemBudgets[taskId] = {
+    ...current,
+    failureCount: counted.size,
+    countedFailureIds: [...counted].sort(),
+  };
+  return writeRunSession(project, {
+    ...session,
+    itemBudgets,
+    lastObservedAt: now.toISOString(),
+  });
+}
+
+export function recordItemAgentStep(project, session, taskId, fingerprint, { now = new Date() } = {}) {
+  const nowIso = now.toISOString();
+  const itemBudgets = { ...(session.itemBudgets || {}) };
+  const current = itemBudgets[taskId] || {
+    agentSteps: 0,
+    failureCount: 0,
+    countedFailureIds: [],
+    startedAt: nowIso,
+    elapsedMs: 0,
+    stoppedReason: null,
+  };
+  const startMs = Date.parse(current.startedAt || nowIso);
+  const elapsedMs = Number.isFinite(startMs) ? Math.max(current.elapsedMs || 0, Math.max(0, now.getTime() - startMs)) : (current.elapsedMs || 0);
+  itemBudgets[taskId] = {
+    ...current,
+    agentSteps: current.agentSteps + 1,
+    elapsedMs,
+  };
+  const nextSteps = session.agentSteps + 1;
+  const candidate = {
+    ...session,
+    agentSteps: nextSteps,
+    itemBudgets,
+    lastRequestFingerprint: fingerprint,
+    pendingStopCheck: null,
+    lastObservedAt: nowIso,
+  };
+  const updated = writeRunSession(project, {
+    ...candidate,
+    checkpoint: buildCheckpoint(project, candidate, { trigger: 'request', now }),
+  });
+  ledger(project, 'run-agent-step', {
+    change: session.change,
+    runId: session.runId,
+    taskId,
+    agentSteps: nextSteps,
+    itemAgentSteps: itemBudgets[taskId].agentSteps,
+  });
+  return updated;
+}
+
+export function markItemBudgetStopped(project, session, taskId, reason, { now = new Date() } = {}) {
+  const nowIso = now.toISOString();
+  const itemBudgets = { ...(session.itemBudgets || {}) };
+  const current = itemBudgets[taskId] || {
+    agentSteps: 0,
+    failureCount: 0,
+    countedFailureIds: [],
+    startedAt: nowIso,
+    elapsedMs: 0,
+    stoppedReason: null,
+  };
+  const startMs = Date.parse(current.startedAt || nowIso);
+  const elapsedMs = Number.isFinite(startMs) ? Math.max(current.elapsedMs || 0, Math.max(0, now.getTime() - startMs)) : (current.elapsedMs || 0);
+  itemBudgets[taskId] = {
+    ...current,
+    elapsedMs,
+    stoppedReason: reason,
+  };
+  return writeRunSession(project, {
+    ...session,
+    itemBudgets,
+    lastObservedAt: nowIso,
+  });
+}
+
+function resolveMaxTasksBudget(flagValue, configValue, fallback) {
+  const raw = flagValue !== undefined && flagValue !== '' ? flagValue : configValue;
+  if (raw === undefined || raw === '') return fallback;
+  if (raw === null || raw === 'uncapped') return null;
+  return resolveRequiredBudget(raw, undefined, fallback, 'max-tasks');
 }
 
 function resolveCliBudget(flagValue, configValue, fallback, label) {
