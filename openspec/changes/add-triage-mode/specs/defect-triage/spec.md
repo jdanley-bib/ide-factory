@@ -7,12 +7,17 @@ Defines a first-class, cloud-ready defect triage lifecycle distinct from impleme
 ## ADDED Requirements
 
 ### Requirement: Triage claim validates tracker state
-`idefactory triage claim <change> --work-item <id>` (with `--snapshot <file>` for `mcp`) SHALL validate the change name, factory tag, and revision without requiring `openspec/changes/<change>/` to exist. It SHALL decide `not-triage` outside the triage state, `duplicate` for a claimed revision, `halted` under `HALT`, `skip` if active or approved, `resume` if waiting or needing reinvestigation, and `start` otherwise.
+`idefactory triage claim [<change>] --work-item <id>` (with `--snapshot <file>` for `mcp`) SHALL validate the factory tag and revision without requiring `openspec/changes/<change>/` to exist, deriving `triage-wi-<id>` when both `<change>` and `Custom.OpenSpecChange` are blank. It SHALL decide `not-triage` outside the triage state, `duplicate` for a claimed revision, `halted` under `HALT`, `skip` if active or approved, `resume` if waiting or needing reinvestigation, and `start` otherwise.
 
 #### Scenario: Work item in triage state starts triage
 - **WHEN** a tagged work item in the configured triage state is claimed for the first time
 - **THEN** the decision is `start`
 - **AND** the planned update moves the work item to the configured triage-in-progress state and does not print `idefactory run`
+
+#### Scenario: Blank change field derives triage-wi-id
+- **WHEN** `idefactory triage claim --work-item 4821` runs for a work item in the triage state with a blank `Custom.OpenSpecChange`
+- **THEN** the derived change name is `triage-wi-4821`
+- **AND** the claim plan writes `triage-wi-4821` to `Custom.OpenSpecChange` under `comment-and-transition` or `transition-only`
 
 #### Scenario: Work item in Ready state is not claimed by triage
 - **WHEN** `idefactory triage claim` runs for a work item in `board.states.ready`
@@ -50,12 +55,16 @@ Defines a first-class, cloud-ready defect triage lifecycle distinct from impleme
 - **AND** no triage packet artifact is written and triage state is unchanged
 
 ### Requirement: Triage stops at a human gate by default
-Recording a valid triage packet SHALL stop the triage flow at a human gate (`triage-approval-required`, actor `human`) and SHALL NOT start `idefactory run`, create `.factory/work/` items, move the board story to `ready`, or open a pull request. When `board` is configured and `triage.boardWritePolicy` is not `read-only`, `triage record` SHALL plan a board transition to the configured triage-waiting state.
+Recording a valid triage packet SHALL stop the triage flow at a human gate (`triage-approval-required`, actor `human`) and SHALL NOT start `idefactory run`, create `.factory/work/` items, move the board story to `ready`, or open a pull request. When `board` is configured, board updates SHALL follow `triage.boardWritePolicy` (`comment-and-transition`, `transition-only`, `comment-only`, or `read-only`).
 
 #### Scenario: Recorded packet produces human-gate stop
 - **WHEN** `idefactory triage record <change> --packet-file <file> --json` succeeds
 - **THEN** the JSON output reports state `awaiting-human-approval` and a `triage-approval-required` blocked report with actor `human`
 - **AND** the first supported recovery option is `idefactory triage approve`
+
+#### Scenario: Board write policy comment-only suppresses state transitions
+- **WHEN** `triage.boardWritePolicy` is `comment-only` and `idefactory triage record` runs
+- **THEN** only a summary comment operation is planned and no work item state transition is sent
 
 #### Scenario: Board write policy read-only suppresses board writes
 - **WHEN** `triage.boardWritePolicy` is `read-only` and `idefactory triage record` runs

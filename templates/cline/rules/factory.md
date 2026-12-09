@@ -30,6 +30,8 @@ Read the report with `--json` before you act on it. Take the first option that i
 
 A person is needed only for these gates, which the authority table marks `human`:
 - `record-approval`: approve a publish, deploy, spend, or account action, or a human gate on a task. Command: `idefactory approve <id> --note "<why>" --change <change> --task <task> --action <action> --approver <id> --expiry <iso>`
+- `triage-approve`: approve or close a triaged defect before implementation. Command: `idefactory triage approve <change> --approver <id> --decision <fix|no-fix> --note "<why>"`
+- `triage-reject`: reject a triage packet and request reinvestigation.
 - `resume`: remove HALT. Command: `idefactory resume`
 - `raise-new-run-cap`: raise a configured run cap or ceiling. Command: `set run.maxNewRunsPerDay in .factory/config.json`
 - `new-run-spend`: open a new run session after max-tokens or max-cost. Command: `idefactory run --change <change> --new-run`

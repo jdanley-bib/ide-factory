@@ -378,5 +378,17 @@ export const FAILURE_CATALOG = Object.freeze({
   "lease-ownership-lost": {
     "retry": "only-after-change",
     "message": "Distinguish an active writer from invalid lease state and lost ownership; preserve the current lease and use only the existing safe recovery behavior."
+  },
+  "triage-packet-invalid": {
+    "retry": "only-after-change",
+    "message": "Correct the triage packet JSON so every required RCA, reproduction, introducing candidate confidence, recommendation, open question, and out-of-scope field is valid."
+  },
+  "triage-state-conflict": {
+    "retry": "only-after-change",
+    "message": "Current triage state does not permit the requested action; inspect triage status before retrying."
+  },
+  "triage-record-missing": {
+    "retry": "only-after-change",
+    "message": "No triage record exists for this change; start or claim triage first."
   }
 });

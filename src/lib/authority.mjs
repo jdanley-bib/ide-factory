@@ -17,6 +17,7 @@ export const RESERVED_GATES = Object.freeze([
   'fresh-context-role',
   'stronger-model-profile',
   'ask-reviewer-patch',
+  'triage-reject',
 ]);
 
 function gate(level, enforcement, why, extra = {}) {
@@ -25,6 +26,8 @@ function gate(level, enforcement, why, extra = {}) {
 
 export const AUTHORITY = Object.freeze({
   'record-approval': gate('human', 'identity', 'approve a publish, deploy, spend, or account action, or a human gate on a task', { principalUnderV2: true }),
+  'triage-approve': gate('human', 'identity', 'approve or close a triaged defect before implementation', { principalUnderV2: true }),
+  'triage-reject': gate('human', 'identity', 'reject a triage packet and request reinvestigation', { principalUnderV2: true }),
   resume: gate('human', 'none', 'remove HALT'),
   'raise-new-run-cap': gate('human', 'none', 'raise a configured run cap or ceiling'),
   'new-run-spend': gate('human', 'none', 'open a new run session after max-tokens or max-cost'),
@@ -67,6 +70,7 @@ export const AUTHORITY = Object.freeze({
   'run-again': gate('agent', 'none', 'run the factory again', { actor: 'tooling' }),
   'list-reds': gate('agent', 'none', 'list recorded reds', { actor: 'tooling' }),
   'show-pending': gate('agent', 'none', 'show pending cloud operations', { actor: 'tooling' }),
+  'triage-status': gate('agent', 'none', 'read triage session status', { actor: 'tooling' }),
   'reread-spec-and-packet': gate('agent', 'none', 're-read the spec and work-item packet', { reserved: true }),
   'shrink-item': gate('agent', 'none', 'propose splitting the work item', { reserved: true }),
   'fresh-context-role': gate('agent', 'none', 'spawn a fresh-context role', { reserved: true }),
@@ -91,6 +95,8 @@ export const EVENT_GATES = Object.freeze({
   'tasks.reconciled': 'apply-reconciliation',
   'red.invalidated': 'red-invalidate',
   'run.new-run': 'new-run',
+  'triage.approved': 'triage-approve',
+  'triage.rejected': 'triage-reject',
 });
 
 /** Every gate id an event type can record under. */

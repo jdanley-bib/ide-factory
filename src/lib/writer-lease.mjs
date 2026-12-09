@@ -28,6 +28,7 @@ const READ_ONLY = new Set([
   'autonomy report',
   'approvals pending',
   'watchdog scan',
+  'triage status',
   'insights',
   'reflect list',
   'reflect preview',
@@ -77,6 +78,11 @@ const MUTATING = new Set([
   'mcp record',
   'approvals pending notify',
   'watchdog ack',
+  'triage claim',
+  'triage start',
+  'triage record',
+  'triage approve',
+  'triage reject',
   'approve',
   'revoke',
   'reject',
@@ -199,6 +205,10 @@ export function cliCommandKey(cmd, rest = [], flags = {}) {
     const sub = String(rest[0] || '').trim();
     if (sub === 'scan' || sub === 'ack') return `watchdog ${sub}`;
     return 'watchdog';
+  }
+  if (head === 'triage') {
+    const sub = String(rest[0] || '').trim();
+    return sub ? `triage ${sub}` : 'triage';
   }
   if (head === 'work') {
     const sub = String(rest[0] || '').trim();

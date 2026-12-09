@@ -118,6 +118,9 @@ export const BOARD_STATE_DEFAULTS = {
   blocked: 'Blocked',
   inReview: 'In Review',
   readyForHumanReview: 'Ready for Human Review',
+  triage: 'Triage',
+  triageInProgress: 'Triage In Progress',
+  triageWaiting: 'Waiting on Human',
 };
 
 const BOARD_DEFAULTS = {
@@ -138,7 +141,52 @@ const BOARD_STATE_FLAGS = {
   'state-blocked': 'blocked',
   'state-in-review': 'inReview',
   'state-ready-for-human-review': 'readyForHumanReview',
+  'state-triage': 'triage',
+  'state-triage-in-progress': 'triageInProgress',
+  'state-triage-waiting': 'triageWaiting',
 };
+
+export const TRIAGE_BOARD_WRITE_POLICIES = [
+  'comment-and-transition',
+  'transition-only',
+  'comment-only',
+  'read-only',
+];
+
+const TRIAGE_TRIGGER_CONFLICT_KEYS = [
+  'triageInProgress',
+  'inProgress',
+  'inReview',
+  'readyForHumanReview',
+];
+
+export function readTriageConfig(project) {
+  const file = configPath(project);
+  if (!fs.existsSync(file)) return { boardWritePolicy: 'comment-and-transition' };
+  try {
+    const triage = JSON.parse(readText(file)).triage;
+    if (!triage || typeof triage !== 'object') return { boardWritePolicy: 'comment-and-transition' };
+    return {
+      boardWritePolicy: TRIAGE_BOARD_WRITE_POLICIES.includes(triage.boardWritePolicy)
+        ? triage.boardWritePolicy
+        : 'comment-and-transition',
+    };
+  } catch {
+    return { boardWritePolicy: 'comment-and-transition' };
+  }
+}
+
+export function triageConfigErrors(triage) {
+  if (triage === undefined) return [];
+  if (!triage || typeof triage !== 'object' || Array.isArray(triage)) {
+    return ['config.json triage must be an object'];
+  }
+  const errors = [];
+  if (triage.boardWritePolicy !== undefined && !TRIAGE_BOARD_WRITE_POLICIES.includes(triage.boardWritePolicy)) {
+    errors.push(`config.json triage.boardWritePolicy must be one of ${TRIAGE_BOARD_WRITE_POLICIES.join(', ')}`);
+  }
+  return errors;
+}
 
 /**
  * Board settings with defaults filled, or null when the board is not configured.
@@ -192,6 +240,11 @@ export function boardConfigErrors(board) {
   for (const [key, value] of Object.entries(states)) {
     if (key !== 'ready' && value === states.ready) {
       errors.push(`config.json board.states.ready must differ from board.states.${key}`);
+    }
+  }
+  for (const key of TRIAGE_TRIGGER_CONFLICT_KEYS) {
+    if (states[key] === states.triage) {
+      errors.push(`config.json board.states.triage must differ from board.states.${key}`);
     }
   }
   return errors;

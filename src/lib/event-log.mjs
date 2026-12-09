@@ -100,6 +100,8 @@ function sanitizeEvent(event) {
     'diffHash',
     'commandDigest',
     'repeatCount',
+    'triageState',
+    'packetDigest',
   ];
   const clean = {};
   for (const key of allowed) {

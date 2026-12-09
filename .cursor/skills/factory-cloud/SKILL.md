@@ -9,7 +9,7 @@ description: >
 
 # Factory cloud run
 
-A human moved the change's story to the ready state. That move is the human's request for this change only. The IDE session model does the work: in a cloud run, the cloud agent's own session is that model. `idefactory` does not run a model, does not contact Azure DevOps, and does not wait for board events.
+A human moved the change's story to the ready state. That move is the human's request for this change only. `factory-cloud` handles Ready **implement** work only; work items in a triage state (`board.states.triage`) belong to the `factory-triage` skill and must not enter the implement loop until triage is approved. The IDE session model does the work: in a cloud run, the cloud agent's own session is that model. `idefactory` does not run a model, does not contact Azure DevOps, and does not wait for board events.
 
 <!-- idefactory:owned -->
 

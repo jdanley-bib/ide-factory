@@ -62,8 +62,48 @@ See `proposal.md` for motivation and scope. In the current architecture:
 - Extend `AGENT_TRANSITIONS` in `src/lib/board.mjs` with `'triage-in-progress': 'triageInProgress'` and `'triage-waiting': 'triageWaiting'`. Keep `triage`, `ready`, `new`, and `done` forbidden in `board transition` so agents cannot self-retrigger either triage or implement.
 - Reuse `readWorkItemSnapshot`, `commitBoardWork`, and `Test /rev` revision guards from `src/lib/board.mjs` for `idefactory triage claim` and `triage record`.
 - Add optional `triage` config block in `.factory/config.json`:
-  - `triage.boardWritePolicy`: `'comment-and-transition' | 'transition-only' | 'read-only'` (default `'comment-and-transition'` when `board` is configured; ignored/no-op when `board` is unconfigured).
+  - `triage.boardWritePolicy`: `'comment-and-transition' | 'transition-only' | 'comment-only' | 'read-only'` (default `'comment-and-transition'` when `board` is configured; ignored/no-op when `board` is unconfigured):
+    - `comment-and-transition`: updates triage board state (`triageInProgress`, `triageWaiting`), writes derived `Custom.OpenSpecChange` when blank on claim, and posts concise summary/stop comments.
+    - `transition-only`: updates triage board state and writes derived `Custom.OpenSpecChange` when blank, without posting comments.
+    - `comment-only`: posts concise summary/stop comments without changing work item state or fields.
+    - `read-only`: plans or sends no board writes at all.
   - `triage.autoAdvancePolicy`: reserved for a future change (ignored/disabled in v1; human gate is always enforced).
+- **Change naming on `idefactory triage claim`**: If `<change>` is omitted or `Custom.OpenSpecChange` is blank on the work item, `triage claim` deterministically derives `triage-wi-<id>` (and sets `Custom.OpenSpecChange` in the revision-guarded claim plan under `comment-and-transition` or `transition-only`). When both an explicit `<change>` and a non-empty `Custom.OpenSpecChange` are present, they MUST match.
+
+## Workflow Diagram
+
+```mermaid
+flowchart TD
+    subgraph Triggers["Triggers (Distinct from Ready)"]
+        CT["Cloud: ADO work item enters<br/>board.states.triage<br/>(e.g. Gathering Requirements / Triage)"]
+        LT["Local: Human runs<br/>/factory-triage"]
+    end
+
+    CT --> COORD["factory-coordinator<br/>routes to factory-triage"]
+    LT --> COORD
+
+    COORD --> CLAIM["idefactory triage claim (cloud)<br/>or idefactory triage start (local)<br/>• Validates tag, state, /rev guard<br/>• Derives triage-wi-&lt;id&gt; if blank<br/>• Moves board -> Triage In Progress*"]
+
+    CLAIM --> INV["factory-triage (Read-Only Investigation)<br/>Session model + roles as needed:<br/>• lead / architect: scope &amp; blast radius<br/>• engineer: code trace, git history, repro<br/>• NO product code edits, NO .factory/work/,<br/>  NO PRs, NO reflect submit"]
+
+    INV --> DRAFT["Optional Draft OpenSpec<br/>• proposal.md / design.md (marked draft)<br/>• No executable tasks.md yet"]
+    DRAFT --> REC["idefactory triage record --packet-file<br/>• Validates fixed JSON schema<br/>• Writes triage-packet.json &amp; .md<br/>• State -> awaiting-human-approval<br/>• Moves board -> Waiting on Human*"]
+
+    REC --> GATE{{"HUMAN GATE<br/>triage-approval-required<br/>(actor: human)<br/>Blocks board claim, sync-tasks, run"}}
+
+    GATE -- "idefactory triage reject<br/>(--approver human)" --> REINV["State -> needs-reinvestigation<br/>(logged in decisions.md)"]
+    REINV -. "Next triage claim<br/>decides: resume" .-> CLAIM
+
+    GATE -- "idefactory triage approve<br/>--decision no-fix" --> NOFIX["State -> closed-no-fix<br/>(logged in decisions.md)<br/>Implement permanently blocked"]
+
+    GATE -- "idefactory triage approve<br/>--decision fix" --> APPR["State -> approved-for-implement<br/>(logged in decisions.md)<br/>Resolves open human stop"]
+
+    APPR --> STAFF["Human finalizes OpenSpec<br/>(proposal/design/specs/tasks.md)<br/>&amp; moves story -> Ready for Factory"]
+
+    STAFF --> IMPL["Existing Implement Pipeline<br/>factory-cloud / factory-run:<br/>board claim (Ready) -> sync-tasks -> run<br/>-> engineer -> verify -> independent reviewer<br/>-> complete -> pr open"]
+```
+
+*\*Board writes respect `triage.boardWritePolicy` (`comment-and-transition`, `transition-only`, `comment-only`, or `read-only`).*
 - **Rationale**: Keeps `Ready` as the unambiguous implement signal while allowing teams with existing Azure DevOps columns (e.g., `Gathering Requirements`) to bind triage triggers via `idefactory board configure --state-triage "..."`.
 
 ### 4. Authority, blocked states, writer lease, and event log integration

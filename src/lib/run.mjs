@@ -1,5 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import {
+  assertTriageAllowsImplement,
+  triageApprove,
+  triageClaim,
+  triageRecord,
+  triageReject,
+  triageStart,
+  triageStatus,
+} from './triage.mjs';
 import { getAttempt, rejectionOutcomeOf, startAttempt, transitionAttempt } from './attempt.mjs';
 import { SELF_RECOVERY_LADDER } from './blocked-states.mjs';
 import { recordRecoveryRung } from './run-session.mjs';
@@ -448,6 +457,14 @@ async function dispatchCommand(cmd, ctx) {
           : `Applied reconciliation ${result.record.id} for ${result.record.change}.`);
         return 0;
       }
+      if (change) {
+        const triageCheck = assertTriageAllowsImplement(project, change);
+        if (!triageCheck.allowed) {
+          throw triageCheck.code === 'triage-approval-required'
+            ? new BlockedError(triageCheck.message, triageCheck.code, { change })
+            : new ClassifiedError(triageCheck.code, triageCheck.message, { context: { change } });
+        }
+      }
       const result = syncTasks(project, change, env);
       if (parsed.flags.json) {
         out(JSON.stringify({
@@ -503,6 +520,15 @@ async function dispatchCommand(cmd, ctx) {
     case 'run': {
       if (parsed.flags['accept-baseline'] && !stringFlag(parsed.flags, 'reason')) {
         throw new ClassifiedError('invalid-usage', 'run --accept-baseline needs --reason "<text>" to record why the baseline is accepted');
+      }
+      const runChange = parsed.flags.change || parsed.rest[0];
+      if (runChange) {
+        const triageCheck = assertTriageAllowsImplement(project, runChange);
+        if (!triageCheck.allowed) {
+          throw triageCheck.code === 'triage-approval-required'
+            ? new BlockedError(triageCheck.message, triageCheck.code, { change: runChange })
+            : new ClassifiedError(triageCheck.code, triageCheck.message, { context: { change: runChange } });
+        }
       }
       const result = runFactory(project, env, {
         change: parsed.flags.change || parsed.rest[0],
@@ -564,6 +590,8 @@ async function dispatchCommand(cmd, ctx) {
       return handleCi(project, parsed, out);
     case 'board':
       return handleBoard(project, parsed, env, out);
+    case 'triage':
+      return handleTriage(project, parsed, env, cwd, out);
     case 'mcp':
       return handleMcp(project, parsed, out, setFailure);
     case 'forge': {
@@ -976,6 +1004,138 @@ function handleBoard(project, parsed, env, out) {
     return 0;
   }
   throw new ClassifiedError('invalid-usage', BOARD_USAGE);
+}
+
+const TRIAGE_USAGE = [
+  'Usage: idefactory triage claim [<change>] --work-item <id> [--snapshot <file>] [--revision N] [--run-url <url>] [--json]',
+  '       idefactory triage start <change> [--work-item <id>] [--triaged-by <id>] [--json]',
+  '       idefactory triage record <change> --packet-file <file> [--triaged-by <id>] [--json]',
+  '       idefactory triage status [<change>] [--json]',
+  '       idefactory triage approve <change> --approver <id> --decision <fix|no-fix> --note "<why>" [--scope <option-id>] [--principal-provider <id> --principal-subject <id>] [--json]',
+  '       idefactory triage reject <change> --approver <id> --note "<why>" [--principal-provider <id> --principal-subject <id>] [--json]',
+].join('\n');
+
+function handleTriage(project, parsed, env, cwd, out) {
+  const sub = parsed.rest[0];
+  const change = parsed.rest[1];
+  const text = (value) => (typeof value === 'string' ? value : '');
+
+  if (sub === 'claim') {
+    const result = triageClaim(project, change, {
+      workItem: parsed.flags['work-item'],
+      revision: parsed.flags.revision,
+      runUrl: text(parsed.flags['run-url']),
+      snapshot: text(parsed.flags.snapshot) ? path.resolve(cwd, text(parsed.flags.snapshot)) : '',
+    }, env);
+    if (parsed.flags.json) {
+      out(JSON.stringify(result, null, 2));
+      return 0;
+    }
+    out(`Decision: ${result.decision}`);
+    out(`Change: ${result.change}`);
+    out(`Reason: ${result.reason}`);
+    out(`Next: ${result.next || '(stop; do not run triage)'}`);
+    if (result.plan) {
+      out('Apply this plan and acknowledge it before the next step:');
+      out(formatPlan(result.plan));
+    }
+    return 0;
+  }
+
+  if (sub === 'start') {
+    const record = triageStart(project, change, {
+      workItem: parsed.flags['work-item'],
+      triagedBy: text(parsed.flags['triaged-by']) || undefined,
+    });
+    if (parsed.flags.json) {
+      out(JSON.stringify(record, null, 2));
+      return 0;
+    }
+    out(`Triage started for ${record.change} (state: ${record.state}).`);
+    return 0;
+  }
+
+  if (sub === 'record') {
+    const rawFile = text(parsed.flags['packet-file']);
+    const result = triageRecord(project, change, {
+      packetFile: rawFile ? path.resolve(cwd, rawFile) : '',
+      triagedBy: text(parsed.flags['triaged-by']) || undefined,
+    }, env);
+    if (parsed.flags.json) {
+      out(JSON.stringify({
+        change: result.record.change,
+        state: result.record.state,
+        packetDigest: result.record.packetDigest,
+        packetPath: result.packetPath,
+        markdownPath: result.markdownPath,
+        blocked: result.blocked,
+        plan: result.plan,
+      }, null, 2));
+      return 0;
+    }
+    out(`Recorded triage packet for ${result.record.change} (state: ${result.record.state}).`);
+    out(nextLine(result.blocked));
+    if (result.plan) {
+      out('Apply this plan and acknowledge it:');
+      out(formatPlan(result.plan));
+    }
+    return 0;
+  }
+
+  if (sub === 'status') {
+    const doc = triageStatus(project, change);
+    if (parsed.flags.json) {
+      out(JSON.stringify(doc, null, 2));
+      return 0;
+    }
+    if (change) {
+      out(`${doc.change}: ${doc.state} (packetRecorded: ${doc.packetRecorded})`);
+      return 0;
+    }
+    if (doc.count === 0) {
+      out('(no triage records)');
+      return 0;
+    }
+    for (const item of doc.items) {
+      out(`${item.change}: ${item.state} (packetRecorded: ${item.packetRecorded})`);
+    }
+    return 0;
+  }
+
+  if (sub === 'approve') {
+    const result = triageApprove(project, change, {
+      approver: text(parsed.flags.approver),
+      decision: text(parsed.flags.decision),
+      note: text(parsed.flags.note),
+      scope: text(parsed.flags.scope) || undefined,
+      principalProvider: text(parsed.flags['principal-provider']) || undefined,
+      principalSubject: text(parsed.flags['principal-subject']) || undefined,
+    });
+    if (parsed.flags.json) {
+      out(JSON.stringify(result, null, 2));
+      return 0;
+    }
+    out(`Triage ${result.record.change}: ${result.record.state}.`);
+    out(`Next: ${result.next}`);
+    return 0;
+  }
+
+  if (sub === 'reject') {
+    const result = triageReject(project, change, {
+      approver: text(parsed.flags.approver),
+      note: text(parsed.flags.note),
+      principalProvider: text(parsed.flags['principal-provider']) || undefined,
+      principalSubject: text(parsed.flags['principal-subject']) || undefined,
+    });
+    if (parsed.flags.json) {
+      out(JSON.stringify(result, null, 2));
+      return 0;
+    }
+    out(`Triage ${result.record.change}: ${result.record.state}.`);
+    return 0;
+  }
+
+  throw new ClassifiedError('invalid-usage', TRIAGE_USAGE);
 }
 
 const MCP_USAGE = [

@@ -30,7 +30,7 @@ import { writeScopedApproval } from './risk-gates.mjs';
 import { resolveGitBinding } from './verification-evidence.mjs';
 import { LOCKOUT_CREATE_USAGE, LOCKOUT_RESOLVE_USAGE } from './usage-lines.mjs';
 import { describeHold, isHeld, listWorkItems, workCounts } from './work.mjs';
-import { boardConfigErrors, forgeConfigErrors } from './integration-config.mjs';
+import { boardConfigErrors, forgeConfigErrors, triageConfigErrors } from './integration-config.mjs';
 import { configuredAuthority } from './authority.mjs';
 import { effectiveShare } from './reflection-consent.mjs';
 import { readSelection, toolFor } from './tools.mjs';
@@ -102,6 +102,7 @@ export function doctor(project, env = process.env) {
       if (config.ideation !== false) errors.push('config.json ideation must be false');
       for (const item of forgeConfigErrors(config.forge)) errors.push(item);
       for (const item of boardConfigErrors(config.board)) errors.push(item);
+      for (const item of triageConfigErrors(config.triage)) errors.push(item);
       for (const item of notifyConfigErrors(config.notify)) errors.push(item);
       if (config.run?.maxNewRuns !== undefined) {
         warnings.push('run.maxNewRuns is deprecated; use run.maxNewRunsPerDay instead.');
