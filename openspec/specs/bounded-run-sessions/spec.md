@@ -165,7 +165,7 @@ The run command SHALL enforce a token ceiling or a cost ceiling only when that c
 - **AND** the missing metrics do not stop the run
 
 ### Requirement: Explicit stop reason
-Every run result SHALL persist and print exactly one stop reason. The reason SHALL be one of `all-done`, `blocked`, `rejected`, `lockout`, `needs-complete`, `needs-agent`, `human-gate`, `max-tasks`, `max-agent-steps`, `paused`, `max-failures`, `unchanged-state`, `invalid-budget`, `invalid-session`, `host-usage-unavailable`, `max-tokens`, `max-cost`, `vacuous-red`, `infrastructure-failure`, `baseline`, or `retry-cap`.
+Every run result SHALL persist and print exactly one stop reason. The reason SHALL be one of `all-done`, `blocked`, `rejected`, `lockout`, `needs-complete`, `needs-agent`, `human-gate`, `max-tasks`, `max-agent-steps`, `paused`, `max-failures`, `unchanged-state`, `loop-detected`, `invalid-budget`, `invalid-session`, `host-usage-unavailable`, `max-tokens`, `max-cost`, `vacuous-red`, `infrastructure-failure`, `baseline`, or `retry-cap`.
 
 #### Scenario: Wall-clock stop is named
 - **WHEN** a run stops because the wall-clock budget is exhausted
@@ -176,6 +176,11 @@ Every run result SHALL persist and print exactly one stop reason. The reason SHA
 - **WHEN** a run stops because a red run exited zero
 - **THEN** the command output contains `vacuous-red`
 - **AND** the session file stores `vacuous-red`
+
+#### Scenario: Loop detected is named
+- **WHEN** a run stops because the same step fingerprint repeated at the threshold
+- **THEN** the command output contains `loop-detected`
+- **AND** the session file stores `loop-detected`
 
 ### Requirement: Run exit codes
 An emitted agent-step or complete request SHALL use the needs-agent exit code. A budget stop, `paused`, `unchanged-state`, `vacuous-red`, `infrastructure-failure`, `baseline`, or `retry-cap` SHALL use the success exit code and SHALL NOT print an orchestration request. An invalid budget, corrupt session, clock regression, missing required host metric, or HALT SHALL use the error exit code and SHALL NOT print an orchestration request.
@@ -336,3 +341,10 @@ When `.factory/config.json` sets `run.maxNewRuns` and omits `run.maxNewRunsPerDa
 #### Scenario: New key takes precedence
 - **WHEN** `.factory/config.json` sets both `run.maxNewRuns` and `run.maxNewRunsPerDay`
 - **THEN** the effective daily new-run cap is `run.maxNewRunsPerDay`
+
+### Requirement: Step fingerprint history
+The run session SHALL persist recent step fingerprints per work item in schema version 1 so loop detection survives process re-entry. Sessions created before fingerprint tracking existed SHALL remain valid.
+
+#### Scenario: Fingerprints survive process re-entry
+- **WHEN** two processes each record the same failing fingerprint for a work item
+- **THEN** a third process sees both prior fingerprints on the session before evaluating the next step
