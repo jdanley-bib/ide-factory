@@ -6,7 +6,7 @@ import { listAllMethods } from './red-method.mjs';
 import { runsDir } from './run-session.mjs';
 import { listWorkItems } from './work.mjs';
 
-const WORK_STATUSES = ['todo', 'in_progress', 'done', 'blocked'];
+const WORK_STATUSES = ['todo', 'in_progress', 'done', 'blocked', 'parked'];
 
 /**
  * Read-only status document. Callers must not persist this object.
@@ -15,8 +15,18 @@ const WORK_STATUSES = ['todo', 'in_progress', 'done', 'blocked'];
  */
 export function buildStatusDocument(project) {
   const workCounts = emptyCounts();
+  const parkedItems = [];
   for (const item of listWorkItems(project)) {
     if (workCounts[item.status] !== undefined) workCounts[item.status] += 1;
+    if (item.status === 'parked') {
+      parkedItems.push({
+        change: item.change,
+        task: item.id,
+        reasonCode: item.parked?.reasonCode || 'human-decision',
+        unparkConditionKind: item.parked?.unparkCondition?.kind || 'human-decision',
+        parkedAt: item.parked?.parkedAt || null,
+      });
+    }
   }
 
   const attemptCounts = {};
@@ -66,6 +76,7 @@ export function buildStatusDocument(project) {
     halt: fs.existsSync(path.join(project, 'HALT')),
     activeChange: active?.change || null,
     workCounts,
+    parkedItems,
     redExceptions: listAllExceptions(project),
     redMethods: listAllMethods(project),
     metrics: {

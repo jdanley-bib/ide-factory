@@ -55,14 +55,20 @@ In `src/lib/orchestrate.mjs`:
   1. Persist `status: 'parked'` and `parked` metadata on the work item.
   2. Record the blocked-state report under `.factory/blocked/<change>--<task>.json` with the park metadata and emit `work-item.parked`.
   3. Re-check for another ready, unparked item. If one exists, continue the loop in the same session.
-  4. If no ready, unparked item remains, stop once with stop reason `blocked` and render the parked-first summary.
+  4. If no ready, unparked item remains, stop once and render the parked-first summary. Preserve `stopReason: 'human-gate'` when a single pending item stops on a human gate (while still emitting the parked-first summary); use `stopReason: 'blocked'` when all remaining items are parked across mixed or multiple blockers.
 
-### 3. Run report ordering and read-model safety
+### 3. Guarded manual unpark command
+Add `idefactory work unpark <taskId> --reason "<decision>" [--change <name>] [--path dir]` as a mutating command under the writer lease:
+- Only unparks items whose status is `parked` with `unparkCondition.kind === 'human-decision'`.
+- Refuses to bypass an active `approval` condition, an active reviewer lockout, or an unsatisfied `dependency-change` condition (live-state evaluation auto-unparks those when their underlying condition clears).
+- Clears `item.parked`, transitions the item back to `todo`, records the decision reason, resolves the open `.factory/blocked/` record, and appends `work-item.unparked`.
+
+### 4. Run report ordering and read-model safety
 - When `idefactory run` produces a stop summary (text or JSON), parked items are listed first: each entry shows task id, reason code, question, and unpark condition.
 - In `src/lib/read-model.mjs`, `WORK_STATUSES` adds `'parked'`, and `buildStatusDocument()` adds `parkedItems` containing only `{ change, task, reasonCode, unparkConditionKind, parkedAt }`. Free-text `question` is omitted from `status --json` so secrets cannot leak into the read model.
 
 ## Risks / Trade-offs
 
 - **Backward compatibility of `workCounts`**: Existing callers expecting `{ todo, in_progress, done, blocked }` will now also see `parked: 0`. Additive key in JSON is backward-compatible; tests asserting exact `deepEqual` on `workCounts` will need updating.
-- **Park vs. immediate stop on single-item changes**: When a change has only one item and it hits `human-gate`, parking it and then finding no other ready items will stop once with the parked-first summary. We should confirm with Jason whether single-item `human-gate` stops should preserve `stopReason: 'human-gate'` or standardize on `stopReason: 'blocked'` with `parkedItems`.
+- **Single-item `human-gate` preservation**: Preserving `stopReason: 'human-gate'` for a single pending item stopping on a human gate maintains compatibility with existing single-item `human-gate` callers and tests while still emitting the parked-first summary.
 - **Dependent items**: If item B depends on parked item A, `isReady()` already treats B as not ready (since A is not `done`). B remains `todo` (waiting) rather than being marked `parked`, so only the root blocker A is listed as parked.

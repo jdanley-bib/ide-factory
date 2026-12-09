@@ -5,8 +5,9 @@ import { SELF_RECOVERY_LADDER } from './blocked-states.mjs';
 import { recordRecoveryRung } from './run-session.mjs';
 import { REPOINT_USAGE, applyRepoint, repointPreview } from './attempt-repoint.mjs';
 import { completeWorkItem } from './complete.mjs';
-import { approve, createLockout, doctor, orphanAttemptLines, reject, resolveLockout, revokeApproval, status } from './govern.mjs';
+import { approve, createLockout, doctor, hasActiveLockout, orphanAttemptLines, reject, resolveLockout, revokeApproval, status } from './govern.mjs';
 import { BLOCKED_TABLE, blockedReportForError, buildBlockedReport, codeForError, nextLine, recordStop, resolveSetupStop } from './blocked-states.mjs';
+import { getWorkItem, isParked, unparkWorkItem } from './work.mjs';
 import { buildAutonomyReport, renderAutonomyText } from './autonomy.mjs';
 import { insightsReport, renderInsightsText } from './insights.mjs';
 import { pendingApprovals, renderApprovalsText } from './approvals-pending.mjs';
@@ -246,6 +247,18 @@ function blockedScope(commandKey, parsed) {
     scope.change = (typeof parsed.flags.change === 'string' && parsed.flags.change) || parsed.rest[0];
   }
   return scope;
+}
+
+function resolveChangeArg(project, flagChange) {
+  if (typeof flagChange === 'string' && flagChange.trim()) return flagChange.trim();
+  const activeFile = path.join(project, '.factory', 'active-change.json');
+  if (!fs.existsSync(activeFile)) return null;
+  try {
+    const data = JSON.parse(fs.readFileSync(activeFile, 'utf8'));
+    return typeof data?.change === 'string' && data.change.trim() ? data.change.trim() : null;
+  } catch {
+    return null;
+  }
 }
 
 async function dispatchCommand(cmd, ctx) {
@@ -511,6 +524,7 @@ async function dispatchCommand(cmd, ctx) {
           exitCode: result.code,
           request: result.request ?? null,
           blocked: result.blocked ?? null,
+          ...(result.parkedItems ? { parkedItems: result.parkedItems } : {}),
           text: result.text,
         }, null, 2));
         return result.code;
@@ -591,6 +605,46 @@ async function dispatchCommand(cmd, ctx) {
     case 'reject': {
       const file = reject(project, parsed.rest[0], parsed.flags.note || '');
       out(`Recorded rejection ${file}`);
+      return 0;
+    }
+    case 'work': {
+      const sub = parsed.rest[0];
+      if (sub !== 'unpark') {
+        throw new ClassifiedError('invalid-usage', 'Usage: idefactory work unpark <taskId> --reason "<decision>" [--change <name>] [--path dir]');
+      }
+      const taskId = parsed.rest[1];
+      const reason = typeof parsed.flags.reason === 'string' ? parsed.flags.reason.trim() : '';
+      if (!taskId || !reason) {
+        throw new ClassifiedError('invalid-usage', 'Usage: idefactory work unpark <taskId> --reason "<decision>" [--change <name>] [--path dir]');
+      }
+      const change = resolveChangeArg(project, parsed.flags.change);
+      if (!change) {
+        throw new ClassifiedError('invalid-usage', 'No active change found; pass --change <name>');
+      }
+      const item = getWorkItem(project, change, taskId);
+      if (!item) {
+        throw new ClassifiedError('work-item-not-found', `Work item not found: ${change}/${taskId}`);
+      }
+      if (!isParked(item)) {
+        throw new ClassifiedError('invalid-usage', `Work item ${change}/${taskId} is not parked.`);
+      }
+      const condKind = item.parked?.unparkCondition?.kind || 'human-decision';
+      if (condKind === 'approval') {
+        throw new BlockedError('approval-missing', `Cannot manually unpark ${change}/${taskId}: waiting on an approval. Record an approval with idefactory approve instead.`);
+      }
+      if (condKind === 'dependency-change') {
+        throw new BlockedError('no-ready-work', `Cannot manually unpark ${change}/${taskId}: waiting on an unsatisfied dependency. Complete the dependency instead.`);
+      }
+      if (hasActiveLockout(project)) {
+        throw new BlockedError('reviewer-lockout', `Cannot manually unpark ${change}/${taskId}: an active reviewer lockout must be resolved first.`);
+      }
+      const updated = unparkWorkItem(project, change, taskId, { reason, resolvedBy: 'human-decision' });
+      appendControlEvent(project, { type: 'work-item.unparked', change, task: taskId, resolvedBy: 'human-decision' });
+      if (parsed.flags.json) {
+        out(JSON.stringify({ ok: true, change, task: taskId, status: updated.status, resolvedBy: 'human-decision' }, null, 2));
+      } else {
+        out(`Unparked ${change}/${taskId}: ${reason}`);
+      }
       return 0;
     }
     case 'lockout': {

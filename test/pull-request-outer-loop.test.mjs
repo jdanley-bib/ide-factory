@@ -489,7 +489,7 @@ test('pr capture stores one forge comment id and does not authorize accept or co
     ]);
     assert.equal(run.code, 0, run.err || run.out);
     assert.match(run.out, /Run stopped \(human-gate\)/);
-    assert.equal(getWorkItem(dir, change, taskId).status, 'in_progress');
+    assert.equal(getWorkItem(dir, change, taskId).status, 'parked');
 
     const attemptFile = path.join(dir, '.factory', 'attempts', `${attemptId}.json`);
     const awaiting = JSON.parse(fs.readFileSync(attemptFile, 'utf8'));

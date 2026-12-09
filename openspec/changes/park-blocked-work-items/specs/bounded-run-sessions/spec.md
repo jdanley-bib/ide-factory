@@ -33,9 +33,25 @@ At the start of a run (before selecting the next work item), `idefactory run` SH
 - **THEN** the next `idefactory run` unparks item A
 
 ### Requirement: All-parked run stop summary
-When every remaining non-done work item in the change is `parked` (or no ready, unparked work item remains while parked items exist), `idefactory run` SHALL stop once with stop reason `blocked`, emit no orchestration request, and print a summary that lists parked items first, naming each parked item's id, park reason, question, and unpark condition.
+When no ready, unparked work item remains while parked items exist, `idefactory run` SHALL stop once, emit no request, and print a summary listing parked items first (id, reason, question, unpark condition). A single pending item stopping on a human gate SHALL preserve stop reason `human-gate`; mixed or multiple parked blockers SHALL use stop reason `blocked`.
 
 #### Scenario: Every remaining item is parked
 - **WHEN** item A and item B are both `parked` and no other ready items remain
 - **THEN** `idefactory run` stops once with stop reason `blocked` and emits no orchestration request
 - **AND** the run report lists item A and item B first with each item's question and unpark condition
+
+#### Scenario: Single pending item stops on a human gate
+- **WHEN** only one pending item remains in the change and it stops on a human gate
+- **THEN** `idefactory run` stops with stop reason `human-gate`
+- **AND** the run report includes the parked-first summary for that item
+
+### Requirement: Guarded manual unpark for human decisions
+`idefactory work unpark <taskId> --reason "<decision>"` SHALL run under the writer lease and SHALL unpark a `parked` work item whose unpark condition is `human-decision`, recording the decision, clearing park metadata, resolving the open blocked record, and appending `work-item.unparked`. It SHALL refuse to unpark an item whose unpark condition is `approval` or `dependency-change`, or whose work item has an active reviewer lockout.
+
+#### Scenario: Manual unpark succeeds for ad-hoc human decision
+- **WHEN** item A is `parked` with unpark condition `human-decision` and no active lockout, and `idefactory work unpark A --reason "Use option B"` runs
+- **THEN** item A transitions to `todo`, its park metadata is cleared, and `work-item.unparked` is recorded
+
+#### Scenario: Manual unpark refuses to bypass approval, lockout, or dependency
+- **WHEN** item A is `parked` with unpark condition `approval` (or `dependency-change`, or has an active lockout) and `idefactory work unpark A --reason "override"` runs
+- **THEN** the command exits non-zero and leaves item A `parked`

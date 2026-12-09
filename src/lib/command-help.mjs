@@ -239,6 +239,23 @@ export const COMMANDS = [
     examples: ['idefactory status', 'idefactory status --json'],
   }),
   group(['approvals'], 'List what is waiting on a person.', 'idefactory approvals pending [--notify] [--json] [--path dir]'),
+  group(['work'], 'Manage parked work items in .factory/work/.', 'idefactory work <unpark> ...'),
+  leaf(
+    ['work', 'unpark'],
+    'Unpark a work item parked on an ad-hoc human decision. Refuses to bypass active approvals, lockouts, or unsatisfied dependencies.',
+    'idefactory work unpark <taskId> --reason "<decision>" [--change <name>] [--json] [--path dir]',
+    {
+      effects: WRITES,
+      args: [{ name: 'taskId', required: true, description: 'Work item id to unpark.' }],
+      flags: [
+        { name: 'reason', value: '"decision"', required: true, description: 'Recorded human decision that unparks the item.' },
+        { name: 'change', value: '<name>', required: false, description: 'OpenSpec change name (defaults to active change).' },
+        JSON_FLAG('Print one JSON object confirming the unpark.'),
+        PATH_FLAG,
+      ],
+      examples: ['idefactory work unpark 1.2 --reason "Use option B" --change demo'],
+    },
+  ),
   group(['watchdog'], 'Scan for stalled run sessions and record actions taken.', 'idefactory watchdog <scan|ack> ...'),
   leaf(
     ['watchdog', 'scan'],
