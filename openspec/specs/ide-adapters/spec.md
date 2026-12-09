@@ -6,21 +6,21 @@ Installs the same factory skills, slash commands, and rules for Cursor, GitHub C
 ## Requirements
 
 ### Requirement: Shared command set
-The system SHALL install the status, intake, triage, plan, build, run, full, review, setup, and product-draft commands for each selected tool: slash commands for Grok Build and Claude Code, workflow files for Cline, and skills of the same names for GitHub Copilot.
+The system SHALL install the status, intake, triage, plan, build, run, full, review, setup, product-draft, and scrap commands for each selected tool: slash commands for Grok Build and Claude Code, workflow files for Cline, and skills of the same names for GitHub Copilot.
 
 #### Scenario: Command files
 - **WHEN** init finishes with `--tools grok-build,claude`
-- **THEN** each selected tool has adapter files for status, intake, triage, plan, build, run, full, review, setup, and product-draft
+- **THEN** each selected tool has adapter files for status, intake, triage, plan, build, run, full, review, setup, product-draft, and scrap
 - **AND** each command directs the IDE to its corresponding factory skill
 
 #### Scenario: Cline workflow files
 - **WHEN** init finishes with `--tools cline`
-- **THEN** `.cline/workflows/` contains `factory-status.md`, `factory-intake.md`, `factory-triage.md`, `factory-plan.md`, `factory-build.md`, `factory-run.md`, `factory-full.md`, `factory-review.md`, `factory-setup.md`, and `factory-product-draft.md`
+- **THEN** `.cline/workflows/` contains `factory-status.md`, `factory-intake.md`, `factory-triage.md`, `factory-plan.md`, `factory-build.md`, `factory-run.md`, `factory-full.md`, `factory-review.md`, `factory-setup.md`, `factory-product-draft.md`, and `factory-scrap.md`
 - **AND** each workflow directs Cline to the same factory skill as the matching Grok Build command
 
 #### Scenario: Copilot has skills for every command name
 - **WHEN** init finishes with `--tools copilot`
-- **THEN** `.agents/skills` contains a skill named for each command including `factory-intake` and `factory-triage`
+- **THEN** `.agents/skills` contains a skill named for each command including `factory-intake`, `factory-triage`, and `factory-scrap`
 
 ### Requirement: No model launcher
 Installed factory skills SHALL tell the IDE session to do the work. Installed factory skills and commands SHALL NOT direct the CLI to launch a model process.
@@ -64,7 +64,7 @@ When `cline` is selected, the system SHALL install the same factory skill direct
 
 #### Scenario: Skill directories
 - **WHEN** init finishes with `--tools cline`
-- **THEN** `.cline/skills/` contains `factory-coordinator`, `factory-openspec`, `factory-intake`, `factory-triage`, `factory-build`, `factory-run`, `factory-full`, `factory-governance`, `factory-tdd`, `factory-verify`, `factory-debug`, `factory-setup`, `factory-status`, `factory-plan`, `factory-review`, and `factory-product-draft`
+- **THEN** `.cline/skills/` contains `factory-coordinator`, `factory-openspec`, `factory-intake`, `factory-triage`, `factory-build`, `factory-run`, `factory-full`, `factory-governance`, `factory-tdd`, `factory-verify`, `factory-debug`, `factory-setup`, `factory-status`, `factory-plan`, `factory-review`, `factory-product-draft`, and `factory-scrap`
 - **AND** each of those directories contains `SKILL.md`
 
 ### Requirement: Cline narrow activation
@@ -459,3 +459,11 @@ Init and upgrade SHALL install `factory-triage` beside the other factory skills.
 #### Scenario: Cloud skill separates Ready implement from triage
 - **WHEN** the installed `factory-cloud` skill is read
 - **THEN** it states that `factory-cloud` handles Ready implement work only and directs triage-state work items to `factory-triage`
+
+### Requirement: Scrap skill previews before human confirmation
+The installed `factory-scrap` skill SHALL instruct the IDE session to run `idefactory scrap <change> --dry-run --json` first, present the complete removal inventory and any local branch or external tracker/PR warnings to the human, and SHALL NOT run mutating `idefactory scrap --confirm` until the human explicitly confirms the change name, identity, and reason.
+
+#### Scenario: Unconfirmed scrap stops after dry-run
+- **WHEN** the `factory-scrap` skill is read
+- **THEN** it directs the agent to run `--dry-run` first and wait for explicit human confirmation before passing `--confirm`
+- **AND** it states that agents must never scrap a change autonomously
