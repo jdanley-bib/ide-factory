@@ -348,3 +348,10 @@ The run session SHALL persist recent step fingerprints per work item in schema v
 #### Scenario: Fingerprints survive process re-entry
 - **WHEN** two processes each record the same failing fingerprint for a work item
 - **THEN** a third process sees both prior fingerprints on the session before evaluating the next step
+
+### Requirement: Watchdog acknowledgement clears stall status
+When a `watchdog.acked` event is recorded for a run session at or after its latest activity timestamp, `idefactory watchdog scan` SHALL treat that stall as acknowledged and SHALL NOT list the session again unless new activity is followed by another stall exceeding the threshold.
+
+#### Scenario: Acknowledged stall does not repeat
+- **WHEN** a stalled session is acknowledged with `idefactory watchdog ack`
+- **THEN** `idefactory watchdog scan` omits that session while no new stall has occurred
