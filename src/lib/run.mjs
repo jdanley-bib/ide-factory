@@ -8,6 +8,7 @@ import { BLOCKED_TABLE, blockedReportForError, buildBlockedReport, codeForError,
 import { buildAutonomyReport, renderAutonomyText } from './autonomy.mjs';
 import { insightsReport, renderInsightsText } from './insights.mjs';
 import { pendingApprovals, renderApprovalsText } from './approvals-pending.mjs';
+import { ackWatchdog, renderWatchdogText, scanWatchdog } from './watchdog.mjs';
 import { notifyReminders } from './notify.mjs';
 import { authorizeRequest, renderAuthorizeText } from './authorize.mjs';
 import { handleReflect } from './reflect-command.mjs';
@@ -368,6 +369,26 @@ async function dispatchCommand(cmd, ctx) {
       if (parsed.flags.notify) report.notifications = notifyReminders(project, report.expiring, { env });
       out(parsed.flags.json ? JSON.stringify(report, null, 2) : renderApprovalsText(report));
       return 0;
+    }
+    case 'watchdog': {
+      const sub = parsed.rest[0];
+      if (sub === 'scan') {
+        if (parsed.rest.length > 1) throw new ClassifiedError('invalid-usage', 'Usage: idefactory watchdog scan [--json] [--path dir]');
+        const report = scanWatchdog(project);
+        out(parsed.flags.json ? JSON.stringify(report, null, 2) : renderWatchdogText(report));
+        return 0;
+      }
+      if (sub === 'ack') {
+        const result = ackWatchdog(project, {
+          runId: parsed.rest[1],
+          action: parsed.flags.action,
+          actor: parsed.flags.actor,
+          reason: parsed.flags.reason,
+        });
+        out(parsed.flags.json ? JSON.stringify(result, null, 2) : `Acknowledged watchdog action ${result.action} for ${result.runId} (${result.change}) by ${result.actor}.`);
+        return 0;
+      }
+      throw new ClassifiedError('invalid-usage', 'Usage: idefactory watchdog <scan|ack> ...');
     }
     case 'insights': {
       if (parsed.rest.length > 0) throw new ClassifiedError('invalid-usage', 'Usage: idefactory insights [--change <name>] [--since <iso>] [--tool <id>] [--by <week|change|tool>] [--json]');

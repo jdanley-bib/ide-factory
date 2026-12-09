@@ -37,9 +37,9 @@
 - Add `docs/watchdog-automation.md` with a 15-minute schedule recipe (cron / Cursor Automation) and the exact agent prompt: run `idefactory watchdog scan --json`, for each item run the recommended command or escalate, then run `idefactory watchdog ack`.
 - Extend `templates/skills/factory-cloud/SKILL.md` with a short watchdog section and regenerate adapter copies.
 
-## Open Questions
+## Decisions (approved)
 
-1. **Default stall threshold:** Confirm `watchdog.stallThresholdMinutes` default `30` minutes (valid range `5..1440`).
-2. **Candidate session statuses:** Confirm scanning `open`, `paused`, and latest-for-change `loop-detected` / `unchanged-state` sessions (ignoring `closed` sessions that already finished or were superseded by a newer run).
-3. **Action escalation threshold:** Confirm recommending `resume` when `resumeCount < 3`, `restart-with-fresh-context` on `loop-detected` / `unchanged-state` or `resumeCount >= 3`, and `escalate` on human gates / lockouts / spend ceilings / repeated acks without progress.
-4. **Ack reason storage:** Confirm keeping `watchdog.acked` in `events.jsonl` code-only (`runId`, `change`, `action`, `actor`, no free-text reason) while recording the reason in `.factory/ledger.jsonl` (matching the existing event-log privacy rule).
+1. **Default stall threshold:** `watchdog.stallThresholdMinutes` defaults to `30` minutes (valid range `5..1440`, out-of-range falls back to `30`).
+2. **Candidate session statuses:** scan `open`, `paused`, and latest-for-change `loop-detected` / `unchanged-state` sessions; ignore finished or superseded sessions.
+3. **Action escalation threshold:** recommend `resume` when `resumeCount < 3`, `restart-with-fresh-context` on `loop-detected` / `unchanged-state` or `resumeCount >= 3`, and `escalate` on human gates, lockouts, spend ceilings, or repeated acks without progress.
+4. **Ack reason storage:** keep `watchdog.acked` in `events.jsonl` code-only (`runId`, `change`, `action`, `actor`, no free-text reason) while recording the free-text reason in `.factory/ledger.jsonl`.

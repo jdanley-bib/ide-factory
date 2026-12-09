@@ -26,6 +26,13 @@ Write every file you hand the CLI (story snapshot, thread list, result file) in 
 
 Allowed writes are exactly the operations a plan prints: `wit_work_item_write`, `wit_work_item_comment_write`, `wit_work_item_link_write`, `repo_pull_request_write` (create, or update of the description), and `repo_pull_request_thread_write` (create). Never call these with `autoComplete`, `mergeStrategy`, `bypassReason`, `deleteSourceBranch`, `vote`, `status`, `reviewerIds`, or `isDraft`. Never use `update_status`, `update_reviewers`, `vote`, or an abandon on a pull request or thread. Never call `unlink`.
 
+## Watchdog scan
+
+When started on a 15-minute watchdog schedule (see `docs/watchdog-automation.md`):
+1. Run `idefactory watchdog scan --json`. If `stalled` is empty, stop.
+2. For each stalled session, follow its `recommendedAction` (`resume`, `restart-with-fresh-context`, or `escalate`).
+3. Record what was done with `idefactory watchdog ack <runId> --action <action> --actor watchdog-automation --reason "<summary>"`.
+
 ## When an operation fails
 
 The factory does not retry for you. You judge each failure, and the CLI checks only the combinations that could repeat an effect or exceed the retry cap. Each plan line says `repeat: safe` or `repeat: check-first`, and a check-first line names the read-back that shows whether the effect landed.

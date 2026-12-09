@@ -27,6 +27,7 @@ const READ_ONLY = new Set([
   'authorize',
   'autonomy report',
   'approvals pending',
+  'watchdog scan',
   'insights',
   'reflect list',
   'reflect preview',
@@ -74,6 +75,7 @@ const MUTATING = new Set([
   'mcp ack',
   'mcp record',
   'approvals pending notify',
+  'watchdog ack',
   'approve',
   'revoke',
   'reject',
@@ -190,6 +192,11 @@ export function cliCommandKey(cmd, rest = [], flags = {}) {
   if (head === 'approvals') {
     if (String(rest[0] || '').trim() !== 'pending') return 'approvals';
     return flags.notify ? 'approvals pending notify' : 'approvals pending';
+  }
+  if (head === 'watchdog') {
+    const sub = String(rest[0] || '').trim();
+    if (sub === 'scan' || sub === 'ack') return `watchdog ${sub}`;
+    return 'watchdog';
   }
   if (head === 'sync-tasks' && flags.plan) return 'sync-tasks plan';
   if (head === 'setup' && flags.detect) return 'setup detect';

@@ -239,6 +239,40 @@ export const COMMANDS = [
     examples: ['idefactory status', 'idefactory status --json'],
   }),
   group(['approvals'], 'List what is waiting on a person.', 'idefactory approvals pending [--notify] [--json] [--path dir]'),
+  group(['watchdog'], 'Scan for stalled run sessions and record actions taken.', 'idefactory watchdog <scan|ack> ...'),
+  leaf(
+    ['watchdog', 'scan'],
+    'Read-only scan that lists stalled run sessions with age, checkpoint, stop reason, and a recommended action (resume, restart-with-fresh-context, or escalate). Launches no model.',
+    'idefactory watchdog scan [--json] [--path dir]',
+    {
+      effects: READ_ONLY,
+      flags: [
+        { name: 'json', value: null, required: false, description: 'Print one JSON object (schemaVersion 1).' },
+        { name: 'path', value: '<dir>', required: false, description: 'Project directory (default current directory).' },
+      ],
+      examples: ['idefactory watchdog scan', 'idefactory watchdog scan --json'],
+      notes: [
+        'Stall threshold is watchdog.stallThresholdMinutes in .factory/config.json (default 30, valid range 5..1440).',
+        'Exits 0 with an empty list when no session is stalled.',
+      ],
+    },
+  ),
+  leaf(
+    ['watchdog', 'ack'],
+    'Record the watchdog action taken for a stalled run session so subsequent scans omit it until a new stall occurs.',
+    'idefactory watchdog ack <runId> --action <resume|restart-with-fresh-context|escalate> --actor <id> --reason "<why>" [--json] [--path dir]',
+    {
+      effects: WRITES,
+      flags: [
+        { name: 'action', value: '<action>', required: true, description: 'One of resume, restart-with-fresh-context, or escalate.' },
+        { name: 'actor', value: '<id>', required: true, description: 'Identity of the agent or person acknowledging the stall.' },
+        { name: 'reason', value: '<why>', required: true, description: 'Short reason recorded in the local ledger.' },
+        { name: 'json', value: null, required: false, description: 'Print one JSON object.' },
+        { name: 'path', value: '<dir>', required: false, description: 'Project directory (default current directory).' },
+      ],
+      examples: ['idefactory watchdog ack <runId> --action resume --actor watchdog-automation --reason "resumed paused session"'],
+    },
+  ),
   leaf(
     ['approvals', 'pending'],
     'List the stops that wait on a person and the approvals in force with their time left. With --notify, send one reminder per approval and hook.',

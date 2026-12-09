@@ -40,6 +40,7 @@
       "974a3be6a59cb608f24b3087a4d2b5c43cf232b96a98b1c5226e40c9ebc71480",
       "b1a59a0a79b1fc78c030292b4383b55e0a22161a7e389ec16d4cde29396dff4c",
       "c0946c6f336d9e8af293a2fc58209438d8b4cbd9b049b0bb1faa8b8eebb35217",
+      "dba9a6c87ab0b1eb889e9e7d2ac5446c00bacf788040229ee7eca63accbf76d9",
       "ef3f292f9ca380ac58a7361be7fedc58f757eee6786f0a6242ef678d08611a29"
     ],
     ".agents/skills/factory-coordinator/SKILL.md": [
@@ -299,6 +300,7 @@
       "974a3be6a59cb608f24b3087a4d2b5c43cf232b96a98b1c5226e40c9ebc71480",
       "b1a59a0a79b1fc78c030292b4383b55e0a22161a7e389ec16d4cde29396dff4c",
       "c0946c6f336d9e8af293a2fc58209438d8b4cbd9b049b0bb1faa8b8eebb35217",
+      "dba9a6c87ab0b1eb889e9e7d2ac5446c00bacf788040229ee7eca63accbf76d9",
       "ef3f292f9ca380ac58a7361be7fedc58f757eee6786f0a6242ef678d08611a29"
     ],
     ".claude/skills/factory-coordinator/SKILL.md": [
@@ -539,6 +541,7 @@
       "974a3be6a59cb608f24b3087a4d2b5c43cf232b96a98b1c5226e40c9ebc71480",
       "b1a59a0a79b1fc78c030292b4383b55e0a22161a7e389ec16d4cde29396dff4c",
       "c0946c6f336d9e8af293a2fc58209438d8b4cbd9b049b0bb1faa8b8eebb35217",
+      "dba9a6c87ab0b1eb889e9e7d2ac5446c00bacf788040229ee7eca63accbf76d9",
       "ef3f292f9ca380ac58a7361be7fedc58f757eee6786f0a6242ef678d08611a29"
     ],
     ".cline/skills/factory-coordinator/SKILL.md": [
@@ -827,6 +830,7 @@
       "974a3be6a59cb608f24b3087a4d2b5c43cf232b96a98b1c5226e40c9ebc71480",
       "b1a59a0a79b1fc78c030292b4383b55e0a22161a7e389ec16d4cde29396dff4c",
       "c0946c6f336d9e8af293a2fc58209438d8b4cbd9b049b0bb1faa8b8eebb35217",
+      "dba9a6c87ab0b1eb889e9e7d2ac5446c00bacf788040229ee7eca63accbf76d9",
       "ef3f292f9ca380ac58a7361be7fedc58f757eee6786f0a6242ef678d08611a29"
     ],
     ".cursor/skills/factory-coordinator/SKILL.md": [
@@ -1128,6 +1132,7 @@
       "974a3be6a59cb608f24b3087a4d2b5c43cf232b96a98b1c5226e40c9ebc71480",
       "b1a59a0a79b1fc78c030292b4383b55e0a22161a7e389ec16d4cde29396dff4c",
       "c0946c6f336d9e8af293a2fc58209438d8b4cbd9b049b0bb1faa8b8eebb35217",
+      "dba9a6c87ab0b1eb889e9e7d2ac5446c00bacf788040229ee7eca63accbf76d9",
       "ef3f292f9ca380ac58a7361be7fedc58f757eee6786f0a6242ef678d08611a29"
     ],
     ".github/skills/factory-coordinator/SKILL.md": [
