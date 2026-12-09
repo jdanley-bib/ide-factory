@@ -16,6 +16,7 @@ import { hasActiveLockout } from './govern.mjs';
 import { appendControlEvent } from './event-log.mjs';
 import { halted, ledger, readText, writeText } from './layout.mjs';
 import { syncTasks } from './queue.mjs';
+import { assertNoRetainedScrappedBranch } from './scrap.mjs';
 import {
   checkHostUsageBudgets,
   closeLatestRunSession,
@@ -120,6 +121,7 @@ function runFactoryCore(project, env, {
   }
   if (!change) throw new ClassifiedError('invalid-usage', 'Usage: idefactory run --change <name>');
   if (resume && newRun) throw new ClassifiedError('invalid-usage', 'run --resume and --new-run cannot be combined');
+  assertNoRetainedScrappedBranch(project, change);
   const setupGaps = setupStopGaps(project);
   if (setupGaps.length) {
     const message = setupStopMessage(setupGaps);

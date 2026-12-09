@@ -8,6 +8,7 @@ import { attemptsRoot, getAttempt } from './attempt.mjs';
 import { orderFindings } from './findings.mjs';
 import { describeReopens } from './attempt-reopen.mjs';
 import { latestRunSession } from './run-session.mjs';
+import { assertNoRetainedScrappedBranch } from './scrap.mjs';
 import { classifyTask, defaultAcceptanceCriteria, parseFactoryBlock } from './classify.mjs';
 import { describeException, listAttemptExceptions } from './red-exceptions.mjs';
 import { halted, ledger, readText, writeText, factoryPath } from './layout.mjs';
@@ -90,6 +91,7 @@ export function loadChangeTasks(project, change) {
 
 export function syncTasks(project, change, _env, hooks = {}) {
   if (halted(project)) throw haltError();
+  assertNoRetainedScrappedBranch(project, change);
   ensureWorkDirs(project);
   finishPendingRenumber(project, change);
   const tasks = loadChangeTasks(project, change);

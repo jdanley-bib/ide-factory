@@ -122,6 +122,13 @@ export const BLOCKED_TABLE = {
       option('triage-status', ['triage', 'status'], 'idefactory triage status {change}', 'a change', false, (ctx) => Boolean(ctx.change)),
     ],
   },
+  'scrapped-branch-present': {
+    retry: 'only-after-change',
+    message: 'A local factory/<change> branch retained from an earlier scrap still exists. Delete or rename it before starting this change again.',
+    options: [
+      option('clear-scrapped-branch', ['git'], 'git branch -D factory/{change} (or git branch -m factory/{change} <new-name>)', 'a person deleting or renaming the retained local factory/{change} branch', true, (ctx) => Boolean(ctx.change)),
+    ],
+  },
   'no-ready-work': {
     retry: 'only-after-change',
     message: 'No work item is ready to start.',
@@ -616,6 +623,18 @@ export function resolveTriageApprovalStop(project, change) {
   }
   if (last?.invariant !== 'triage-approval-required') return;
   emitResolved(project, { change, invariant: 'triage-approval-required', resolution: 'triage-approval' });
+}
+
+/** Close an open scrapped-branch-present stop once the retained local branch is deleted or renamed. */
+export function resolveScrappedBranchStop(project, change) {
+  let last = null;
+  for (const event of readControlEvents(project)) {
+    if (event.change !== change || event.task) continue;
+    if (event.type === 'blocked.recorded') last = event;
+    else if (event.type === 'blocked.resolved') last = null;
+  }
+  if (last?.invariant !== 'scrapped-branch-present') return;
+  emitResolved(project, { change, invariant: 'scrapped-branch-present', resolution: 'branch-cleared' });
 }
 
 export function blockedReportForError(project, error, scope = {}) {

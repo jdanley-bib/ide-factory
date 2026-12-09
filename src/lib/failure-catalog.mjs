@@ -390,5 +390,13 @@ export const FAILURE_CATALOG = Object.freeze({
   "triage-record-missing": {
     "retry": "only-after-change",
     "message": "No triage record exists for this change; start or claim triage first."
+  },
+  "scrap-branch-in-use": {
+    "retry": "only-after-change",
+    "message": "The local factory/<change> branch is checked out in a worktree; switch branches or remove the worktree before passing --delete-branch."
+  },
+  "scrapped-branch-present": {
+    "retry": "only-after-change",
+    "message": "A local factory/<change> branch retained from an earlier scrap still exists; delete or rename it before starting this change again."
   }
 });
