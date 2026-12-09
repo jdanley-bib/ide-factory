@@ -2,7 +2,7 @@
 
 ## Primary personas
 - **Human Product / Tech Owner**: Owns product scope, approves `value-brief.md` drafts and OpenSpec proposals, confirms project setup (`idefactory setup`), approves external-effect or human-gated actions (`idefactory approve`), and reviews/merges pull requests.
-- **Product Owner Agent (`product-owner`)**: Drafts `openspec/changes/<change>/value-brief.md` via `/factory-intake` (problem with evidence or `ASSUMPTION` flags, one outcome metric with baseline and target, non-goals, 1–5 vertical slices, at most 3 open questions with defaults). Does not implement product code, approve its own brief, expand scope silently, merge, or deploy.
+- **Product Owner Agent (`product-owner`)**: Drafts `openspec/changes/<change>/value-brief.md` via `/factory-intake` with evidence or `ASSUMPTION` tags, one outcome metric, non-goals, slices, and open questions; does not implement code or approve its own brief.
 - **Implementing IDE Agent (Engineer / Test Engineer)**: Executes one role-scoped work packet at a time in the IDE session, writes code and validating tests, runs `idefactory verify run`, and records transition evidence via `--evidence-file`.
 - **Independent Reviewer / Security Reviewer**: Reviews work under an identity distinct from the implementer, checks each scenario against the diff and validating tests, and accepts or rejects with structured findings.
 

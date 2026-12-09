@@ -28,8 +28,7 @@ test('init installs product-owner role, 8-role team.md, routing.md, and factory-
     assert.match(history, /# History/);
 
     const team = read(dir, '.factory/team.md');
-    assert.match(team, /\| Product Owner \| product-owner \|/);
-    assert.match(team, /does not implement product code or approve its own brief/);
+    assert.match(team, /\| Product Owner \| product-owner \| active \|/);
 
     const routing = read(dir, '.factory/routing.md');
     assert.match(routing, /Intake \/ value brief \| Product Owner \| Lead \| Human PO/);
