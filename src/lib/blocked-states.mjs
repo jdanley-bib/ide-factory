@@ -270,6 +270,11 @@ export const BLOCKED_TABLE = {
       NEW_RUN_HUMAN,
     ],
   },
+  'loop-detected': {
+    retry: 'only-after-change',
+    message: 'The same failing check repeated with an unchanged diff.',
+    options: [NEW_RUN_HUMAN],
+  },
   'invalid-session': {
     retry: 'never',
     message: 'The run session or its budget is invalid.',
@@ -350,6 +355,7 @@ export const STOP_REASON_CODES = {
   paused: null,
   'max-failures': 'budget-exhausted',
   'unchanged-state': 'unchanged-state',
+  'loop-detected': 'loop-detected',
   'invalid-budget': 'invalid-session',
   'invalid-session': 'invalid-session',
   'host-usage-unavailable': 'budget-exhausted',

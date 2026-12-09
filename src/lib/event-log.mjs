@@ -94,6 +94,11 @@ function sanitizeEvent(event) {
     'hookId',
     'trigger',
     'approvalId',
+    'checkKind',
+    'failureCode',
+    'diffHash',
+    'commandDigest',
+    'repeatCount',
   ];
   const clean = {};
   for (const key of allowed) {

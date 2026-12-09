@@ -52,6 +52,7 @@ export const SPEND_STOP_REASONS = new Set(['max-tokens', 'max-cost']);
 export const CONDITION_STOP_REASONS = new Set([
   'vacuous-red',
   'unchanged-state',
+  'loop-detected',
   'host-usage-unavailable',
   'invalid-budget',
 ]);
@@ -1017,9 +1018,26 @@ function normalizeItemBudgets(raw) {
       ...(typeof entry.startedAt === 'string' && entry.startedAt ? { startedAt: entry.startedAt } : {}),
       elapsedMs: Number.isFinite(entry.elapsedMs) && entry.elapsedMs >= 0 ? Math.round(entry.elapsedMs) : 0,
       stoppedReason: typeof entry.stoppedReason === 'string' && entry.stoppedReason ? entry.stoppedReason : null,
+      ...(Array.isArray(entry.recentFingerprints) ? { recentFingerprints: entry.recentFingerprints.map((fp) => ({ ...fp })) } : {}),
     };
   }
   return out;
+}
+
+export function recordItemFingerprint(project, session, taskId, fingerprint, { maxEntries = 10, now = new Date() } = {}) {
+  const nowIso = now.toISOString();
+  const itemBudgets = { ...(session.itemBudgets || {}) };
+  const current = itemBudgets[taskId] || {
+    agentSteps: 0,
+    failureCount: 0,
+    countedFailureIds: [],
+    startedAt: nowIso,
+    elapsedMs: 0,
+    stoppedReason: null,
+  };
+  const recent = [...(current.recentFingerprints || []), fingerprint].slice(-Math.max(maxEntries, 5));
+  itemBudgets[taskId] = { ...current, recentFingerprints: recent };
+  return writeRunSession(project, { ...session, itemBudgets, lastObservedAt: nowIso });
 }
 
 export function collectFailureRecordIdsByTask(project, change) {

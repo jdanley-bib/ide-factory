@@ -48,9 +48,9 @@ Allowlist `checkKind`, `failureCode`, `diffHash`, `commandDigest`, `repeatCount`
 - **Diff hash cost:** Running `git diff HEAD` once per step evaluation is fast on normal repos and avoids false positives when the agent is actively editing code.
 - **Clearing the stop:** Because `loop-detected` is `retry: 'only-after-change'`, once the working tree diff changes (or a new attempt/strategy starts), the next fingerprint differs and the run can proceed.
 
-## Open Questions
+## Decisions (approved)
 
-1. **Scope of `loop-detected` stop:** Should `loop-detected` stop the current step/run with `stopReason: 'loop-detected'` (exit 0, like other condition/budget stops) and leave the work item `in_progress` so the next run after a diff change resumes it, or mark the work item `blocked`?
-2. **Threshold range:** Confirm `run.loopRepeatThreshold` default `3` and valid range `2..10` (with out-of-range falling back to `3`).
-3. **Diff hash inputs:** Confirm hashing `git diff HEAD` + untracked file list/digests (so editing or adding a file always changes `diffHash`).
-4. **Clearing behavior:** Confirm `loop-detected` clears automatically on the next run without `--new-run` once the diff hash or attempt state changes (like `unchanged-state`).
+1. **`loop-detected` scope:** stops the current step/run with `stopReason: 'loop-detected'` (exit 0) and leaves the work item `in_progress`, so a diff change resumes it without `--new-run`.
+2. **Threshold:** `run.loopRepeatThreshold` defaults to `3`, valid range `2..10` (out-of-range falls back to `3`).
+3. **Diff hash:** SHA-256 of `git diff HEAD` plus untracked file list and digests (or `'no-git'` when outside a git repo).
+4. **Clearing:** `loop-detected` is a condition stop (`retry: 'only-after-change'`) that clears automatically on the next run without `--new-run` once the diff hash or attempt state changes.
