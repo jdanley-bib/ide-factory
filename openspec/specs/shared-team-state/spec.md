@@ -6,12 +6,16 @@ Stores the roster, routing, decisions, and per-agent memory that Cursor, Copilot
 ## Requirements
 
 ### Requirement: Default roster
-The system SHALL record Lead, Architect, Engineer, Test Engineer, Security Reviewer, Reviewer, and Scribe in `.factory/team.md`, and Scribe SHALL be marked as not implementing product code.
+The system SHALL record Lead, Product Owner, Architect, Engineer, Test Engineer, Security Reviewer, Reviewer, and Scribe in `.factory/team.md`. Scribe SHALL be marked as not implementing product code, and Product Owner SHALL be listed as active. `.factory/routing.md` SHALL route intake / value-brief requests to Product Owner as primary and Lead as supporting.
 
 #### Scenario: Default team file
 - **WHEN** init finishes with the default preset
-- **THEN** `team.md` names all seven roles
+- **THEN** `team.md` names all eight roles including Product Owner (`product-owner`) as `active`
 - **AND** Scribe is marked as not implementing product code
+
+#### Scenario: Default routing file
+- **WHEN** init finishes with the default preset
+- **THEN** `routing.md` includes an intake / value-brief row with Product Owner as primary
 
 ### Requirement: Isolated agent memory
 The system SHALL store each active role's charter and history only under `.factory/agents/<id>/`.
@@ -93,3 +97,11 @@ The upgrade command with `--state local` SHALL print the planned moves before it
 - **WHEN** `idefactory upgrade --state local` runs in a directory that is not a git worktree
 - **THEN** it refuses and names the reason
 - **AND** no operational state changes
+
+### Requirement: Upgrade warns on roster drift without overwriting
+`idefactory upgrade` SHALL preserve existing `.factory/team.md`, `.factory/routing.md`, and `.factory/agents/` files (matching Governance Rule 7), and SHALL emit a warning naming any missing roles or differing roster files and encouraging `idefactory init --force-roster`.
+
+#### Scenario: Upgrade in project missing product-owner role
+- **WHEN** `idefactory upgrade` runs in a project initialized before `product-owner` was added
+- **THEN** existing `.factory/team.md`, `.factory/routing.md`, and `.factory/agents/` are not overwritten
+- **AND** upgrade emits a warning naming the missing `product-owner` role and suggesting `idefactory init --force-roster`
