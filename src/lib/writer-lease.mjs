@@ -52,6 +52,7 @@ const MUTATING = new Set([
   'attempt repoint',
   'attempt transition',
   'attempt reopen',
+  'attempt recover',
   'attempt abandon',
   'verify run',
   'verify import',

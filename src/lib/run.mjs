@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { getAttempt, rejectionOutcomeOf, startAttempt, transitionAttempt } from './attempt.mjs';
+import { SELF_RECOVERY_LADDER } from './blocked-states.mjs';
+import { recordRecoveryRung } from './run-session.mjs';
 import { REPOINT_USAGE, applyRepoint, repointPreview } from './attempt-repoint.mjs';
 import { completeWorkItem } from './complete.mjs';
 import { approve, createLockout, doctor, orphanAttemptLines, reject, resolveLockout, revokeApproval, status } from './govern.mjs';
@@ -740,6 +742,21 @@ function handleAttempt(project, parsed, env, out, cwd, setFailure) {
       principalSubject: stringFlag(parsed.flags, 'principal-subject') || undefined,
     });
     out(JSON.stringify(attempt, null, 2));
+    return 0;
+  }
+  if (sub === 'recover') {
+    const attemptId = parsed.rest[1];
+    const rungId = stringFlag(parsed.flags, 'rung');
+    if (!attemptId || !rungId) {
+      throw new ClassifiedError('invalid-usage', 'Usage: idefactory attempt recover <attemptId> --rung <rungId> [--json] [--path dir]');
+    }
+    if (!SELF_RECOVERY_LADDER.some((r) => r.id === rungId)) {
+      throw new ClassifiedError('invalid-usage', `Unknown recovery rung: ${rungId}`);
+    }
+    const attempt = getAttempt(project, attemptId);
+    if (!attempt) throw new ClassifiedError('invalid-attempt', `Attempt not found: ${attemptId}`);
+    const res = recordRecoveryRung(project, { change: attempt.change, taskId: attempt.taskId, rungId });
+    out(parsed.flags.json ? JSON.stringify(res, null, 2) : `Recorded recovery rung ${res.rungId} for ${res.change}/${res.taskId} (${res.rungsTried.length} tried).`);
     return 0;
   }
   if (sub === 'reopen') {
