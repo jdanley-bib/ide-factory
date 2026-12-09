@@ -6,7 +6,7 @@ Reports how long factory work took, how often it retried, where time went, and w
 ## Requirements
 
 ### Requirement: Insights report
-`idefactory insights` SHALL print flow, quality, verification, friction, and cost metrics derived from the attempt records, the control event log, and the run sessions, optionally limited by `--change`, `--since`, and `--tool`. With `--json` it SHALL print one JSON object with a schema version. It SHALL NOT ask for input or change operational state. A successful report SHALL NOT create or modify any file or append an event; a non-zero outcome in an initialized project SHALL append only its classified `command.error` event.
+`idefactory insights` SHALL print flow, quality, verification, friction, and cost metrics from attempts, events, and sessions (filterable by `--change`, `--since`, `--tool`), or versioned JSON with `--json`, without prompting or mutating state. Success SHALL write nothing; non-zero exit in an initialized project SHALL append only its classified `command.error` event.
 
 #### Scenario: Report from records
 - **WHEN** the project holds finalized attempts, verification records, and closed run sessions

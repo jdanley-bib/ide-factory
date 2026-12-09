@@ -120,7 +120,7 @@ When a blocked state is reported for a work item, the factory SHALL write the la
 - **THEN** run proceeds and marks the record resolved
 
 ### Requirement: Agent guidance
-Every shipped factory skill that runs or builds work SHALL tell the agent to branch on the report: act on a supported option whose actor is an agent, ask the human only when the actor is `human` and the option needs authority, stop when the retry class is `never`, and not ask for any decision listed under standing decisions. The same guidance SHALL describe the bounded recovery for an `invalid-evidence-input` stop and the route for an `unclassified` stop of `attempt transition` that left the attempt state unchanged. Both SHALL say to run `attempt preflight` and to stop when the state is ambiguous, the attempt changed, or a human gate applies.
+Shipped run/build factory skills SHALL instruct agents to branch on blocked reports: run supported agent options, ask a human only when actor is `human`, stop on `never`, and never re-ask standing decisions. They SHALL also document bounded recovery for `invalid-evidence-input` and unchanged `unclassified` `attempt transition` stops via `attempt preflight`, stopping if state is ambiguous, changed, or human-gated.
 
 #### Scenario: Skill reads the report
 - **WHEN** a shipped factory-run skill is read

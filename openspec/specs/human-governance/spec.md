@@ -6,7 +6,7 @@ Records human approvals for spend and publishing, and reports whether a factory 
 ## Requirements
 
 ### Requirement: Approval record
-`idefactory approve` SHALL write a scoped approval file under `.factory/approvals/` and an entry in `.factory/decisions.md`, and SHALL NOT publish, deploy, or spend. The file SHALL contain the note plus the change, task, source revision, action, approver, issuance, expiry, and policy version. For an external-effect action it SHALL also contain the target; a standing authorization replaces task and revision with the standing marker and target. When any scope field is missing, the command SHALL write no approval file and SHALL NOT append `decisions.md`.
+`idefactory approve` SHALL write a scoped file under `.factory/approvals/` and append `.factory/decisions.md` without performing publish, deploy, or spend. The file SHALL include note, change, task, source revision, action, approver, issuance, expiry, and policy version (plus target for external effects; standing authorizations replace task and revision with the standing marker and target). Missing scope fields SHALL write nothing.
 
 #### Scenario: Approve
 - **WHEN** approve runs with an id, a note, and every scope field

@@ -1,12 +1,12 @@
 # red-invalidation Specification
 
 ## Purpose
-TBD - created by archiving change agent-red-invalidation. Update Purpose after archive.
+Allows an agent to invalidate a non-genuine failing red record (`post-implementation` or `wrong-failure`) without mutating the stored red history.
 
 ## Requirements
 
 ### Requirement: An agent can withdraw a red that is not genuine
-`idefactory red invalidate <attemptId> --kind <kind> --class <class> --note "<text>" --by <identity>` SHALL record that the attempt's current failing CLI red for that kind is not genuine. The class SHALL be `post-implementation` or `wrong-failure`. The command SHALL NOT modify the stored red. On non-zero exit in an initialized project, a classified `command.error` and, where already required, deduplicated blocked-stop events and per-item reports are the only exceptions to any no-write condition here.
+`idefactory red invalidate <attemptId> --kind <kind> --class <class> --note "<text>" --by <identity>` SHALL mark the current failing CLI red for that kind as not genuine (`post-implementation` or `wrong-failure`) without modifying the stored red. On non-zero exit in an initialized project, only classified `command.error`, deduplicated blocked-stop events, and per-item reports may be written.
 
 #### Scenario: Red is invalidated
 - **WHEN** an attempt holds a failing CLI red for `unit` and `red invalidate` runs with a class, a note, and an identity

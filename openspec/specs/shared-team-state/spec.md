@@ -80,7 +80,7 @@ Under every location, the system SHALL keep these paths in the worktree and trac
 - **THEN** `.factory/product/` files are written under `.factory/product/` in the worktree, not in the git common directory
 
 ### Requirement: Moving run state keeps every record
-The upgrade command with `--state local` SHALL print the planned moves before it writes any file, SHALL keep every record byte for byte, SHALL stage the removal of the moved tracked paths from the index without committing, and SHALL write nothing on a dry run. The number of records in the local store afterward SHALL equal the number of tracked records before. On non-zero exit in an initialized project, a classified `command.error` and, where already required, deduplicated blocked-stop events and per-item reports are the only exceptions to any no-write condition here.
+`upgrade --state local` SHALL print planned moves before writing, preserve records byte for byte (same count before and after), stage index removals without committing, and write nothing on dry run. On non-zero exit in an initialized project, only classified `command.error`, deduplicated blocked-stop events, and per-item reports may be written.
 
 #### Scenario: Upgrade with tracked records
 - **WHEN** `idefactory upgrade --state local` runs in a git project that tracks attempt, work, and orchestration records

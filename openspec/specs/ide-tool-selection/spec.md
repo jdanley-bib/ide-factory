@@ -6,7 +6,7 @@ Lets a project choose which IDE tools the factory installs files for, and add or
 ## Requirements
 
 ### Requirement: Tool registry
-The factory SHALL define each supported tool once, with the id, the files the tool owns, and the skill directories the tool reads. The ids SHALL be `grok-build`, `copilot`, `claude`, and `cline`. The id `cursor` SHALL be accepted wherever an id is accepted and SHALL mean `grok-build`. Output SHALL name the tool `grok-build`. On non-zero exit in an initialized project, a classified `command.error` and, where already required, deduplicated blocked-stop events and per-item reports are the only exceptions to any no-write condition here.
+The factory SHALL define each supported tool once (id, owned files, skill directories) for `grok-build`, `copilot`, `claude`, and `cline`. `cursor` SHALL be accepted as an alias for `grok-build`, while output SHALL name `grok-build`. On non-zero exit in an initialized project, only classified `command.error`, deduplicated blocked-stop events, and per-item reports may be written.
 
 #### Scenario: Alias accepted
 - **WHEN** a command is given `--tools cursor`
@@ -84,7 +84,7 @@ A project whose `.factory/config.json` has no `tools` array SHALL keep the full 
 - **THEN** it exits zero and warns that the layout is legacy
 
 ### Requirement: Tools commands
-`idefactory tools list` SHALL print the registry, the selection, the skill directories in use, and whether the layout is legacy, and SHALL NOT write. `tools add <id>...` SHALL add tools to the selection and write their files. `tools remove <id>...` SHALL remove tools and retire their files. `tools set <id>...` SHALL replace the selection. Each of the three SHALL accept `--dry-run` and `--json`, and SHALL retain the existing writer lease even for dry runs. On non-zero exit in an initialized project, a classified `command.error` and, where already required, deduplicated blocked-stop events and per-item reports are the only exceptions to any no-write condition here.
+`idefactory tools list` SHALL print registry, selection, skill directories, and legacy status without writing. `tools add`, `remove`, and `set` SHALL update selection and adapter files, accept `--dry-run` and `--json`, and keep the writer lease even on dry runs. On non-zero exit in an initialized project, only classified `command.error`, deduplicated blocked-stop events, and per-item reports may be written.
 
 #### Scenario: Add a tool
 - **WHEN** `grok-build` is selected and `tools add claude` runs

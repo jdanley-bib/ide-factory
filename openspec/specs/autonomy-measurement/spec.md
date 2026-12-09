@@ -6,7 +6,7 @@ Reports how often and why a human was needed, derived from recorded control even
 ## Requirements
 
 ### Requirement: Autonomy report
-`idefactory autonomy report` SHALL print the human interventions, the decisions that needed no person, the stops handled without a human, the autonomous recoveries, and any unrecorded stops found in the control event log and the closed run sessions, optionally limited by `--change` and `--since`. With `--json` it SHALL print one JSON object with schema version 2. It SHALL NOT create or modify any file or append an event. On non-zero exit in an initialized project, a classified `command.error` and, where already required, deduplicated blocked-stop events and per-item reports are the only exceptions to any no-write condition here.
+`idefactory autonomy report` SHALL print human interventions, non-human decisions, agent-handled stops, autonomous recoveries, and unrecorded stops from the event log and closed sessions (filterable by `--change` and `--since`), or schema version 2 JSON with `--json`, without writing files or events. On non-zero exit in an initialized project, only classified `command.error`, deduplicated blocked-stop events, and per-item reports may be written.
 
 #### Scenario: Report from events
 - **WHEN** the event log holds two stops that needed a human and one stop that did not
@@ -21,7 +21,7 @@ Reports how often and why a human was needed, derived from recorded control even
 - **THEN** the report shows zero interventions and states that no stop events were recorded
 
 ### Requirement: Intervention categories
-Each human intervention SHALL be in exactly one category. It SHALL be `policy-decision` when the stop or decision is an intentional human-level act such as an approval, a halt resume, an exhausted spend ceiling, or a refused new run at the cap. It SHALL be `failure` when no supported recovery existed or the invariant was unclassified. It SHALL be `redundant` when a supported option that resolves the stop and that an agent may run existed. A lockout resolution, a red waiver or reuse, and a reconciliation apply SHALL NOT be human interventions, because they need an identity other than the implementer's and not a person.
+Each human intervention SHALL belong to one category: `policy-decision` (intentional human-level act: approval, halt resume, spend ceiling, or new-run cap), `failure` (no supported recovery or unclassified invariant), or `redundant` (a supported agent-runnable resolving option existed). Independent-identity acts (lockout resolution, red waiver/reuse, reconciliation apply) SHALL NOT count as human interventions.
 
 #### Scenario: Approval for a deployment
 - **WHEN** a run stops for a missing `deploy` approval

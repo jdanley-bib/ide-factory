@@ -1,12 +1,12 @@
 # attempt-ownership Specification
 
 ## Purpose
-TBD - created by archiving change protect-attempt-ownership. Update Purpose after archive.
+Protects active work-item attempts from accidental displacement, records append-only attempt history, and requires digest- and identity-checked repair to repoint a work item.
 
 ## Requirements
 
 ### Requirement: Start does not displace an active attempt
-`attempt start` SHALL refuse when the work item's current attempt is live and has recorded evidence. A live attempt is one whose state is not `accepted`, `rejected`, or `abandoned`. Evidence is any red record or diagnostic, verification record, method proposal or review, red exception, or review verdict. The refusal SHALL be reported as a blocked state with invariant `attempt-active` that names the attempt id, its state, and a count of each kind of evidence, and SHALL write nothing. On non-zero exit in an initialized project, a classified `command.error` and, where already required, deduplicated blocked-stop events and per-item reports are the only exceptions to any no-write condition here.
+`attempt start` SHALL refuse without writing when the current attempt is live (not `accepted`, `rejected`, or `abandoned`) and has recorded evidence (red, diagnostic, verification, method, exception, or verdict). It SHALL report blocked invariant `attempt-active` with attempt id, state, and evidence counts. On non-zero exit in an initialized project, only classified `command.error`, deduplicated blocked-stop events, and per-item reports may be written.
 
 #### Scenario: Start with evidence on the current attempt
 - **WHEN** the current attempt has a verification record and `attempt start` runs for the same work item
@@ -28,7 +28,7 @@ When the current attempt is live and has no recorded evidence, `attempt start` S
 - **AND** the work item file is byte-identical after the second call
 
 ### Requirement: Terminal attempts may be replaced with history
-When the current attempt is `rejected` or `abandoned`, `attempt start` SHALL create a new attempt and point the work item at it. A clean rejection below the cap SHALL do the same for the attempt it rejects. Every change of a work item's current attempt SHALL append an entry to the work item's attempt history with the previous attempt id (or null), the new attempt id, a cause of `first`, `after-rejection`, `after-abandon`, or `repair`, and the time. History SHALL be append-only and SHALL remain after the work item is completed.
+When the current attempt is `rejected` or `abandoned`, `attempt start` SHALL create and select a new attempt; a clean rejection below the cap SHALL do the same. Every pointer change SHALL append an entry to the work item's append-only attempt history with previous id (or null), new id, cause (`first`, `after-rejection`, `after-abandon`, or `repair`), and timestamp, retained after completion.
 
 #### Scenario: Start after rejection
 - **WHEN** the current attempt is `rejected` and `attempt start` runs
@@ -69,7 +69,7 @@ When the current attempt is `rejected` or `abandoned`, `attempt start` SHALL cre
 - **AND** every file under `.factory/` is unchanged
 
 ### Requirement: Pointer repair is applied against a digest
-With `--apply`, `--plan-digest <digest>`, `--decided-by <identity>`, and `--reason <text>`, repoint SHALL recompute the digest and refuse if it differs. Otherwise it SHALL set the work item's current attempt to the target, append a history entry with cause `repair`, and record the decision under `.factory/work/repairs/`. It SHALL NOT modify any attempt file. On non-zero exit in an initialized project, a classified `command.error` and, where already required, deduplicated blocked-stop events and per-item reports are the only exceptions to any no-write condition here.
+With `--apply`, `--plan-digest`, `--decided-by`, and `--reason`, repoint SHALL recompute the digest and refuse on mismatch; otherwise it SHALL update the current attempt, append a `repair` history entry, and record the decision under `.factory/work/repairs/` without modifying attempt files. On non-zero exit in an initialized project, only classified `command.error`, deduplicated blocked-stop events, and per-item reports may be written.
 
 #### Scenario: Apply moves only the pointer
 - **WHEN** repoint is applied with the matching digest, an identity, and a reason
@@ -87,7 +87,7 @@ With `--apply`, `--plan-digest <digest>`, `--decided-by <identity>`, and `--reas
 - **THEN** it is refused and no operational state changes
 
 ### Requirement: Repair identity is checked
-When the attempt being displaced has recorded evidence, repair SHALL require a `--decided-by` identity that differs from that attempt's implementer, and under policy version 2 SHALL require the project's principal verifier to confirm it. When the displaced attempt has no evidence, any recorded identity SHALL be accepted. On non-zero exit in an initialized project, a classified `command.error` and, where already required, deduplicated blocked-stop events and per-item reports are the only exceptions to any no-write condition here.
+When the displaced attempt has recorded evidence, repair SHALL require `--decided-by` to differ from its implementer and, under policy version 2, be confirmed by the principal verifier. Without evidence, any recorded identity SHALL be accepted. On non-zero exit in an initialized project, only classified `command.error`, deduplicated blocked-stop events, and per-item reports may be written.
 
 #### Scenario: Implementer repairs own displaced attempt
 - **WHEN** the displaced attempt has evidence and `--decided-by` equals its implementer

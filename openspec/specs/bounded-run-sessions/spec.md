@@ -214,7 +214,7 @@ When a file named `HALT` exists in the project root, the run command SHALL exit 
 - **AND** the output contains no orchestration request
 
 ### Requirement: Skill re-entry preserves the session
-Every factory-run skill shipped in this repository SHALL tell the IDE to invoke the run command again without `--new-run` after a stop that can clear. Each copy SHALL name `max-agent-steps`, `max-tasks`, `paused`, `max-failures`, `unchanged-state`, `vacuous-red`, `infrastructure-failure`, `baseline`, and `retry-cap` as stop conditions. It SHALL say that `paused` continues with a later run without `--new-run`, and that `--new-run` is for budget stops and `retry-cap`, is limited by the new-run cap, and is never passed after `vacuous-red`.
+Every shipped `factory-run` skill SHALL instruct re-running without `--new-run` after clearable stops, and SHALL name `max-agent-steps`, `max-tasks`, `paused`, `max-failures`, `unchanged-state`, `vacuous-red`, `infrastructure-failure`, `baseline`, and `retry-cap`. It SHALL state that `paused` continues without `--new-run`, and `--new-run` is only for budget stops and `retry-cap` within the cap, never `vacuous-red`.
 
 #### Scenario: Skill does not reset the budget
 - **WHEN** a shipped factory-run skill is read

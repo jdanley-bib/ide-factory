@@ -1,7 +1,7 @@
 # authority-levels Specification
 
 ## Purpose
-TBD - created by archiving change truthful-authority-levels. Update Purpose after archive.
+Defines the three factory authority levels (`agent`, `independent`, `human`), their enforcement labels, and the single machine-readable authority table used by CLI gates and guidance.
 
 ## Requirements
 

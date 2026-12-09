@@ -1,7 +1,7 @@
 # scenario-driven-build Specification
 
 ## Purpose
-TBD - created by archiving change scenario-driven-build. Update Purpose after archive.
+Defines scenario-driven task packets and build behavior so implementation and review are anchored to concrete OpenSpec scenarios.
 
 ## Requirements
 

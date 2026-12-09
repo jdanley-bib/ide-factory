@@ -89,7 +89,7 @@ A passing check record SHALL identify the git revision and clean worktree agains
 - **THEN** verification does not record a passing result
 
 ### Requirement: Check registry preview
-The factory SHALL print a preview of registry entries for profile check kinds missing from `checks.json`. It SHALL infer a `unit` entry from a `package.json` test script only when `unit` is missing. For each missing kind it SHALL name the `checks add` command that registers it, and it SHALL list apart the kinds that block an open work item and the kinds that are only advisory. It SHALL exit non-zero only when a kind blocks an open work item. It SHALL NOT write `checks.json`, SHALL NOT replace an existing entry, and SHALL NOT run a check.
+The factory SHALL preview registry entries for profile check kinds missing from `checks.json` (inferring `unit` from `package.json` only when missing), naming each `checks add` command and separating blocking from advisory kinds. It SHALL exit non-zero only when a kind blocks an open work item, and SHALL NOT write `checks.json`, replace entries, or run checks.
 
 #### Scenario: Missing unit check is previewed
 - **WHEN** a profile requires `unit`, `checks.json` has no `unit` entry, and `package.json` has a test script
@@ -305,7 +305,7 @@ A CLI check record written by this release SHALL include a configuration digest 
 - **AND** the record is stale with the reason `re-run verify`
 
 ### Requirement: Verification status report
-`idefactory verify status <attemptId>` SHALL print, for each required check of the attempt, one state from `valid`, `stale`, `missing`, `failed`, or `untrusted`, with a reason. With `--json` it SHALL print one document with `schemaVersion` 1, `allValid`, and one entry per check. The command SHALL NOT write any file, SHALL NOT take the writer lease, and SHALL exit zero whether or not every check is valid. On non-zero exit in an initialized project, a classified `command.error` and, where already required, deduplicated blocked-stop events and per-item reports are the only exceptions to any no-write condition here.
+`idefactory verify status <attemptId>` SHALL report each required check as `valid`, `stale`, `missing`, `failed`, or `untrusted` with reason (`--json`: `schemaVersion` 1, `allValid`, per-check entries), without writing or taking the writer lease, exiting zero regardless of validity. On non-zero exit in an initialized project, only classified `command.error`, deduplicated blocked-stop events, and per-item reports may be written.
 
 #### Scenario: Valid check is reported
 - **WHEN** a required check has a valid record
@@ -370,7 +370,7 @@ Every failing red recorded for a check kind on an attempt SHALL be kept, in orde
 - **THEN** it reads as a history with that single entry
 
 ### Requirement: Reds can be listed
-`idefactory red list <attemptId>` SHALL print every red in the history for every kind with its digest, order, and time. For each it SHALL state whether it is the current red, whether an exception references its digest, and what satisfies red for that kind. With `--json` it SHALL print one JSON document with `schemaVersion` 1. It SHALL write nothing. On non-zero exit in an initialized project, a classified `command.error` and, where already required, deduplicated blocked-stop events and per-item reports are the only exceptions to any no-write condition here.
+`idefactory red list <attemptId>` SHALL print every red per kind (digest, order, time, current flag, exception reference, and what satisfies red), or `schemaVersion` 1 JSON with `--json`, without writing. On non-zero exit in an initialized project, only classified `command.error`, deduplicated blocked-stop events, and per-item reports may be written.
 
 #### Scenario: List after an invalidation and a later red
 - **WHEN** an attempt has an invalidated red and a later failing red for `unit`
@@ -406,7 +406,7 @@ Recording a passing check, a red record, or an acceptance bound to the current r
 - **AND** the refusal names the missing check
 
 ### Requirement: Register one check
-`idefactory checks add <kind> --argv <part>...` SHALL add one entry to `checks.json` with the project working-directory policy and the default timeout and artifact list, validated by the same registry rules. It SHALL accept `--argv-file` and `--argv-json` as setup does, SHALL reject a shell command string, and SHALL refuse to replace an entry that already exists. It SHALL NOT change governance settings or the test decision. On non-zero exit in an initialized project, a classified `command.error` and, where already required, deduplicated blocked-stop events and per-item reports are the only exceptions to any no-write condition here.
+`idefactory checks add <kind> --argv <part>...` SHALL add one validated entry to `checks.json` with project cwd policy and default timeout/artifacts, accepting `--argv-file`/`--argv-json`, rejecting shell strings and existing kinds, without changing governance or test decisions. On non-zero exit in an initialized project, only classified `command.error`, deduplicated blocked-stop events, and per-item reports may be written.
 
 #### Scenario: Add a new kind
 - **WHEN** the user runs `idefactory checks add sast --argv semgrep --argv scan`
