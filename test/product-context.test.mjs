@@ -16,6 +16,7 @@ import {
   boundedExcerpt,
   formatProductContextBlock,
   inspectProductContext,
+  listPendingDrafts,
 } from '../src/lib/product-context.mjs';
 
 function makeTempDir(prefix = 'product-context-') {
@@ -127,6 +128,37 @@ test('doctor reports unfilled and missing product context files as warnings, nev
     }
     const filled = doctor(dir);
     assert.equal(filled.warnings.filter((w) => w.includes('.factory/product/')).length, 0);
+
+    const draftPath = path.join(dir, '.factory', 'product', 'vision.draft.md');
+    fs.writeFileSync(draftPath, `${UNFILLED_MARKER}\n# Vision Draft\n\n- Claim [ASSUMPTION]\n`);
+    assert.deepEqual(listPendingDrafts(dir).map((d) => d.relPath), ['.factory/product/vision.draft.md']);
+    const withDraft = doctor(dir);
+    assert.equal(withDraft.warnings.some((w) => w.includes('.factory/product/vision.draft.md')), true);
+    assert.equal(withDraft.errors.filter((e) => e.includes('.factory/product/')).length, 0);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('init and upgrade install factory-product-draft skill and command with drafting guardrails', () => {
+  const dir = makeTempDir();
+  try {
+    initProject(dir);
+    const skillPath = path.join(dir, '.cursor', 'skills', 'factory-product-draft', 'SKILL.md');
+    const commandPath = path.join(dir, '.cursor', 'commands', 'factory-product-draft.md');
+    assert.equal(fs.existsSync(skillPath), true);
+    assert.equal(fs.existsSync(commandPath), true);
+
+    const skill = fs.readFileSync(skillPath, 'utf8');
+    assert.match(skill, /no web research/i);
+    assert.match(skill, /never overwrite/i);
+    assert.match(skill, /\.draft\.md/);
+    assert.match(skill, new RegExp(UNFILLED_MARKER));
+    assert.match(skill, /\[SOURCE:/);
+    assert.match(skill, /\[ASSUMPTION\]/);
+
+    const command = fs.readFileSync(commandPath, 'utf8');
+    assert.match(command, /factory-product-draft/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

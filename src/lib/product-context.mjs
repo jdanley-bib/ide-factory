@@ -18,6 +18,25 @@ export function productContextRelPath(name) {
   return `.factory/product/${name}`;
 }
 
+export function productContextDraftRelPath(name) {
+  const stem = name.replace(/\.md$/i, '');
+  return `.factory/product/${stem}.draft.md`;
+}
+
+export function listPendingDrafts(project) {
+  const dir = path.join(project, '.factory', 'product');
+  if (!fs.existsSync(dir)) return [];
+  const drafts = [];
+  for (const name of PRODUCT_CONTEXT_FILES) {
+    const relPath = productContextDraftRelPath(name);
+    const fullPath = path.join(project, relPath);
+    if (fs.existsSync(fullPath)) {
+      drafts.push({ name, relPath, fullPath });
+    }
+  }
+  return drafts;
+}
+
 export function inspectProductContext(project) {
   return PRODUCT_CONTEXT_FILES.map((name) => {
     const relPath = productContextRelPath(name);

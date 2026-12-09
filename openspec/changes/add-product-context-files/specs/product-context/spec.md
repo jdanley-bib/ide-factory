@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Stores human-authored product and domain context files under `.factory/product/` so every factory role receives bounded excerpts and file paths without web research or model-generated ideation.
+Stores human-authored product and domain context files under `.factory/product/` and provides an IDE-session drafting skill so every factory role receives bounded excerpts and file paths without web research or CLI-launched models.
 
 ## ADDED Requirements
 
@@ -37,7 +37,7 @@ The system SHALL treat a `.factory/product/` file as unfilled when it contains t
 - **THEN** the system classifies `vision.md` as filled
 
 ### Requirement: Doctor warns on unfilled product context files
-`idefactory doctor` SHALL report each unfilled `.factory/product/` file as a warning and SHALL NOT report it as an error. Missing `.factory/product/` files in an existing project SHALL also be reported as warnings, not errors.
+`idefactory doctor` SHALL report each unfilled `.factory/product/` file, each missing `.factory/product/` file, and each pending `.factory/product/<name>.draft.md` file as a warning and SHALL NOT report any of them as an error.
 
 #### Scenario: Unfilled templates after init
 - **WHEN** `idefactory doctor` runs immediately after `idefactory init`
@@ -45,12 +45,17 @@ The system SHALL treat a `.factory/product/` file as unfilled when it contains t
 - **AND** `doctor` records zero errors for `.factory/product/`
 
 #### Scenario: Filled files clear warnings
-- **WHEN** all five `.factory/product/` files are filled and `idefactory doctor` runs
+- **WHEN** all five `.factory/product/` files are filled and no `.draft.md` files exist and `idefactory doctor` runs
 - **THEN** `doctor` emits no warnings about `.factory/product/` files
 
 #### Scenario: Partial fill
 - **WHEN** `vision.md` and `glossary.md` are filled while the other three files remain unfilled templates
 - **THEN** `doctor` warns only about `personas.md`, `constraints.md`, and `codebase-map.md`
+
+#### Scenario: Pending draft file warning
+- **WHEN** `.factory/product/vision.draft.md` exists alongside a filled `vision.md` and `idefactory doctor` runs
+- **THEN** `doctor` reports a warning naming `.factory/product/vision.draft.md`
+- **AND** `doctor` records zero errors for `.factory/product/`
 
 ### Requirement: Bounded product context excerpts
 When building a role packet, the system SHALL extract a bounded excerpt from each filled `.factory/product/` file, preserving the file path so the role can read the full file on demand. Unfilled template files SHALL NOT have their placeholder body excerpted into the packet.
@@ -63,3 +68,22 @@ When building a role packet, the system SHALL extract a bounded excerpt from eac
 - **WHEN** all five `.factory/product/` files are unfilled templates
 - **THEN** no template placeholder body is excerpted into the packet
 - **AND** the packet still names `.factory/product/` file paths or notes that no product context files are filled yet
+
+### Requirement: IDE-session product context drafting
+The factory SHALL ship a `factory-product-draft` skill and `/factory-product-draft` command installed by `init` and `upgrade` so the IDE session model can draft the five `.factory/product/` files from the repository and human-provided material without web research. The CLI SHALL NOT launch a model process for drafting.
+
+#### Scenario: Skill and command are installed
+- **WHEN** `idefactory init` or `idefactory upgrade` runs
+- **THEN** the `factory-product-draft` skill and `/factory-product-draft` command are installed for the project's configured tools
+- **AND** the skill instructs the session model to draft only from the repository and human-provided material with no web research
+
+### Requirement: Draft safety and claim tagging
+The `factory-product-draft` skill SHALL instruct the IDE session model to write drafts only over `.factory/product/` files still carrying `<!-- idefactory:template:unfilled -->` (preserving that marker until human review) or into `.factory/product/<name>.draft.md` when a file is already filled, SHALL prohibit overwriting any filled file, and SHALL require every drafted claim to be tagged as sourced or `ASSUMPTION`.
+
+#### Scenario: Unfilled file receives a marked draft
+- **WHEN** the `factory-product-draft` skill is read for an unfilled `.factory/product/` file
+- **THEN** it tells the session model to preserve `<!-- idefactory:template:unfilled -->`, tag every drafted claim as sourced or `ASSUMPTION`, and ask the human to review and remove the marker to accept the file
+
+#### Scenario: Filled file is never overwritten
+- **WHEN** the `factory-product-draft` skill is read for an already-filled `.factory/product/` file
+- **THEN** it tells the session model never to overwrite the filled file and to write any requested draft to `.factory/product/<name>.draft.md` instead
