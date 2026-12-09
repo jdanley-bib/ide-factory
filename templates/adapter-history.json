@@ -135,6 +135,9 @@
       "d2231d714f5799e769173a7eb9adc72a75c98f0f91646e6fcea016b1cc2b1f94",
       "f66940396eb958d64db1b5d6efdbf57f3a3bee4e59973df04e95c76f82193ba0"
     ],
+    ".agents/skills/factory-product-draft/SKILL.md": [
+      "8f452246f650bb58b5d57999a0b730187f94a350299d22bfd4cc601fb0ad7731"
+    ],
     ".agents/skills/factory-review/SKILL.md": [
       "1333c11969066b6730d2e9bedf05a2bbb882e746e0dd9e93d37fd12331a3d841",
       "343456dd629914dd68ae74cb1c36b2de2591fb21c49303347463be55e54c99ae",
@@ -239,6 +242,9 @@
     ".claude/commands/factory-plan.md": [
       "d94394e363951fd26236770e4b509782dd09e81717cfbad9eababd3514d94fe3",
       "f96045a65c0282787919c1c1f3dd406bb22349429c7153d00aaacb2157401788"
+    ],
+    ".claude/commands/factory-product-draft.md": [
+      "94ef8f7ac83373abba4ff6f8455f33d7972faf5f59361c2787af23083e6f35ae"
     ],
     ".claude/commands/factory-review.md": [
       "2316b5dfe95bb0b378727be7498aaf6b0a31a63da78d937cc6671cfc1eaea788",
@@ -394,6 +400,9 @@
       "b8f8fa9b19eb75bffffb4e7522e3c09d5dc942f85e6e28c2fb4486c50b4bf942",
       "d2231d714f5799e769173a7eb9adc72a75c98f0f91646e6fcea016b1cc2b1f94",
       "f66940396eb958d64db1b5d6efdbf57f3a3bee4e59973df04e95c76f82193ba0"
+    ],
+    ".claude/skills/factory-product-draft/SKILL.md": [
+      "8f452246f650bb58b5d57999a0b730187f94a350299d22bfd4cc601fb0ad7731"
     ],
     ".claude/skills/factory-review/SKILL.md": [
       "1333c11969066b6730d2e9bedf05a2bbb882e746e0dd9e93d37fd12331a3d841",
@@ -625,6 +634,9 @@
       "d2231d714f5799e769173a7eb9adc72a75c98f0f91646e6fcea016b1cc2b1f94",
       "f66940396eb958d64db1b5d6efdbf57f3a3bee4e59973df04e95c76f82193ba0"
     ],
+    ".cline/skills/factory-product-draft/SKILL.md": [
+      "8f452246f650bb58b5d57999a0b730187f94a350299d22bfd4cc601fb0ad7731"
+    ],
     ".cline/skills/factory-review/SKILL.md": [
       "1333c11969066b6730d2e9bedf05a2bbb882e746e0dd9e93d37fd12331a3d841",
       "343456dd629914dd68ae74cb1c36b2de2591fb21c49303347463be55e54c99ae",
@@ -720,6 +732,9 @@
     ".cline/workflows/factory-plan.md": [
       "9d186a57e3f3ae188a0a4ee9f5823a1563ae2cbaa80cc5033609b94fc8218154"
     ],
+    ".cline/workflows/factory-product-draft.md": [
+      "cc5a61e673646f776fa26a2f6bbed7b795f2b41309bb76ba3fa3e8b5e3f5c1f6"
+    ],
     ".cline/workflows/factory-review.md": [
       "22fcefd65e9895cd2ae4727ed95f91ebba066ef128c883d9310f6adba5efe5ec",
       "28ed3a71ed3b0fbe689e6e06ea9b6a2845de3d4c532fa0ab02c369b4c26e10d8",
@@ -750,6 +765,9 @@
     ".cursor/commands/factory-plan.md": [
       "d94394e363951fd26236770e4b509782dd09e81717cfbad9eababd3514d94fe3",
       "f96045a65c0282787919c1c1f3dd406bb22349429c7153d00aaacb2157401788"
+    ],
+    ".cursor/commands/factory-product-draft.md": [
+      "94ef8f7ac83373abba4ff6f8455f33d7972faf5f59361c2787af23083e6f35ae"
     ],
     ".cursor/commands/factory-review.md": [
       "2316b5dfe95bb0b378727be7498aaf6b0a31a63da78d937cc6671cfc1eaea788",
@@ -925,6 +943,9 @@
       "d2231d714f5799e769173a7eb9adc72a75c98f0f91646e6fcea016b1cc2b1f94",
       "f66940396eb958d64db1b5d6efdbf57f3a3bee4e59973df04e95c76f82193ba0"
     ],
+    ".cursor/skills/factory-product-draft/SKILL.md": [
+      "8f452246f650bb58b5d57999a0b730187f94a350299d22bfd4cc601fb0ad7731"
+    ],
     ".cursor/skills/factory-review/SKILL.md": [
       "1333c11969066b6730d2e9bedf05a2bbb882e746e0dd9e93d37fd12331a3d841",
       "343456dd629914dd68ae74cb1c36b2de2591fb21c49303347463be55e54c99ae",
@@ -1071,6 +1092,9 @@
     ".github/prompts/factory-plan.prompt.md": [
       "2dfa75e6313f5f62d4cdbf3f927deccbeb554c2c9c5dba9d44d4d9392e093265",
       "d10e8b4b82099395aa26811a85a453b1fbe88ae506ca9f50215fc359fd5128fd"
+    ],
+    ".github/prompts/factory-product-draft.prompt.md": [
+      "e046d69a9c1486d46c5a73e005317f64bfd3688123013edd58659cce11cd6fbc"
     ],
     ".github/prompts/factory-review.prompt.md": [
       "1d0a71c735a08078f0220d272431c3841be3f1ef686b013bcf4f771e0ce64b5b",
@@ -1226,6 +1250,9 @@
       "b8f8fa9b19eb75bffffb4e7522e3c09d5dc942f85e6e28c2fb4486c50b4bf942",
       "d2231d714f5799e769173a7eb9adc72a75c98f0f91646e6fcea016b1cc2b1f94",
       "f66940396eb958d64db1b5d6efdbf57f3a3bee4e59973df04e95c76f82193ba0"
+    ],
+    ".github/skills/factory-product-draft/SKILL.md": [
+      "8f452246f650bb58b5d57999a0b730187f94a350299d22bfd4cc601fb0ad7731"
     ],
     ".github/skills/factory-review/SKILL.md": [
       "1333c11969066b6730d2e9bedf05a2bbb882e746e0dd9e93d37fd12331a3d841",

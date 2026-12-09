@@ -106,6 +106,10 @@ export const COMMANDS = [
     name: 'factory-setup',
     description: 'Confirm the test command and governance mode, then record them',
   },
+  {
+    name: 'factory-product-draft',
+    description: 'Draft unfilled .factory/product/ files from the repo and human-provided material',
+  },
 ];
 
 /**

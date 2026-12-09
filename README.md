@@ -67,7 +67,7 @@ The tool-neutral core installs `.factory/`, the skills under `.agents/skills`, a
 
 ### The shared skill directory
 
-Skills are written to the smallest set of directories that every selected tool reads. `grok-build` reads `.agents/skills` and `.cursor/skills`, `copilot` reads `.agents/skills` and `.github/skills`, `claude` reads only `.claude/skills`, and `cline` reads only `.cline/skills`. So `grok-build` with `copilot` shares one copy in `.agents/skills`, and a one-tool install writes one skill directory instead of five. Rules, commands, agent files, and instruction sections are written per selected tool. Copilot gets no `.github/prompts/factory-*.prompt.md`: its seven commands are the skills `factory-status`, `factory-plan`, `factory-build`, `factory-run`, `factory-full`, `factory-review`, and `factory-setup` in the shared directory.
+Skills are written to the smallest set of directories that every selected tool reads. `grok-build` reads `.agents/skills` and `.cursor/skills`, `copilot` reads `.agents/skills` and `.github/skills`, `claude` reads only `.claude/skills`, and `cline` reads only `.cline/skills`. So `grok-build` with `copilot` shares one copy in `.agents/skills`, and a one-tool install writes one skill directory instead of five. Rules, commands, agent files, and instruction sections are written per selected tool. Copilot gets no `.github/prompts/factory-*.prompt.md`: its eight commands are the skills `factory-status`, `factory-plan`, `factory-build`, `factory-run`, `factory-full`, `factory-review`, `factory-setup`, and `factory-product-draft` in the shared directory.
 
 ### Changing the selection and retirement
 
@@ -162,7 +162,15 @@ flowchart TD
   complete --> done
 ```
 
-Grok Build and Claude slash commands, and the Copilot skills of the same names, are `/factory-status`, `/factory-plan`, `/factory-build`, `/factory-run`, `/factory-full`, `/factory-review`, and `/factory-setup`. Cline workflows use the filename, for example `/factory-status.md`.
+Grok Build and Claude slash commands, and the Copilot skills of the same names, are `/factory-status`, `/factory-plan`, `/factory-build`, `/factory-run`, `/factory-full`, `/factory-review`, `/factory-setup`, and `/factory-product-draft`. Cline workflows use the filename, for example `/factory-status.md`.
+
+## Product context
+
+`idefactory init` and `idefactory upgrade` scaffold five short human-authored templates under `.factory/product/`: `vision.md`, `personas.md`, `glossary.md`, `constraints.md`, and `codebase-map.md`. Neither command overwrites an existing file. Each untouched template starts with `<!-- idefactory:template:unfilled -->`.
+
+- **Role packets:** `idefactory next` and `idefactory run` include a `Product context` section with the `.factory/product/` file paths and bounded excerpts (400 characters per file, 2000 characters total) of filled files while keeping single-role charter and history isolation intact. Unfilled template text is not excerpted.
+- **IDE-session drafting:** Run `/factory-product-draft` (the `factory-product-draft` skill) to have the IDE session model draft unfilled `.factory/product/` files from this repository and human-provided material, with no web research. Drafts keep `<!-- idefactory:template:unfilled -->` at the top so the human must review and remove the marker to accept each file, never overwrite already-filled files (writing `.factory/product/<name>.draft.md` instead), and tag every drafted claim as `[SOURCE: ...]` or `[ASSUMPTION]`. The CLI never launches a model.
+- **Doctor warnings:** `idefactory doctor` reports missing, unfilled, or pending `.draft.md` files under `.factory/product/` as warnings, not errors.
 
 ## Where run state lives
 
@@ -171,7 +179,7 @@ Grok Build and Claude slash commands, and the Copilot skills of the same names, 
 - `local` is the default for a new project inside a git worktree. The run state the tool writes (`.factory/attempts/`, `.factory/work/index.json`, `.factory/work/items/`, `.factory/work/pending/`, `.factory/orchestration/`, `.factory/observability/`, `.factory/ledger.jsonl`, `.factory/active-change.json`, `.factory/identity/now.md`, and `.factory/blocked/`) is kept under `idefactory/` in the git common directory instead. Linked worktrees of one clone share it. It is not part of any commit, so recording a check or a transition never needs one, and `complete` leaves only the change's `tasks.md` and the scribe's history dirty.
 - `project` keeps those paths under `.factory/`, as every project did before. A project outside git records `project`, and so does a project whose config has no `state.location`.
 
-Approvals, exceptions, `decisions.md`, reconciliations, agent histories, methods, and configuration stay in `.factory/` and in git under both locations. A cloud run or a second clone does not see another machine's local run state; the pushed branch carries the product and those tracked records.
+Approvals, exceptions, `decisions.md`, reconciliations, agent histories, methods, `.factory/product/`, and configuration stay in `.factory/` and in git under both locations. A cloud run or a second clone does not see another machine's local run state; the pushed branch carries the product and those tracked records.
 
 Move an existing project with `idefactory upgrade --state local --dry-run`, then without `--dry-run`. It prints each move first, copies the files byte for byte, stages the removal of the tracked ones, and commits nothing; you review and commit the removal once. `IDEFACTORY_STATE=project idefactory init` records `project` for a new project in git.
 

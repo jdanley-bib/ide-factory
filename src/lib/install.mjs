@@ -21,6 +21,7 @@ import { syncAdapters } from './adapter-sync.mjs';
 import { runOpenspec } from './openspec-cli.mjs';
 import { writeShareSetting } from './reflection-consent.mjs';
 import { readSelection, recordSelectionIfAbsent, toolFor } from './tools.mjs';
+import { PRODUCT_CONTEXT_FILES } from './product-context.mjs';
 
 const LEGACY_OPENSPEC_TOOLS = 'cursor,github-copilot,claude';
 
@@ -35,6 +36,7 @@ const STATE_FILES = [
   'README.md',
   'identity/now.md',
   'identity/wisdom.md',
+  ...PRODUCT_CONTEXT_FILES.map((name) => `product/${name}`),
 ];
 
 function syncOptions(options) {
@@ -84,9 +86,21 @@ export function upgradeProject(project, options = {}) {
   }
   const sync = syncAdapters(project, { command: 'upgrade', ...syncOptions(options), dryRun: Boolean(options.dryRun) });
   if (options.dryRun) return { sync, reflection: null };
+  const productCreated = writeProductContextTemplates(project);
   if (options.share === 'on' || options.share === 'off') writeShareSetting(project, options.share);
-  ledger(project, 'upgrade', { adapters: sync.report.summary });
+  ledger(project, 'upgrade', { adapters: sync.report.summary, ...(productCreated.length ? { productContextCreated: productCreated } : {}) });
   return { sync, reflection: options.share === 'on' || options.share === 'off' ? { share: options.share } : null };
+}
+
+function writeProductContextTemplates(project) {
+  const created = [];
+  for (const name of PRODUCT_CONTEXT_FILES) {
+    const rel = `product/${name}`;
+    const from = path.join(templatesRoot, 'factory', rel);
+    const to = factoryPath(project, rel);
+    if (writeIfMissing(to, readText(from))) created.push(rel);
+  }
+  return created;
 }
 
 function plannedState(project) {

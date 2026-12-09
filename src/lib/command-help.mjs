@@ -120,6 +120,7 @@ export const COMMANDS = [
       notes: [
         'A new project records reflection.share undecided unless --share-reflections or --no-share-reflections is given. An interactive init asks once with no as the default; a non-interactive init leaves sharing undecided. Init prints what is shared, that issues are posted under the GitHub account of whoever runs reflect submit, a sample body, and idefactory reflect share on|off.',
         'An existing .factory/config.json is left byte for byte as it is, and the two share flags do not change it.',
+        'Init scaffolds missing .factory/product/ templates (vision.md, personas.md, glossary.md, constraints.md, codebase-map.md) marked unfilled without overwriting existing files. Use /factory-product-draft in the IDE session to draft unfilled files from the repo and human-provided material.',
       ],
     },
   ),
@@ -199,6 +200,7 @@ export const COMMANDS = [
         'Exits 3 when a file is preserved or malformed.',
         '.factory/governance.md is generated like the other files. An edited copy is never overwritten: when the shipped governance has changed, it is reported as preserved and the run exits 3. Replace it with --replace .factory/governance.md, which keeps a backup, or pin it with idefactory adapters pin.',
         'Upgrade prints a notice naming reflection.share and its current value. When the setting is absent, a non-interactive upgrade leaves the project undecided and an interactive upgrade asks once and records the answer. A recorded on or off is preserved and never asked again.',
+        'Upgrade also scaffolds any missing .factory/product/ templates without overwriting existing files (and writes nothing on --dry-run). Use /factory-product-draft in the IDE session to draft unfilled files.',
       ],
     },
   ),
@@ -231,6 +233,9 @@ export const COMMANDS = [
     effects: READ_ONLY,
     arguments: [PATH_ARG('Project directory. Defaults to the current directory.')],
     examples: ['idefactory doctor'],
+    notes: [
+      'Reports missing, unfilled, or pending .draft.md files under .factory/product/ as warnings, not errors. Use /factory-product-draft in the IDE session to draft unfilled files.',
+    ],
   }),
   leaf(['status'], 'Show halt, the active change, the roster, and work queue counts.', 'idefactory status [--json] [path]', {
     effects: READ_ONLY,

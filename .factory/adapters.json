@@ -26,6 +26,9 @@
     ".agents/skills/factory-plan/SKILL.md": {
       "digest": "f66940396eb958d64db1b5d6efdbf57f3a3bee4e59973df04e95c76f82193ba0"
     },
+    ".agents/skills/factory-product-draft/SKILL.md": {
+      "digest": "8f452246f650bb58b5d57999a0b730187f94a350299d22bfd4cc601fb0ad7731"
+    },
     ".agents/skills/factory-review/SKILL.md": {
       "digest": "8b7231b8596a2140108ef954f129ff6f7979c5b6ba5f93a6b0d7b70a31a4976e"
     },
@@ -52,6 +55,9 @@
     },
     ".claude/commands/factory-plan.md": {
       "digest": "f96045a65c0282787919c1c1f3dd406bb22349429c7153d00aaacb2157401788"
+    },
+    ".claude/commands/factory-product-draft.md": {
+      "digest": "94ef8f7ac83373abba4ff6f8455f33d7972faf5f59361c2787af23083e6f35ae"
     },
     ".claude/commands/factory-review.md": {
       "digest": "7d10c9fcf1a29a004bc0208f2435e9276deaf37e16dfa54beda8de44026e78f1"
@@ -88,6 +94,9 @@
     },
     ".claude/skills/factory-plan/SKILL.md": {
       "digest": "f66940396eb958d64db1b5d6efdbf57f3a3bee4e59973df04e95c76f82193ba0"
+    },
+    ".claude/skills/factory-product-draft/SKILL.md": {
+      "digest": "8f452246f650bb58b5d57999a0b730187f94a350299d22bfd4cc601fb0ad7731"
     },
     ".claude/skills/factory-review/SKILL.md": {
       "digest": "8b7231b8596a2140108ef954f129ff6f7979c5b6ba5f93a6b0d7b70a31a4976e"
@@ -134,6 +143,9 @@
     ".cline/skills/factory-plan/SKILL.md": {
       "digest": "f66940396eb958d64db1b5d6efdbf57f3a3bee4e59973df04e95c76f82193ba0"
     },
+    ".cline/skills/factory-product-draft/SKILL.md": {
+      "digest": "8f452246f650bb58b5d57999a0b730187f94a350299d22bfd4cc601fb0ad7731"
+    },
     ".cline/skills/factory-review/SKILL.md": {
       "digest": "8b7231b8596a2140108ef954f129ff6f7979c5b6ba5f93a6b0d7b70a31a4976e"
     },
@@ -161,6 +173,9 @@
     ".cline/workflows/factory-plan.md": {
       "digest": "9d186a57e3f3ae188a0a4ee9f5823a1563ae2cbaa80cc5033609b94fc8218154"
     },
+    ".cline/workflows/factory-product-draft.md": {
+      "digest": "cc5a61e673646f776fa26a2f6bbed7b795f2b41309bb76ba3fa3e8b5e3f5c1f6"
+    },
     ".cline/workflows/factory-review.md": {
       "digest": "612e5382dacfe04f8fd6d00efb10901f913a327c5f10a98c77e18386c9fc97c9"
     },
@@ -181,6 +196,9 @@
     },
     ".cursor/commands/factory-plan.md": {
       "digest": "f96045a65c0282787919c1c1f3dd406bb22349429c7153d00aaacb2157401788"
+    },
+    ".cursor/commands/factory-product-draft.md": {
+      "digest": "94ef8f7ac83373abba4ff6f8455f33d7972faf5f59361c2787af23083e6f35ae"
     },
     ".cursor/commands/factory-review.md": {
       "digest": "7d10c9fcf1a29a004bc0208f2435e9276deaf37e16dfa54beda8de44026e78f1"
@@ -221,6 +239,9 @@
     ".cursor/skills/factory-plan/SKILL.md": {
       "digest": "f66940396eb958d64db1b5d6efdbf57f3a3bee4e59973df04e95c76f82193ba0"
     },
+    ".cursor/skills/factory-product-draft/SKILL.md": {
+      "digest": "8f452246f650bb58b5d57999a0b730187f94a350299d22bfd4cc601fb0ad7731"
+    },
     ".cursor/skills/factory-review/SKILL.md": {
       "digest": "8b7231b8596a2140108ef954f129ff6f7979c5b6ba5f93a6b0d7b70a31a4976e"
     },
@@ -257,6 +278,9 @@
     ".github/prompts/factory-plan.prompt.md": {
       "digest": "d10e8b4b82099395aa26811a85a453b1fbe88ae506ca9f50215fc359fd5128fd"
     },
+    ".github/prompts/factory-product-draft.prompt.md": {
+      "digest": "e046d69a9c1486d46c5a73e005317f64bfd3688123013edd58659cce11cd6fbc"
+    },
     ".github/prompts/factory-review.prompt.md": {
       "digest": "c956dfa780324b2a77c17cffdd308273e9080cd762963c83336c1cc88dadc117"
     },
@@ -292,6 +316,9 @@
     },
     ".github/skills/factory-plan/SKILL.md": {
       "digest": "f66940396eb958d64db1b5d6efdbf57f3a3bee4e59973df04e95c76f82193ba0"
+    },
+    ".github/skills/factory-product-draft/SKILL.md": {
+      "digest": "8f452246f650bb58b5d57999a0b730187f94a350299d22bfd4cc601fb0ad7731"
     },
     ".github/skills/factory-review/SKILL.md": {
       "digest": "8b7231b8596a2140108ef954f129ff6f7979c5b6ba5f93a6b0d7b70a31a4976e"
