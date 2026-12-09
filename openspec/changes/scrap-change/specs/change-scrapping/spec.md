@@ -60,8 +60,8 @@ For every active (non-revoked) scoped approval under `.factory/approvals/` whose
 
 #### Scenario: Active lockout is not silently cleared
 - **WHEN** a project-wide reviewer lockout is active and a human scraps `<change>`
-- **THEN** the lockout record under `.factory/orchestration/lockouts/` remains active and unresolved
-- **AND** the scrap report notes that an active lockout still requires `idefactory lockout resolve`
+- **THEN** `idefactory scrap` succeeds and leaves the lockout record under `.factory/orchestration/lockouts/` active and unresolved
+- **AND** the scrap report warns that an active lockout still requires `idefactory lockout resolve` and the `change.scrapped` control event records `activeLockout: true`
 
 ### Requirement: Scrap requires human confirmation and identity guardrails
 Mutating execution of `idefactory scrap <change>` SHALL refuse and write nothing when `HALT` is present, when `--confirm` is omitted, when `--by <id>` is missing or invalid, when `--reason "<why>"` is missing or empty, or (under governance policy version 2) when `--principal-provider` and `--principal-subject` do not verify a principal matching `--by`.
@@ -102,3 +102,15 @@ When `--delete-branch` is passed with `--confirm`, `idefactory scrap` SHALL dele
 - **WHEN** `factory/<change>` is currently checked out in the working tree or a linked worktree and `--delete-branch` is passed
 - **THEN** `idefactory scrap` exits non-zero with classified code `scrap-branch-in-use`
 - **AND** neither the branch nor any OpenSpec or `.factory/` file is deleted
+
+### Requirement: Retained local branch blocks fresh start until cleared by a human
+When `idefactory scrap <change>` retains an existing local `factory/<change>` branch, it SHALL record `branchRetained: true` in the `change.scrapped` event. Subsequent `board claim`, `sync-tasks`, and `run` commands for `<change>` SHALL refuse with `scrapped-branch-present` until `refs/heads/factory/<change>` no longer exists, at which point they SHALL record `scrap.branch-cleared` and proceed.
+
+#### Scenario: Retained branch blocks sync-tasks, run, and board claim
+- **WHEN** `<change>` was scrapped without `--delete-branch` while local `factory/<change>` existed, and a caller later runs `sync-tasks <change>`, `run --change <change>`, or `board claim <change>` while `factory/<change>` still exists
+- **THEN** the command refuses with classified blocked-state code `scrapped-branch-present` and instructs a human to delete or rename `factory/<change>`
+
+#### Scenario: Deleting or renaming the retained branch clears the guard permanently
+- **WHEN** a human deletes or renames the retained `factory/<change>` branch and then runs `sync-tasks <change>` or `run --change <change>`
+- **THEN** the factory records `scrap.branch-cleared` in `.factory/observability/events.jsonl` and proceeds normally
+- **AND** creating a new `factory/<change>` branch later (such as via `idefactory pr open`) does not re-trigger `scrapped-branch-present`
