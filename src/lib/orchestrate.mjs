@@ -29,6 +29,7 @@ import {
   parseExposedHostMetric,
   pauseRunSession,
   recordItemAgentStep,
+  recordItemFingerprint,
   refreshCompletedTasks,
   refreshFailures,
   refreshItemFailures,
@@ -38,6 +39,14 @@ import {
 } from './run-session.mjs';
 import { buildCheckpoint, describeDrift } from './run-checkpoint.mjs';
 import { evaluateConditionStop } from './run-stop.mjs';
+import {
+  buildStepFingerprint,
+  computeDiffHash,
+  detectConsecutiveLoop,
+  failureCodeForRecord,
+  latestFailingCheck,
+  resolveLoopRepeatThreshold,
+} from './stuck-detection.mjs';
 import { classifyCheckOutcome, isRequiredTestKind, retryKey } from './red-evidence.mjs';
 import { describeException, listAttemptExceptions } from './red-exceptions.mjs';
 import { describeReopens } from './attempt-reopen.mjs';
@@ -474,6 +483,52 @@ function runFactoryCore(project, env, {
           stopReason: 'unchanged-state',
           request: null,
         };
+      }
+      const failing = latestFailingCheck(attempt);
+      if (failing) {
+        const threshold = resolveLoopRepeatThreshold(config);
+        const stepFp = buildStepFingerprint({
+          checkKind: failing.kind || 'none',
+          failureCode: failureCodeForRecord(failing),
+          diffHash: computeDiffHash(project),
+          commandDigest: failing.commandDigest || 'none',
+        });
+        session = recordItemFingerprint(project, session, item.id, stepFp, { maxEntries: threshold, now });
+        const loop = detectConsecutiveLoop(session.itemBudgets?.[item.id]?.recentFingerprints, threshold);
+        if (loop.detected) {
+          const shortDiff = stepFp.diffHash.slice(0, 19);
+          session = closeRunSession(project, session, 'loop-detected', {
+            stopContext: {
+              task: item.id,
+              attemptId: attempt.id,
+              attemptState: attempt.state,
+              checkKind: stepFp.checkKind,
+              failureCode: stepFp.failureCode,
+              diffHash: stepFp.diffHash,
+              commandDigest: stepFp.commandDigest,
+              repeatCount: loop.repeatCount,
+            },
+          });
+          appendControlEvent(project, {
+            type: 'loop-detected',
+            time: now.toISOString(),
+            change,
+            task: item.id,
+            attemptId: attempt.id,
+            runId: session.runId,
+            checkKind: stepFp.checkKind,
+            failureCode: stepFp.failureCode,
+            diffHash: stepFp.diffHash,
+            commandDigest: stepFp.commandDigest,
+            repeatCount: loop.repeatCount,
+          });
+          return {
+            code: EXIT_OK,
+            text: `Run stopped (loop-detected) for ${change} on ${item.id}: check ${stepFp.checkKind} repeated ${loop.repeatCount} times with diff ${shortDiff}.\n`,
+            stopReason: 'loop-detected',
+            request: null,
+          };
+        }
       }
       if (focus.resume) focus.resume.liveFingerprint = fingerprint;
       session = recordPendingStopCleared(project, session);
