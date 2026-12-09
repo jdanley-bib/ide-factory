@@ -200,8 +200,12 @@ export function validateRunSession(session) {
 
 function optionalLifecycleFields(session) {
   const checkpoint = normalizeCheckpoint(session.checkpoint);
+  const recoveryRungsTried = session.recoveryRungsTried && typeof session.recoveryRungsTried === 'object' && !Array.isArray(session.recoveryRungsTried)
+    ? session.recoveryRungsTried
+    : null;
   return {
     ...(checkpoint ? { checkpoint } : {}),
+    ...(recoveryRungsTried ? { recoveryRungsTried } : {}),
     ...(Number.isInteger(session.resumeCount) && session.resumeCount >= 0 ? { resumeCount: session.resumeCount } : {}),
     ...(typeof session.segmentStartedAt === 'string' && session.segmentStartedAt ? { segmentStartedAt: session.segmentStartedAt } : {}),
     ...(typeof session.resumedFrom === 'string' && session.resumedFrom ? { resumedFrom: session.resumedFrom } : {}),
