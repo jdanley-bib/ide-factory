@@ -61,7 +61,7 @@ Under the local location, the system SHALL keep these paths out of the worktree:
 - **THEN** no commit on the product branch has changed paths that are all run state
 
 ### Requirement: Human records stay in the worktree
-Under every location, the system SHALL keep these paths in the worktree and tracked: `.factory/approvals/`, `.factory/exceptions/`, `.factory/decisions.md`, `.factory/work/reconciliations/`, `.factory/agents/`, `.factory/methods/`, and the project configuration (`config.json`, `checks.json`, `profiles.json`, and the roster files).
+Under every location, the system SHALL keep these paths in the worktree and tracked: `.factory/approvals/`, `.factory/exceptions/`, `.factory/decisions.md`, `.factory/work/reconciliations/`, `.factory/agents/`, `.factory/methods/`, `.factory/product/`, and the project configuration (`config.json`, `checks.json`, `profiles.json`, and the roster files).
 
 #### Scenario: Approval is written to the worktree
 - **WHEN** a human approval is recorded in a project with the local location
@@ -70,6 +70,10 @@ Under every location, the system SHALL keep these paths in the worktree and trac
 #### Scenario: Agent history is written to the worktree
 - **WHEN** the scribe updates a role history in a project with the local location
 - **THEN** the file is under `.factory/agents/<role>/history.md` in the worktree
+
+#### Scenario: Product context stays in the worktree
+- **WHEN** `idefactory init` runs in a git project with `state.location` set to `local`
+- **THEN** `.factory/product/` files are written under `.factory/product/` in the worktree, not in the git common directory
 
 ### Requirement: Moving run state keeps every record
 The upgrade command with `--state local` SHALL print the planned moves before it writes any file, SHALL keep every record byte for byte, SHALL stage the removal of the moved tracked paths from the index without committing, and SHALL write nothing on a dry run. The number of records in the local store afterward SHALL equal the number of tracked records before. On non-zero exit in an initialized project, a classified `command.error` and, where already required, deduplicated blocked-stop events and per-item reports are the only exceptions to any no-write condition here.
