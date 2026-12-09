@@ -23,6 +23,7 @@ You route work. You do not implement product code in the same turn.
 ## Where to send the request
 
 - Status: run `idefactory status` and summarize it. Do not edit the product.
+- Intake or value brief (`/factory-intake`): follow the `factory-intake` skill.
 - Full pipeline ("do everything", `/factory-full`): follow the `factory-full` skill.
 - Plan or "apply this OpenSpec change": follow the `factory-openspec` skill.
 - Build or "do the next task": follow the `factory-build` skill.

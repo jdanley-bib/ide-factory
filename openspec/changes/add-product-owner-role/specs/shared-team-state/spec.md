@@ -12,3 +12,13 @@ The system SHALL record Lead, Product Owner, Architect, Engineer, Test Engineer,
 #### Scenario: Default routing file
 - **WHEN** init finishes with the default preset
 - **THEN** `routing.md` includes an intake / value-brief row with Product Owner as primary
+
+## ADDED Requirements
+
+### Requirement: Upgrade warns on roster drift without overwriting
+`idefactory upgrade` SHALL preserve existing `.factory/team.md`, `.factory/routing.md`, and `.factory/agents/` files (matching Governance Rule 7), and SHALL emit a warning naming any missing roles or differing roster files and encouraging `idefactory init --force-roster`.
+
+#### Scenario: Upgrade in project missing product-owner role
+- **WHEN** `idefactory upgrade` runs in a project initialized before `product-owner` was added
+- **THEN** existing `.factory/team.md`, `.factory/routing.md`, and `.factory/agents/` are not overwritten
+- **AND** upgrade emits a warning naming the missing `product-owner` role and suggesting `idefactory init --force-roster`

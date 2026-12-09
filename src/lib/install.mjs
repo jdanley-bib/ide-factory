@@ -85,11 +85,47 @@ export function upgradeProject(project, options = {}) {
     throw new ClassifiedError('factory-not-initialized', 'No .factory/ team state. Run idefactory init first.');
   }
   const sync = syncAdapters(project, { command: 'upgrade', ...syncOptions(options), dryRun: Boolean(options.dryRun) });
-  if (options.dryRun) return { sync, reflection: null };
+  const rosterWarnings = rosterDriftWarnings(project);
+  if (options.dryRun) return { sync, reflection: null, rosterWarnings };
   const productCreated = writeProductContextTemplates(project);
   if (options.share === 'on' || options.share === 'off') writeShareSetting(project, options.share);
   ledger(project, 'upgrade', { adapters: sync.report.summary, ...(productCreated.length ? { productContextCreated: productCreated } : {}) });
-  return { sync, reflection: options.share === 'on' || options.share === 'off' ? { share: options.share } : null };
+  return { sync, reflection: options.share === 'on' || options.share === 'off' ? { share: options.share } : null, rosterWarnings };
+}
+
+function normalizeText(text) {
+  return text.replace(/\r\n/g, '\n').trimEnd();
+}
+
+function rosterDriftWarnings(project) {
+  const missingRoles = [];
+  const differing = [];
+  for (const rel of ['team.md', 'routing.md']) {
+    const current = factoryPath(project, rel);
+    const tpl = path.join(templatesRoot, 'factory', rel);
+    if (!fs.existsSync(current)) differing.push(`.factory/${rel}`);
+    else if (normalizeText(readText(current)) !== normalizeText(readText(tpl))) differing.push(`.factory/${rel}`);
+  }
+  for (const role of ROLES) {
+    const charterPath = factoryPath(project, 'agents', role, 'charter.md');
+    const historyPath = factoryPath(project, 'agents', role, 'history.md');
+    if (!fs.existsSync(charterPath) || !fs.existsSync(historyPath)) {
+      missingRoles.push(role);
+      continue;
+    }
+    const tplCharter = path.join(templatesRoot, 'factory', 'agents', role, 'charter.md');
+    if (normalizeText(readText(charterPath)) !== normalizeText(readText(tplCharter))) {
+      differing.push(`.factory/agents/${role}/charter.md`);
+    }
+  }
+  const warnings = [];
+  if (missingRoles.length) {
+    warnings.push(`Roster is missing role(s): ${missingRoles.join(', ')}. Existing roster files were preserved; run \`idefactory init --force-roster\` to refresh.`);
+  }
+  if (differing.length) {
+    warnings.push(`Roster file(s) differ from current templates: ${differing.join(', ')}. Existing roster files were preserved; run \`idefactory init --force-roster\` to refresh.`);
+  }
+  return warnings;
 }
 
 function writeProductContextTemplates(project) {

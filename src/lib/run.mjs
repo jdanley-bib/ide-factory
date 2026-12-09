@@ -316,7 +316,7 @@ async function dispatchCommand(cmd, ctx) {
         return 0;
       }
       const asked = await askUpgradeShare(project, parsed, isTTY, dryRun, ask);
-      const { sync, reflection } = upgradeProject(project, { dryRun, share: asked, ...adapterOptions(parsed) });
+      const { sync, reflection, rosterWarnings = [] } = upgradeProject(project, { dryRun, share: asked, ...adapterOptions(parsed) });
       if (sync.report.exitCode) setFailure('adapter-conflicts');
       if (parsed.flags.json) {
         out(JSON.stringify(sync.report, null, 2));
@@ -325,6 +325,7 @@ async function dispatchCommand(cmd, ctx) {
       if (dryRun) out('Dry run: nothing was written.');
       else out(`Upgraded adapters in ${project}`);
       for (const line of formatReport(sync.report)) out(line);
+      for (const warning of rosterWarnings) out(`Warning: ${warning}`);
       if (reflection) out(`reflection.share recorded: ${reflection.share}`);
       for (const line of shareNoticeLines(readShareSetting(project))) out(line);
       if (!dryRun) reportSetupGaps(project, out);

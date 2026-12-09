@@ -67,7 +67,7 @@ The tool-neutral core installs `.factory/`, the skills under `.agents/skills`, a
 
 ### The shared skill directory
 
-Skills are written to the smallest set of directories that every selected tool reads. `grok-build` reads `.agents/skills` and `.cursor/skills`, `copilot` reads `.agents/skills` and `.github/skills`, `claude` reads only `.claude/skills`, and `cline` reads only `.cline/skills`. So `grok-build` with `copilot` shares one copy in `.agents/skills`, and a one-tool install writes one skill directory instead of five. Rules, commands, agent files, and instruction sections are written per selected tool. Copilot gets no `.github/prompts/factory-*.prompt.md`: its eight commands are the skills `factory-status`, `factory-plan`, `factory-build`, `factory-run`, `factory-full`, `factory-review`, `factory-setup`, and `factory-product-draft` in the shared directory.
+Skills are written to the smallest set of directories that every selected tool reads. `grok-build` reads `.agents/skills` and `.cursor/skills`, `copilot` reads `.agents/skills` and `.github/skills`, `claude` reads only `.claude/skills`, and `cline` reads only `.cline/skills`. So `grok-build` with `copilot` shares one copy in `.agents/skills`, and a one-tool install writes one skill directory instead of five. Rules, commands, agent files, and instruction sections are written per selected tool. Copilot gets no `.github/prompts/factory-*.prompt.md`: its nine commands are the skills `factory-status`, `factory-intake`, `factory-plan`, `factory-build`, `factory-run`, `factory-full`, `factory-review`, `factory-setup`, and `factory-product-draft` in the shared directory.
 
 ### Changing the selection and retirement
 
@@ -162,7 +162,7 @@ flowchart TD
   complete --> done
 ```
 
-Grok Build and Claude slash commands, and the Copilot skills of the same names, are `/factory-status`, `/factory-plan`, `/factory-build`, `/factory-run`, `/factory-full`, `/factory-review`, `/factory-setup`, and `/factory-product-draft`. Cline workflows use the filename, for example `/factory-status.md`.
+Grok Build and Claude slash commands, and the Copilot skills of the same names, are `/factory-status`, `/factory-intake`, `/factory-plan`, `/factory-build`, `/factory-run`, `/factory-full`, `/factory-review`, `/factory-setup`, and `/factory-product-draft`. Cline workflows use the filename, for example `/factory-status.md`.
 
 ## Product context
 

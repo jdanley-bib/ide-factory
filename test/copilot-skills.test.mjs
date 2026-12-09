@@ -8,7 +8,7 @@ import { cleanup, idefactory, repoRoot, tempProject } from './helpers.mjs';
 
 const NEUTRAL = { IDEFACTORY_TOOLS: '', CURSOR_AGENT: '' };
 const NEW_SKILLS = { 'factory-status': 'factory-coordinator', 'factory-plan': 'factory-openspec', 'factory-review': 'reviewer charter' };
-const COMMAND_NAMES = ['factory-status', 'factory-plan', 'factory-build', 'factory-run', 'factory-full', 'factory-review', 'factory-setup', 'factory-product-draft'];
+const COMMAND_NAMES = ['factory-status', 'factory-intake', 'factory-plan', 'factory-build', 'factory-run', 'factory-full', 'factory-review', 'factory-setup', 'factory-product-draft'];
 
 function read(dir, rel) {
   return fs.readFileSync(path.join(dir, rel), 'utf8');

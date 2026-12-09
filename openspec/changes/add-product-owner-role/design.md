@@ -29,8 +29,8 @@ This change builds on `#74` (`add-product-context-files`), which introduced `.fa
 
 2. **Place `product-owner` in `ROLES` and `templates/factory/agents/product-owner/`.**
    - Add `'product-owner'` to `ROLES` in `src/lib/layout.mjs` so `idefactory init` automatically creates `.factory/agents/product-owner/charter.md` and `.factory/agents/product-owner/history.md`.
-   - Keep `idefactory upgrade` respecting Governance Rule 7: existing `.factory/team.md`, `.factory/routing.md`, and `.factory/agents/` are preserved unless `--force-roster` is passed.
-   - Rationale: Matches existing roster refresh semantics and avoids clobbering project-customized charters.
+   - On `idefactory upgrade`, preserve existing `.factory/team.md`, `.factory/routing.md`, and `.factory/agents/` unless `--force-roster` is passed (matching Governance Rule 7), while refreshing the new `factory-intake` adapter files. Emit a warning when roster files differ from templates or are missing new roles (such as `product-owner`), encouraging `idefactory init --force-roster`.
+   - Rationale: Matches existing roster refresh semantics and avoids clobbering project-customized charters while making new roles discoverable on upgrade.
 
 3. **Charter and `value-brief.md` contract.**
    - `templates/factory/agents/product-owner/charter.md` and `templates/skills/factory-intake/SKILL.md` define the exact sections of `openspec/changes/<change>/value-brief.md`:
@@ -40,10 +40,12 @@ This change builds on `#74` (`add-product-context-files`), which introduced `.fa
      4. Vertical slices (1–5 slices)
      5. Open questions (at most 3, each with a proposed default)
      6. Status footer (`Draft — awaiting human approval; Product Owner agent cannot approve its own brief`)
+   - When no change folder exists yet for a prose request or tracker item, `/factory-intake` derives a kebab-case change id and writes `openspec/changes/<change>/value-brief.md` directly.
    - Self-approval refusal: both the charter and `factory-intake` skill explicitly instruct the PO role to refuse if asked to approve its own brief.
 
 4. **Governance Rule 1 amendment and guidance allowlist.**
-   - Update Rule 1 in `templates/factory/governance.md` and `.factory/governance.md` using the maintainer-approved wording.
+   - Update Rule 1 in `templates/factory/governance.md` and `.factory/governance.md` to the maintainer-approved wording:
+     `1. **Human-owned scope.** The human owns product scope and approves OpenSpec changes. The Product Owner role may draft a \`value-brief.md\` and propose scope slices inside the human's request, marking unevidenced claims as \`ASSUMPTION\`. It may not approve its own brief, expand scope silently, merge, or deploy.`
    - Check `scripts/build-guidance.mjs` and the human-only phrasing allowlist test (per `ide-adapters` spec) so any human-approval phrasing in `templates/skills/factory-intake/SKILL.md` or `templates/factory/agents/product-owner/charter.md` is properly allowlisted under `product-decision` and passes all guidance drift tests.
 
 ## Risks / Trade-offs
