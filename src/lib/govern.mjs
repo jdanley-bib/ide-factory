@@ -1,4 +1,5 @@
 import { notifyConfigErrors } from './notify.mjs';
+import { inspectProductContext } from './product-context.mjs';
 import { ClassifiedError } from './blocked-error.mjs';
 import { listReopenLines } from './attempt-reopen.mjs';
 import { createHash, randomUUID } from 'node:crypto';
@@ -135,6 +136,13 @@ export function doctor(project, env = process.env) {
   }
   for (const kind of unmappedCheckKinds(project)) {
     if (!reported.has(kind)) warnings.push(`unmapped check kind: ${kind}`);
+  }
+  for (const entry of inspectProductContext(project)) {
+    if (entry.status === 'missing') {
+      warnings.push(`missing product context file ${entry.relPath}; run idefactory upgrade to scaffold it`);
+    } else if (entry.status === 'unfilled') {
+      warnings.push(`unfilled product context template ${entry.relPath}`);
+    }
   }
   return { errors, warnings, policyVersion };
 }

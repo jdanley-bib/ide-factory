@@ -1,4 +1,5 @@
 import { standingDecisionsText } from './standing-decisions.mjs';
+import { formatProductContextBlock } from './product-context.mjs';
 import { BlockedError, haltError, ClassifiedError } from './blocked-error.mjs';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -391,6 +392,11 @@ function standingBlock(project, item) {
   return text ? `\n${text}` : '';
 }
 
+function productContextBlock(project) {
+  const text = formatProductContextBlock(project);
+  return text ? `\n${text}\n` : '';
+}
+
 function renderPacket({ role, item, modelProfile, project }) {
   const criteria = (item.acceptanceCriteria || []).map((entry) => `- ${entry}`).join('\n');
   const roles = (item.factory?.roles || []).join(', ');
@@ -404,7 +410,7 @@ Charter: .factory/agents/${role}/charter.md
 History: .factory/agents/${role}/history.md
 
 Read that charter and that history only. Do not read any other agent's charter.
-
+${productContextBlock(project)}
 Work item: ${item.change}/${item.id}
 Title: ${item.title}
 Status: ${item.status}

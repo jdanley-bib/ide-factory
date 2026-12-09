@@ -7,7 +7,7 @@ See `proposal.md` for motivation. Currently `src/lib/install.mjs` scaffolds `.fa
 ## Goals / Non-Goals
 
 **Goals:**
-- Provide five concise, human-authored Markdown templates under `templates/factory/product/` (`vision.md`, `personas.md`, `glossary.md`, `constraints.md`, `codebase-map.md`) scaffolded into `.factory/product/` by `idefactory init`.
+- Provide five concise, human-authored Markdown templates under `templates/factory/product/` (`vision.md`, `personas.md`, `glossary.md`, `constraints.md`, `codebase-map.md`) scaffolded into `.factory/product/` by `idefactory init` and `idefactory upgrade` (creating only missing files, never overwriting existing ones).
 - Detect untouched templates reliably with a single explicit marker and report them as non-blocking warnings in `idefactory doctor`.
 - Render a bounded `Product context` section in both `idefactory next` packets and `idefactory run` orchestration requests, naming the `.factory/product/` paths and including bounded excerpts of filled files.
 - Keep `.factory/product/` in the worktree under both `local` and `project` `state.location` modes.
@@ -30,8 +30,8 @@ See `proposal.md` for motivation. Currently `src/lib/install.mjs` scaffolds `.fa
 3. **Dedicated helper module `src/lib/product-context.mjs`**: Centralize the five-file list (`PRODUCT_CONTEXT_FILES`), marker constant, filled/unfilled inspection (`inspectProductContext(project)`), and packet block formatter (`formatProductContextBlock(project)`).
    - *Rationale*: Keeps `install.mjs`, `govern.mjs`, `queue.mjs`, and `orchestrate.mjs` in sync on the exact file list, marker, and truncation behavior.
 
-4. **Worktree placement**: Add `product/<name>.md` to `STATE_FILES` in `src/lib/install.mjs` (using `writeIfMissing` on the worktree `.factory/product/` path, not the git common dir).
-   - *Rationale*: Matches `decisions.md`, `agents/`, and `config.json` as human-authored, worktree-tracked records.
+4. **Worktree placement and upgrade scaffolding**: Add `product/<name>.md` to `STATE_FILES` in `src/lib/install.mjs` (using `writeIfMissing` on the worktree `.factory/product/` path, not the git common dir), and call a shared `writeProductContextTemplates(project)` helper from `upgradeProject` (when not `--dry-run`) so existing projects receive missing `.factory/product/` templates on upgrade without overwriting existing files.
+   - *Rationale*: Matches `decisions.md`, `agents/`, and `config.json` as human-authored, worktree-tracked records, and gives existing projects a clean path to adopt `.factory/product/` via `idefactory upgrade`.
 
 5. **Non-blocking `doctor` warnings**: In `src/lib/govern.mjs`, do not add `.factory/product/*` to `REQUIRED` (which produces errors). Instead, call `inspectProductContext(project)` and push a warning for each missing or unfilled file.
    - *Rationale*: Existing projects upgrading without running `init` and new projects that have not filled templates yet must not fail `doctor`.

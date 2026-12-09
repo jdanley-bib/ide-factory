@@ -1,4 +1,5 @@
 import { standingDecisionsText } from './standing-decisions.mjs';
+import { formatProductContextBlock } from './product-context.mjs';
 import { haltError, ClassifiedError } from './blocked-error.mjs';
 import { blockedReportForStop, buildBlockedReport, focusItem, recordStop, resolveClearedRecords, resolveOpenForChange, resolveSetupStop } from './blocked-states.mjs';
 import { setupStopGaps, setupStopMessage } from './setup.mjs';
@@ -546,6 +547,7 @@ function runFactoryCore(project, env, {
         checks: resolved.checks.map((entry) => entry.kind),
         advisoryChecks: resolved.advisory.map((entry) => entry.kind),
         verificationProfile: item.factory?.verificationProfile,
+        productContext: formatProductContextBlock(project),
       };
       const fingerprint = {
         action: 'agent-step',
@@ -901,6 +903,7 @@ function renderRequest(request) {
     `Charter: ${request.charter || `.factory/agents/${request.role}/charter.md`}`,
     `History: ${request.history || `.factory/agents/${request.role}/history.md`}`,
     '',
+    ...(request.productContext ? [request.productContext, ''] : []),
     request.message || '',
     '',
     ...(request.standing ? [request.standing, ''] : []),

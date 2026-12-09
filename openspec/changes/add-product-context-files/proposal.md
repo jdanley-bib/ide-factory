@@ -6,7 +6,7 @@ Role packets currently carry only a role's charter, history, and the active work
 
 ## What Changes
 
-- Add `.factory/product/` containing five short template files created by `idefactory init` (and preserved if already present):
+- Add `.factory/product/` containing five short template files created by `idefactory init` and `idefactory upgrade` (only creating missing files, never overwriting existing ones):
   - `vision.md`
   - `personas.md`
   - `glossary.md`
@@ -39,7 +39,7 @@ This change adds no gate, check, or lockout; `doctor` reports unfilled product c
 ## Impact
 
 - `templates/factory/product/` (new): Five short template files (`vision.md`, `personas.md`, `glossary.md`, `constraints.md`, `codebase-map.md`) with an unfilled marker.
-- `src/lib/install.mjs`: Scaffold `.factory/product/` templates during `init` (and dry-run planning) using `writeIfMissing` so existing human-authored files are never overwritten.
+- `src/lib/install.mjs`: Scaffold `.factory/product/` templates during `init` and `upgrade` (and dry-run planning) using `writeIfMissing` so existing human-authored files are never overwritten.
 - `src/lib/product-context.mjs` (new): Read `.factory/product/` files, detect unfilled templates, and format bounded excerpts and file-path references.
 - `src/lib/queue.mjs` and `src/lib/orchestrate.mjs`: Include bounded product context excerpts and file paths in role packets (`renderPacket` and orchestration requests).
 - `src/lib/govern.mjs`: Add non-blocking `doctor` warnings for unfilled `.factory/product/` template files.
