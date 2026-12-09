@@ -3,6 +3,7 @@
 | Role | Agent | Status |
 | --- | --- | --- |
 | Lead | lead | active |
+| Product Owner | product-owner | active |
 | Architect | architect | active |
 | Engineer | engineer | active |
 | Test Engineer | test-engineer | active |

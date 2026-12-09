@@ -11,6 +11,7 @@ export const templatesRoot = path.join(packageRoot, 'templates');
 
 export const ROLES = [
   'lead',
+  'product-owner',
   'architect',
   'engineer',
   'test-engineer',

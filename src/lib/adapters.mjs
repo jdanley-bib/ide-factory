@@ -83,6 +83,10 @@ export const COMMANDS = [
     description: 'Show factory team, OpenSpec, and work queue status',
   },
   {
+    name: 'factory-intake',
+    description: 'Draft openspec/changes/<change>/value-brief.md from a tracker item or prose request',
+  },
+  {
     name: 'factory-plan',
     description: 'Staff a human-authored OpenSpec change into .factory/work',
   },

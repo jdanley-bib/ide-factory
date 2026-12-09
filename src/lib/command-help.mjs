@@ -201,6 +201,7 @@ export const COMMANDS = [
         '.factory/governance.md is generated like the other files. An edited copy is never overwritten: when the shipped governance has changed, it is reported as preserved and the run exits 3. Replace it with --replace .factory/governance.md, which keeps a backup, or pin it with idefactory adapters pin.',
         'Upgrade prints a notice naming reflection.share and its current value. When the setting is absent, a non-interactive upgrade leaves the project undecided and an interactive upgrade asks once and records the answer. A recorded on or off is preserved and never asked again.',
         'Upgrade also scaffolds any missing .factory/product/ templates without overwriting existing files (and writes nothing on --dry-run). Use /factory-product-draft in the IDE session to draft unfilled files.',
+        'Upgrade preserves existing .factory/team.md, .factory/routing.md, and .factory/agents/ files and emits a warning when roster files differ from templates or are missing new roles, encouraging `idefactory init --force-roster`.',
       ],
     },
   ),
