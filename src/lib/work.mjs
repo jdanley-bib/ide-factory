@@ -265,7 +265,7 @@ export function workCounts(project, change) {
   return counts;
 }
 
-function refreshIndex(project) {
+export function refreshIndex(project) {
   const items = listWorkItems(project);
   writeText(
     workIndexPath(project),

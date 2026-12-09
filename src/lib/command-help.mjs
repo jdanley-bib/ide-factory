@@ -1319,6 +1319,35 @@ export const COMMANDS = [
     arguments: [PATH_ARG('Project directory. Defaults to the current directory.')],
     examples: ['idefactory resume'],
   }),
+  leaf(
+    ['scrap'],
+    'Remove an OpenSpec change directory and all per-change factory metadata so starting over begins from scratch.',
+    'idefactory scrap <change> --by <id> --reason "text" --confirm [--delete-branch] [--principal-provider <id> --principal-subject <id>] [--json] [--path dir]',
+    {
+      aliasUsages: ['idefactory scrap <change> --dry-run [--json] [--path dir]'],
+      arguments: [CHANGE_ARG],
+      flags: [
+        { name: 'dry-run', value: null, required: false, description: 'Read-only preview of everything scrap would remove, revoke, close, or warn about. Does not take the writer lease.' },
+        { name: 'confirm', value: null, required: false, description: 'Required to execute destructive scrap removal.' },
+        { name: 'by', value: '<id>', required: false, description: 'Identity of the human authorizing the scrap (required unless --dry-run).' },
+        { name: 'reason', value: '"text"', required: false, description: 'Audit reason recorded in decisions.md and approval revocations (required unless --dry-run).' },
+        { name: 'delete-branch', value: null, required: false, description: 'Also delete the local factory/<change> git branch when it is not checked out in any worktree.' },
+        ...PRINCIPAL_FLAGS,
+        JSON_FLAG('Print the scrap preview or result as JSON.'),
+        PATH_FLAG,
+      ],
+      notes: [
+        `Authority: ${gateLabel('scrap-change')}.`,
+        'Without --delete-branch, an existing local factory/<change> branch is kept and subsequent board claim, sync-tasks, and run calls for <change> refuse with scrapped-branch-present until a human deletes or renames it.',
+        'Preserves append-only logs (.factory/decisions.md, ledger.jsonl, events.jsonl, agent histories), archived changes, project-wide lockouts, and unrelated changes. Never mutates remote trackers or pull requests.',
+      ],
+      examples: [
+        'idefactory scrap my-change --dry-run --json',
+        'idefactory scrap my-change --by alice --reason "restart from scratch" --confirm',
+        'idefactory scrap my-change --by alice --reason "restart from scratch" --confirm --delete-branch',
+      ],
+    },
+  ),
   group(
     ['triage'],
     'Investigate defects read-only, record a triage packet, and stop at a human gate before implementation.',

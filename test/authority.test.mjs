@@ -11,6 +11,7 @@ import {
   configuredAuthority,
   describeGate,
   enforcementFor,
+  gateForEvent,
   gateLabel,
 } from '../src/lib/authority.mjs';
 import { BLOCKED_TABLE, buildBlockedReport } from '../src/lib/blocked-states.mjs';
@@ -256,6 +257,33 @@ test('lockout identity recovery respects the targeted lockout and its resolution
     assert.equal(legacyReport.recovery.options.find((item) => item.supported).id, 'resolve-lockout');
     assert.equal((await idefactory(dir, ['lockout', 'resolve', legacy, '--resolver', 'reviewer-1', '--reason', 'fixed'])).code, 0);
     assert.equal((await refuse(legacy, 'engineer-3')).recovery.supported, false);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('scrap-change and clear-scrapped-branch gates have human level and expected enforcement', async () => {
+  const dir = tempProject();
+  try {
+    assert.equal((await idefactory(dir, ['init'])).code, 0);
+    const scrap = describeGate(dir, 'scrap-change');
+    assert.equal(scrap.level, 'human');
+    assert.equal(scrap.enforcement, 'identity');
+    assert.equal(scrap.actor, 'human');
+    assert.match(gateLabel('scrap-change'), /level human, enforcement identity \(principal under policy version 2\)/);
+
+    const clearBranch = describeGate(dir, 'clear-scrapped-branch');
+    assert.equal(clearBranch.level, 'human');
+    assert.equal(clearBranch.enforcement, 'none');
+    assert.equal(clearBranch.actor, 'human');
+    assert.equal(gateForEvent({ type: 'change.scrapped' }), 'scrap-change');
+
+    const report = buildBlockedReport(dir, { code: 'scrapped-branch-present', change: 'demo' });
+    assert.equal(report.actor, 'human');
+    assert.equal(report.level, 'human');
+    assert.equal(report.retry, 'only-after-change');
+    assert.equal(report.recovery.options[0].id, 'clear-scrapped-branch');
+    assert.equal(report.recovery.options[0].supported, false);
   } finally {
     cleanup(dir);
   }

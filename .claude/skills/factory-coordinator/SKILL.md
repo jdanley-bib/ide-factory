@@ -31,6 +31,7 @@ You route work. You do not implement product code in the same turn.
 - Bounded multi-task orchestration: follow the `factory-run` skill.
 - Cloud run from a board claim (an automation prompt that names an Azure DevOps work item and an OpenSpec change): follow the `factory-cloud` skill.
 - Review: follow the reviewer charter only, then `factory-governance`.
+- Scrap an OpenSpec change (`/factory-scrap`): follow the `factory-scrap` skill (always preview with `--dry-run` and wait for explicit human confirmation).
 - Set up the factory, or a doctor report of a missing test decision or principal verifier: follow the `factory-setup` skill.
 
 ## How to use roles
@@ -73,6 +74,8 @@ A person is needed only for these gates, which the authority table marks `human`
 - `record-approval`: approve a publish, deploy, spend, or account action, or a human gate on a task. Command: `idefactory approve <id> --note "<why>" --change <change> --task <task> --action <action> --approver <id> --expiry <iso>`
 - `triage-approve`: approve or close a triaged defect before implementation. Command: `idefactory triage approve <change> --approver <id> --decision <fix|no-fix> --note "<why>"`
 - `triage-reject`: reject a triage packet and request reinvestigation.
+- `scrap-change`: scrap an OpenSpec change and remove its factory metadata.
+- `clear-scrapped-branch`: delete or rename a retained factory/<change> git branch after scrap. Command: `git branch -D factory/<change> (or git branch -m factory/<change> <new-name>)`
 - `resume`: remove HALT. Command: `idefactory resume`
 - `raise-new-run-cap`: raise a configured run cap or ceiling. Command: `set run.maxNewRunsPerDay in .factory/config.json`
 - `new-run-spend`: open a new run session after max-tokens or max-cost. Command: `idefactory run --change <change> --new-run`

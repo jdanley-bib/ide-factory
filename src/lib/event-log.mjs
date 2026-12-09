@@ -102,6 +102,8 @@ function sanitizeEvent(event) {
     'repeatCount',
     'triageState',
     'packetDigest',
+    'activeLockout',
+    'branchRetained',
   ];
   const clean = {};
   for (const key of allowed) {

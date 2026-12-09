@@ -9,6 +9,7 @@ import {
   triageStart,
   triageStatus,
 } from './triage.mjs';
+import { scrapChange } from './scrap.mjs';
 import { getAttempt, rejectionOutcomeOf, startAttempt, transitionAttempt } from './attempt.mjs';
 import { SELF_RECOVERY_LADDER } from './blocked-states.mjs';
 import { recordRecoveryRung } from './run-session.mjs';
@@ -110,6 +111,8 @@ Usage:
   idefactory lockout --agent <id> --reviewer <id> --reason "text" [--path dir]
   idefactory lockout resolve <id> --resolver <id> --reason "text" [--path dir]
   idefactory setup [--detect] [--governance lightweight|strict] [--map <kind> --argv <part>...] [--no-test] [--verifier-argv <part>...] [--path dir]
+  idefactory scrap <change> --dry-run [--json] [--path dir]
+  idefactory scrap <change> --by <id> --reason "text" --confirm [--delete-branch] [--principal-provider <id> --principal-subject <id>] [--json] [--path dir]
   idefactory halt [path]
   idefactory resume [path]
 
@@ -592,6 +595,8 @@ async function dispatchCommand(cmd, ctx) {
       return handleBoard(project, parsed, env, out);
     case 'triage':
       return handleTriage(project, parsed, env, cwd, out);
+    case 'scrap':
+      return handleScrap(project, parsed, out);
     case 'mcp':
       return handleMcp(project, parsed, out, setFailure);
     case 'forge': {
@@ -1450,6 +1455,45 @@ function reportDoctor(project, out, err, env, setFailure) {
     err('warning: HALT file is present');
   }
   return report.errors.length ? 1 : 0;
+}
+
+function handleScrap(project, parsed, out) {
+  const change = parsed.rest[0];
+  const dryRun = Boolean(parsed.flags['dry-run']);
+  const result = scrapChange(project, change, {
+    dryRun,
+    confirm: parsed.flags.confirm === true,
+    by: stringFlag(parsed.flags, 'by'),
+    reason: stringFlag(parsed.flags, 'reason'),
+    deleteBranch: parsed.flags['delete-branch'] === true,
+    principalProvider: stringFlag(parsed.flags, 'principal-provider'),
+    principalSubject: stringFlag(parsed.flags, 'principal-subject'),
+  });
+  if (parsed.flags.json) {
+    out(JSON.stringify(result, null, 2));
+    return 0;
+  }
+  const lines = [];
+  if (dryRun) {
+    lines.push(`Scrap preview (dry-run) for ${result.change}:`);
+    lines.push(`Would remove ${result.remove.length} artifact(s):`);
+    for (const item of result.remove) lines.push(`- [${item.category}] ${item.path}`);
+    if (result.revokeApprovals.length) {
+      lines.push(`Would revoke ${result.revokeApprovals.length} approval(s):`);
+      for (const item of result.revokeApprovals) lines.push(`- ${item.id} (${item.revokedPath})`);
+    }
+    if (result.closeRunSessions.length) {
+      lines.push(`Would close ${result.closeRunSessions.length} run session(s) in ledger.jsonl: ${result.closeRunSessions.join(', ')}`);
+    }
+  } else {
+    lines.push(`Scrapped ${result.change} (by ${result.by}).`);
+    lines.push(`Removed ${result.removed.length} artifact(s), revoked ${result.revokedApprovals.length} approval(s), closed ${result.closedRunSessions.length} run session(s) in ledger.jsonl.`);
+    if (result.branchDeleted) lines.push(`Deleted local branch ${result.git.branch}.`);
+  }
+  for (const warning of result.warnings || []) lines.push(warning);
+  for (const ext of result.externalWarnings || []) lines.push(`External: ${ext.message}`);
+  out(lines.join('\n'));
+  return 0;
 }
 
 export function parseArgs(argv) {

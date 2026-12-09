@@ -18,6 +18,7 @@ export const RESERVED_GATES = Object.freeze([
   'stronger-model-profile',
   'ask-reviewer-patch',
   'triage-reject',
+  'scrap-change',
 ]);
 
 function gate(level, enforcement, why, extra = {}) {
@@ -28,6 +29,8 @@ export const AUTHORITY = Object.freeze({
   'record-approval': gate('human', 'identity', 'approve a publish, deploy, spend, or account action, or a human gate on a task', { principalUnderV2: true }),
   'triage-approve': gate('human', 'identity', 'approve or close a triaged defect before implementation', { principalUnderV2: true }),
   'triage-reject': gate('human', 'identity', 'reject a triage packet and request reinvestigation', { principalUnderV2: true }),
+  'scrap-change': gate('human', 'identity', 'scrap an OpenSpec change and remove its factory metadata', { principalUnderV2: true }),
+  'clear-scrapped-branch': gate('human', 'none', 'delete or rename a retained factory/<change> git branch after scrap'),
   resume: gate('human', 'none', 'remove HALT'),
   'raise-new-run-cap': gate('human', 'none', 'raise a configured run cap or ceiling'),
   'new-run-spend': gate('human', 'none', 'open a new run session after max-tokens or max-cost'),
@@ -97,6 +100,7 @@ export const EVENT_GATES = Object.freeze({
   'run.new-run': 'new-run',
   'triage.approved': 'triage-approve',
   'triage.rejected': 'triage-reject',
+  'change.scrapped': 'scrap-change',
 });
 
 /** Every gate id an event type can record under. */

@@ -11,6 +11,7 @@ import { createPlan, mcpOrgName } from './mcp-plan.mjs';
 import { readPullRequestRecord } from './pull-request.mjs';
 import { readJsonFile } from './json-input-file.mjs';
 import { latestRunSession } from './run-session.mjs';
+import { assertNoRetainedScrappedBranch } from './scrap.mjs';
 import { assertTriageAllowsImplement } from './triage.mjs';
 import { listWorkItems } from './work.mjs';
 
@@ -565,6 +566,7 @@ export function claimBoard(project, change, { workItem, revision, runUrl, snapsh
   if (!triageCheck.allowed) {
     return result('triage-not-approved', triageCheck.message);
   }
+  assertNoRetainedScrappedBranch(project, name);
 
   if (!record) record = newRecord(board, name, workItemId);
 

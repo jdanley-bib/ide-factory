@@ -118,6 +118,10 @@ export const COMMANDS = [
     name: 'factory-product-draft',
     description: 'Draft unfilled .factory/product/ files from the repo and human-provided material',
   },
+  {
+    name: 'factory-scrap',
+    description: 'Preview and scrap an OpenSpec change and all associated .factory/ metadata after human confirmation',
+  },
 ];
 
 /**

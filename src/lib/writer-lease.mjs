@@ -37,6 +37,7 @@ const READ_ONLY = new Set([
   'setup detect',
   'init dry-run',
   'upgrade dry-run',
+  'scrap dry-run',
 ]);
 const MUTATING = new Set([
   'init',
@@ -97,6 +98,7 @@ const MUTATING = new Set([
   'reflect share off',
   'reflect submit',
   'work unpark',
+  'scrap',
 ]);
 
 /**
@@ -216,7 +218,7 @@ export function cliCommandKey(cmd, rest = [], flags = {}) {
   }
   if (head === 'sync-tasks' && flags.plan) return 'sync-tasks plan';
   if (head === 'setup' && flags.detect) return 'setup detect';
-  if ((head === 'init' || head === 'upgrade') && flags['dry-run']) return `${head} dry-run`;
+  if ((head === 'init' || head === 'upgrade' || head === 'scrap') && flags['dry-run']) return `${head} dry-run`;
   return head;
 }
 
