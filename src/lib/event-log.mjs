@@ -71,6 +71,7 @@ function sanitizeEvent(event) {
     'verdict',
     'invariant',
     'actor',
+    'action',
     'retry',
     'agentActionable',
     'resolution',
