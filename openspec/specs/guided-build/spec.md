@@ -14,7 +14,7 @@ Gives the IDE one role-scoped packet for the next factory work item and requires
 - **AND** it does not include other agents' charters as required reading
 
 ### Requirement: Method and review
-The work packet and factory skills SHALL tell the engineer to write the code that satisfies the packet's scenarios and to add or update tests that validate them in the same attempt, and SHALL NOT require a failing test before production code. They SHALL name `idefactory verify run --check <kind>` for the passing run and SHALL describe `--red` as optional evidence. They SHALL NOT tell the session to attach a pass boolean to an attempt transition. Verification evidence SHALL still be produced by the verification command before review, and review SHALL still be a role other than the implementer.
+Work packets and factory skills SHALL instruct implementing scenario-satisfying code and validating tests in the same attempt without requiring a failing test first, naming `idefactory verify run --check <kind>` with `--red` optional, and SHALL NOT instruct attaching a pass boolean to transitions. Verification evidence before review and independent review SHALL still be required.
 
 #### Scenario: Build skill
 - **WHEN** the factory-build skill is read for a `code` work item whose profile includes a test check
@@ -361,7 +361,7 @@ The required checks for a work item's attempt SHALL be the kinds in its own `che
 - **THEN** the transition succeeds and the stored implementer id is unchanged
 
 ### Requirement: One resolved requirement set
-Each work item SHALL have one resolved requirement set made of its required checks with their sources, the kinds for which a red may optionally be recorded, the human decisions it needs, and its dependencies. The packet, reviewer packet, status, run request, review handoff, and completion SHALL use the required checks from that set. On non-zero exit in an initialized project, a classified `command.error` and, where already required, deduplicated blocked-stop events and per-item reports are the only exceptions to any no-write condition here.
+Each work item SHALL have one resolved requirement set (required checks with sources, optional red kinds, needed human decisions, and dependencies) used consistently by packets, status, run, review handoff, and completion. On non-zero exit in an initialized project, only classified `command.error`, deduplicated blocked-stop events, and per-item reports may be written.
 
 #### Scenario: Consumers agree
 - **WHEN** a profile adds `contract` to an item that lists only `unit`
@@ -603,7 +603,7 @@ A work item SHALL record which of `checks`, `verificationProfile`, and `security
 - **AND** it contributes no checks
 
 ### Requirement: Advisory checks are disclosed
-The work packet, the reviewer packet, the run request, and `idefactory requirements` SHALL list advisory checks apart from required ones, each with its reason and how to promote it. `idefactory requirements --json` SHALL keep `schemaVersion` 1 and add an `advisory` list and a per-check `basis`. On non-zero exit in an initialized project, a classified `command.error` and, where already required, deduplicated blocked-stop events and per-item reports are the only exceptions to any no-write condition here.
+Packets, run requests, and `idefactory requirements` SHALL list advisory checks separately from required ones with reason and promotion path. `idefactory requirements --json` SHALL keep `schemaVersion` 1 and include `advisory` and per-check `basis`. On non-zero exit in an initialized project, only classified `command.error`, deduplicated blocked-stop events, and per-item reports may be written.
 
 #### Scenario: Packet lists advisory checks
 - **WHEN** a packet is rendered for an item with advisory checks

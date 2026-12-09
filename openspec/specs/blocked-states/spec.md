@@ -120,7 +120,7 @@ When a blocked state is reported for a work item, the factory SHALL write the la
 - **THEN** run proceeds and marks the record resolved
 
 ### Requirement: Agent guidance
-Every shipped factory skill that runs or builds work SHALL tell the agent to branch on the report: act on a supported option whose actor is an agent, ask the human only when the actor is `human` and the option needs authority, stop when the retry class is `never`, and not ask for any decision listed under standing decisions. The same guidance SHALL describe the bounded recovery for an `invalid-evidence-input` stop and the route for an `unclassified` stop of `attempt transition` that left the attempt state unchanged. Both SHALL say to run `attempt preflight` and to stop when the state is ambiguous, the attempt changed, or a human gate applies.
+Shipped run/build factory skills SHALL instruct agents to branch on blocked reports: run supported agent options, ask a human only when actor is `human`, stop on `never`, and never re-ask standing decisions. They SHALL also document bounded recovery for `invalid-evidence-input` and unchanged `unclassified` `attempt transition` stops via `attempt preflight`, stopping if state is ambiguous, changed, or human-gated.
 
 #### Scenario: Skill reads the report
 - **WHEN** a shipped factory-run skill is read
@@ -551,3 +551,22 @@ An open blocked-state record for a parked work item SHALL be marked resolved whe
 - **WHEN** a parked work item's unpark condition is satisfied on a subsequent run
 - **THEN** its open blocked record under `.factory/blocked/` is marked resolved with the resolution kind
 - **AND** a control event records the resolution
+
+### Requirement: Triage approval stop
+The `triage-approval-required` stop SHALL have retry class `only-after-change`, actor `human`, and level `human`. Its first recovery option SHALL be `triage-approve` (`idefactory triage approve {change} --approver <id> --decision <fix|no-fix> --note "<why>"`) with authority `human`, followed by the read-only `triage-status` option with authority `agent` and `resolves: false`.
+
+#### Scenario: Triage approval report
+- **WHEN** a `triage-approval-required` report is built for a triaged change
+- **THEN** the actor and level are `human` and the retry class is `only-after-change`
+- **AND** the first supported resolving option is `triage-approve`
+
+#### Scenario: Live resolution after human triage approval
+- **WHEN** an open `triage-approval-required` stop exists and a human runs `idefactory triage approve` for that change
+- **THEN** the open stop is marked resolved with resolution kind `triage-approval`
+
+### Requirement: Triage failure codes are classified
+`triage-packet-invalid`, `triage-state-conflict`, and `triage-record-missing` SHALL be documented codes in the failure catalog with retry class `only-after-change`, so triage CLI failures report a classified code, actor, retry class, and recovery guidance in both text and `--json` output.
+
+#### Scenario: Invalid triage packet error with json
+- **WHEN** `idefactory triage record` fails schema validation with `--json`
+- **THEN** stdout is one JSON object with invariant code `triage-packet-invalid` and retry class `only-after-change`

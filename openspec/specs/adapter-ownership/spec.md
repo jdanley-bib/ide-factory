@@ -117,7 +117,7 @@ Init and upgrade SHALL compute the full plan before writing, SHALL write each re
 - **THEN** those files are byte-for-byte unchanged
 
 ### Requirement: Preview without writing
-Init and upgrade SHALL accept `--dry-run`, which prints the plan per file as create, update, current, preserved, pinned, or orphan, and writes nothing, including the manifest, the ledger, and `.factory/upgrade/`. `--json` SHALL print the same plan as one JSON document. The exit code SHALL follow the same rule as a real run. On non-zero exit in an initialized project, a classified `command.error` and, where already required, deduplicated blocked-stop events and per-item reports are the only exceptions to any no-write condition here.
+Init and upgrade SHALL accept `--dry-run`, printing the plan per file (create, update, current, preserved, pinned, or orphan) without writing the manifest, ledger, or `.factory/upgrade/`. `--json` SHALL print the plan as one JSON document, with the same exit code as a real run. On non-zero exit in an initialized project, only classified `command.error`, deduplicated blocked-stop events, and per-item reports may be written.
 
 #### Scenario: Dry run
 - **WHEN** upgrade runs with `--dry-run` and one file was edited while its template changed
@@ -134,7 +134,7 @@ Init and upgrade SHALL accept `--dry-run`, which prints the plan per file as cre
 - **THEN** the output is one JSON document with a status and a digest for each generated path
 
 ### Requirement: Explicit forced replacement
-`--force` SHALL replace every preserved file and `--replace <path>` SHALL replace one preserved or modified file. Each replaced file SHALL first be copied to `.factory/upgrade/<run>/backups/` and the manifest SHALL record the new digest. A pinned or malformed file SHALL NOT be replaced by either option. On non-zero exit in an initialized project, a classified `command.error` and, where already required, deduplicated blocked-stop events and per-item reports are the only exceptions to any no-write condition here.
+`--force` SHALL replace every preserved file and `--replace <path>` SHALL replace one preserved or modified file, backing each up to `.factory/upgrade/<run>/backups/` and recording the new digest in the manifest. Neither option SHALL replace a pinned or malformed file. On non-zero exit in an initialized project, only classified `command.error`, deduplicated blocked-stop events, and per-item reports may be written.
 
 #### Scenario: Replace one file
 - **WHEN** two files are preserved and upgrade runs with `--replace` for one of them

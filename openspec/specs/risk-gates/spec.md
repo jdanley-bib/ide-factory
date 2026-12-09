@@ -167,7 +167,7 @@ When a work item requires the security stage, moving from `security-checking` to
 - **AND** a `REJECT` still follows the rule above
 
 ### Requirement: Action table
-The factory SHALL define each approvable action once, in a machine-readable table. The table SHALL contain `accept`, `complete`, `publish`, `deploy`, `spend`, and `account`. Each row SHALL name what the action binds to and whether a profile `humanGate` of false can waive it. Approve, authorize, validation, help, and the governance text SHALL read the same table. Consent actions SHALL be listed in a second table that authorize reads and approve rejects. On non-zero exit in an initialized project, a classified `command.error` and, where already required, deduplicated blocked-stop events and per-item reports are the only exceptions to any no-write condition here.
+Approvable actions (`accept`, `complete`, `publish`, `deploy`, `spend`, `account`) SHALL be defined once in a machine-readable table (binding + `humanGate: false` waivability) read by approve, authorize, validation, help, and governance text; consent actions SHALL live in a second table that authorize reads and approve rejects. On non-zero exit in an initialized project, only classified `command.error`, deduplicated blocked-stop events, and per-item reports may be written.
 
 #### Scenario: Every action is accepted
 - **WHEN** approve is run with each action in the table
@@ -189,7 +189,7 @@ The actions `publish`, `deploy`, `spend`, and `account` SHALL require a valid au
 - **THEN** `deploy` is not authorized
 
 ### Requirement: Authorization check
-`idefactory authorize --change <c> [--task <t>] --action <a> [--target <x>]` SHALL report whether the action is authorized and SHALL NOT write any file or perform the action. With `--json` it SHALL print `authorized`, the approval id when allowed, and otherwise a `reason` from the closed set below plus the `approve` command a human would run. It SHALL exit zero for both outcomes. For a consent action, `--change` and `--task` SHALL NOT be accepted, `--target` SHALL be required, and the answer SHALL come from project consent and name the command that sets it instead of an `approve` command. On non-zero exit in an initialized project, a classified `command.error` and, where already required, deduplicated blocked-stop events and per-item reports are the only exceptions to any no-write condition here.
+`idefactory authorize` SHALL report authorization without writing or acting, exiting zero for both outcomes; `--json` prints `authorized`, approval id or closed-set `reason`, and the `approve` command. Consent actions SHALL reject `--change`/`--task`, require `--target`, and read project consent. On non-zero exit in an initialized project, only classified `command.error`, deduplicated blocked-stop events, and per-item reports may be written.
 
 #### Scenario: Authorized
 - **WHEN** a matching valid approval exists
@@ -219,7 +219,7 @@ The actions `publish`, `deploy`, `spend`, and `account` SHALL require a valid au
 - **AND** it names `idefactory reflect share on`
 
 ### Requirement: Standing authorization
-At policy version 2, a verified principal MAY record a standing authorization bound to one change, one external-effect action, and one target, with no task and no revision. It SHALL expire no later than the governance policy maximum, which SHALL default to 168 hours and SHALL be configurable up to 720 hours. At policy version 1, and for `accept` and `complete`, a standing authorization SHALL NOT be recorded. On non-zero exit in an initialized project, a classified `command.error` and, where already required, deduplicated blocked-stop events and per-item reports are the only exceptions to any no-write condition here.
+Under policy version 2, a verified principal MAY record a standing authorization bound to one change, external-effect action, and target (no task/revision), expiring within the policy max (default 168h, max 720h). Policy version 1 and `accept`/`complete` SHALL refuse standing authorizations. On non-zero exit in an initialized project, only classified `command.error`, deduplicated blocked-stop events, and per-item reports may be written.
 
 #### Scenario: Standing authorization across commits
 - **WHEN** a valid standing authorization for `deploy` of the change to target `staging` exists and HEAD has moved
@@ -254,7 +254,7 @@ At policy version 2, a verified principal MAY record a standing authorization bo
 - **THEN** the command exits non-zero and writes no operational state
 
 ### Requirement: Consent actions
-The factory SHALL define consent actions in a table separate from the approvable actions. The table SHALL contain `share-report`, whose only allowed target is `github:jdanley-bib/ide-factory`. A consent action SHALL be authorized exactly when the project's effective sharing state is `on` and the target is allowed, and SHALL NOT be recorded, waived, or revoked as an approval. On non-zero exit in an initialized project, a classified `command.error` and, where already required, deduplicated blocked-stop events and per-item reports are the only exceptions to any no-write condition here.
+Consent actions SHALL live in a separate table containing `share-report` (allowed target `github:jdanley-bib/ide-factory`). It SHALL be authorized iff effective sharing state is `on` and target is allowed, and SHALL NOT be recorded, waived, or revoked as an approval. On non-zero exit in an initialized project, only classified `command.error`, deduplicated blocked-stop events, and per-item reports may be written.
 
 #### Scenario: Other target
 - **WHEN** `authorize --action share-report --target github:someone/else` runs

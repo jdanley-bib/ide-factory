@@ -26,7 +26,7 @@ The shipped cloud skill SHALL tell the agent, when an operation fails, to evalua
 - **AND** it names the options and the facts that inform the choice
 
 ### Requirement: Decisions are recorded
-`idefactory mcp record <planId>` SHALL append one record naming the operation, the outcome (`applied`, `failed`, or `unknown`), the cause, the decision, and, when relevant, the read-back result. Causes SHALL be `transient`, `conflict`, `permission`, `invalid-request`, `not-found`, or `unknown`. Decisions SHALL be `retry`, `retry-after-readback`, `skip-applied`, `replan`, `abandon`, or `escalate`. A record SHALL NOT change the plan. On non-zero exit in an initialized project, a classified `command.error` and, where already required, deduplicated blocked-stop events and per-item reports are the only exceptions to any no-write condition here.
+`idefactory mcp record <planId>` SHALL append one record (operation, outcome `applied|failed|unknown`, cause `transient|conflict|permission|invalid-request|not-found|unknown`, decision `retry|retry-after-readback|skip-applied|replan|abandon|escalate`, and optional read-back) without altering the plan. On non-zero exit in an initialized project, only classified `command.error`, deduplicated blocked-stop events, and per-item reports may be written.
 
 #### Scenario: Record a retry
 - **WHEN** the agent records a transient failure of operation 2 with decision `retry`
@@ -38,7 +38,7 @@ The shipped cloud skill SHALL tell the agent, when an operation fails, to evalua
 - **THEN** the command exits non-zero and writes no operational state
 
 ### Requirement: A check-first operation is not repeated blind
-The factory SHALL refuse to record `retry` or `retry-after-readback` for a `check-first` operation unless the record carries a read-back result of `absent`. When the read-back is `present` the only accepted decision is `skip-applied`, and when it is `unavailable` the only accepted decision is `escalate`. On non-zero exit in an initialized project, a classified `command.error` and, where already required, deduplicated blocked-stop events and per-item reports are the only exceptions to any no-write condition here.
+For `check-first` operations, `retry` or `retry-after-readback` SHALL require read-back `absent`; `present` SHALL accept only `skip-applied`, and `unavailable` SHALL accept only `escalate`. On non-zero exit in an initialized project, only classified `command.error`, deduplicated blocked-stop events, and per-item reports may be written.
 
 #### Scenario: Retry a create after absent read-back
 - **WHEN** the agent records `retry-after-readback` for a create with read-back `absent`
