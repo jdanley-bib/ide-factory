@@ -697,6 +697,21 @@ export const COMMANDS = [
     },
   ),
   leaf(
+    ['attempt', 'recover'],
+    'Record a tried self-recovery ladder rung on the active run session without modifying attempt evidence.',
+    'idefactory attempt recover <attemptId> --rung <rungId> [--json] [--path dir]',
+    {
+      arguments: [ATTEMPT_ARG],
+      effects: WRITES,
+      flags: [
+        { name: 'rung', value: '<rungId>', required: true, description: 'Ladder rung id: reread-spec-and-packet, shrink-item, fresh-context-role, stronger-model-profile, or ask-reviewer-patch.' },
+        { name: 'json', value: null, required: false, description: 'Print one JSON object.' },
+        { name: 'path', value: '<dir>', required: false, description: 'Project directory (default current directory).' },
+      ],
+      examples: ['idefactory attempt recover att-1 --rung reread-spec-and-packet'],
+    },
+  ),
+  leaf(
     ['attempt', 'reopen'],
     'Move an accepted attempt back to awaiting-review so a missing red can be covered by a method or an exception.',
     'idefactory attempt reopen <attemptId> --kind <kind>... --for method|exception --by <id> --reason "text" [--principal-provider <id> --principal-subject <id>] [--path dir]',

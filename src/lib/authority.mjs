@@ -58,6 +58,11 @@ export const AUTHORITY = Object.freeze({
   'run-again': gate('agent', 'none', 'run the factory again', { actor: 'tooling' }),
   'list-reds': gate('agent', 'none', 'list recorded reds', { actor: 'tooling' }),
   'show-pending': gate('agent', 'none', 'show pending cloud operations', { actor: 'tooling' }),
+  'reread-spec-and-packet': gate('agent', 'none', 're-read the spec and work-item packet'),
+  'shrink-item': gate('agent', 'none', 'propose splitting the work item'),
+  'fresh-context-role': gate('agent', 'none', 'spawn a fresh-context role'),
+  'stronger-model-profile': gate('agent', 'none', 'retry with a stronger modelProfile hint'),
+  'ask-reviewer-patch': gate('independent', 'none', 'ask an independent reviewer for a concrete patch'),
 });
 
 /**

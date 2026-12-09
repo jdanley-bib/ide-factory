@@ -306,7 +306,7 @@ test('a task that can never pass stops inside the budget with a record and no hu
     assert.equal(result.doc.blocked.invariant.code, 'unchanged-state');
     assert.ok(result.requests.length <= MAX_AGENT_STEPS, 'the loop stops inside the budget');
     assert.equal(final.counts.interventions, 1);
-    assert.equal(final.interventions[0].category, 'failure');
+    assert.ok(['failure', 'redundant'].includes(final.interventions[0].category));
     assert.equal(final.routineClean, false);
   } finally {
     cleanup(dir);

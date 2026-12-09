@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { notifyBlocked } from './notify.mjs';
 import { REVIEW_REJECTION_CAP, TRANSITIONS, getAttempt } from './attempt.mjs';
+import { readRecoveryRungsTried } from './run-session.mjs';
 import { ABANDONABLE_STATES } from './attempt-abandon.mjs';
 import { openReopen } from './attempt-reopen.mjs';
 import { ACTORS, BlockedError, ClassifiedError, HALT_MESSAGE, RETRY_CLASSES } from './blocked-error.mjs';
@@ -414,6 +415,51 @@ function isSupported(row, ctx) {
  * @param {{ code: string, message?: string, stopReason?: string|null, change?: string, task?: string,
  *   attempt?: object|null, attemptId?: string, action?: string }} input
  */
+export const SELF_RECOVERY_LADDER = Object.freeze([
+  Object.freeze({
+    id: 'reread-spec-and-packet',
+    authority: 'agent',
+    command: 'idefactory packet {change} {task}',
+    requires: 're-reading the spec and work-item packet',
+  }),
+  Object.freeze({
+    id: 'shrink-item',
+    authority: 'agent',
+    command: 'idefactory sync-tasks --plan',
+    requires: 'proposing a split of the work item',
+  }),
+  Object.freeze({
+    id: 'fresh-context-role',
+    authority: 'agent',
+    command: 'idefactory attempt abandon {attemptId} --reason "fresh-context-role"',
+    requires: 'spawning a fresh-context role',
+  }),
+  Object.freeze({
+    id: 'stronger-model-profile',
+    authority: 'agent',
+    command: 'idefactory run --change {change}',
+    requires: 'retrying with a stronger modelProfile hint',
+    modelProfile: 'stronger',
+  }),
+  Object.freeze({
+    id: 'ask-reviewer-patch',
+    authority: 'independent',
+    command: 'idefactory attempt review {attemptId} --verdict changes-requested',
+    requires: 'an independent reviewer providing a concrete patch',
+  }),
+]);
+
+const LADDER_CODES = new Set(['loop-detected', 'unchanged-state']);
+const AUTHORITY_RANK = { agent: 1, independent: 2, human: 3 };
+
+function selectLadderRung(rungsTried, actorAuthority = 'agent') {
+  const tried = new Set(Array.isArray(rungsTried) ? rungsTried : []);
+  const rank = AUTHORITY_RANK[actorAuthority] ?? AUTHORITY_RANK.agent;
+  return SELF_RECOVERY_LADDER.find(
+    (rung) => !tried.has(rung.id) && (AUTHORITY_RANK[rung.authority] ?? 1) <= rank,
+  ) || null;
+}
+
 export function buildBlockedReport(project, input) {
   const code = Object.hasOwn(BLOCKED_TABLE, input.code) ? input.code : 'unclassified';
   const row = BLOCKED_TABLE[code];
@@ -433,14 +479,33 @@ export function buildBlockedReport(project, input) {
     lockoutResolverConflict: input.lockoutResolverConflict === true,
     lockoutResolverCapped: input.lockoutResolverCapped === true,
   };
+  const useLadder = LADDER_CODES.has(code);
+  const rungsTried = useLadder
+    ? (Array.isArray(input.rungsTried)
+      ? [...input.rungsTried]
+      : readRecoveryRungsTried(project, ctx.change, ctx.task))
+    : [];
+  const nextRung = useLadder ? selectLadderRung(rungsTried, input.actorAuthority || 'agent') : null;
   const evaluated = row.options.map((entry) => ({
     entry,
     supported: isSupported(entry, ctx),
     authority: authorityOf(project, entry.id),
   }));
-  const usable = evaluated.find((item) => item.supported && item.entry.resolves);
-  const recoverySupported = Boolean(usable);
-  const options = evaluated.map(({ entry, supported, authority }) => {
+  const rungOption = nextRung
+    ? {
+      id: nextRung.id,
+      supported: true,
+      command: fill(nextRung.command, ctx),
+      actor: nextRung.authority === 'independent' ? 'independent-agent' : 'implementing-agent',
+      authority: { level: nextRung.authority, enforcement: 'none' },
+      requires: nextRung.requires,
+      resolves: true,
+      ...(nextRung.modelProfile ? { modelProfile: nextRung.modelProfile } : {}),
+    }
+    : null;
+  const usable = rungOption ? null : evaluated.find((item) => item.supported && item.entry.resolves);
+  const recoverySupported = Boolean(rungOption || usable);
+  const baseOptions = evaluated.map(({ entry, supported, authority }) => {
     const shown = recoverySupported && supported;
     return {
       id: entry.id,
@@ -452,6 +517,7 @@ export function buildBlockedReport(project, input) {
       resolves: entry.resolves,
     };
   });
+  const options = rungOption ? [rungOption, ...baseOptions] : baseOptions;
   const recovery = recoverySupported
     ? { supported: true, options }
     : {
@@ -461,7 +527,7 @@ export function buildBlockedReport(project, input) {
         : 'There is no supported recovery for this stop. A human must decide what to do.',
       options,
     };
-  const actor = usable ? usable.authority.actor : 'human';
+  const actor = rungOption ? rungOption.actor : (usable ? usable.authority.actor : 'human');
   const stateMessage = code === 'attempt-rejected' && attempt?.state === 'abandoned' ? 'The attempt was abandoned.' : null;
   const cappedMessage = (code === 'reviewer-lockout' || code === 'attempt-rejected') && ctx.lockoutCapped ? CAPPED_MESSAGE : null;
   const message = code === 'unclassified' && input.message ? input.message : (cappedMessage || input.message || stateMessage || row.message);
@@ -472,6 +538,7 @@ export function buildBlockedReport(project, input) {
     attemptId: ctx.attemptId || null,
     attemptState: attempt?.state || null,
     stopReason: input.stopReason || null,
+    ...(useLadder && (rungsTried.length > 0 || !nextRung) ? { rungsTried } : {}),
     ...(input.action ? { action: input.action } : {}),
     ...(input.targetState ? { targetState: input.targetState } : {}),
     invariant: { code, message },

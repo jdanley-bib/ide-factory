@@ -32,9 +32,9 @@ Export `SELF_RECOVERY_LADDER` as a frozen array of 5 rung descriptors:
 - **Infinite recovery loops:** Prevented because `SELF_RECOVERY_LADDER` is finite (5 rungs) and each rung id can be tried at most once per stuck incident.
 - **Authority escalation:** Prevented because rungs requiring `independent` authority are never offered to an `agent` actor.
 
-## Open Questions
+## Decisions (approved)
 
-1. **Triggering stop reasons:** Confirm applying the ladder to `loop-detected` and `unchanged-state` (and not to hard stops like `human-gate`, `lockout`, `max-tokens`, `max-cost`, or `new-run-cap`).
-2. **Marker storage location:** Confirm storing `recoveryRungsTried` per work item on the active run session (`.factory/orchestration/runs/<runId>.json`, schemaVersion 1) rather than mutating the attempt JSON file, so attempt evidence stays untouched and markers reset cleanly on a new run or next work item.
-3. **Recording mechanism:** Confirm adding `idefactory attempt recover <attemptId> --rung <rungId>` (mutating, under writer lease) to record a tried rung, plus automatic clearing when the work item advances.
-4. **`modelProfile` hint value:** Confirm using a generic string hint (`modelProfile: "stronger"`) on rung 4 rather than hard-coding vendor model names.
+1. **Triggering stop reasons:** Apply the ladder to `loop-detected` and `unchanged-state` only (not to hard stops like `human-gate`, `lockout`, `max-tokens`, `max-cost`, or `new-run-cap`).
+2. **Marker storage location:** Store `recoveryRungsTried` per work item on the active run session (`.factory/orchestration/runs/<runId>.json`, schemaVersion 1) so attempt evidence stays untouched and markers reset cleanly on a new run or next work item.
+3. **Recording mechanism:** Add `idefactory attempt recover <attemptId> --rung <rungId>` (mutating, under writer lease) to record a tried rung, plus automatic clearing when the work item advances.
+4. **`modelProfile` hint value:** Use a generic string hint (`modelProfile: "stronger"`) on rung 4 rather than hard-coding vendor model names.

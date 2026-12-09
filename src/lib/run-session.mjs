@@ -1256,3 +1256,56 @@ function requireNonNegativeInteger(session, key) {
     throw new ClassifiedError('invalid-session', `run session requires non-negative integer ${key}`);
   }
 }
+
+function latestSessionForChange(project, change) {
+  const dir = runsDir(project);
+  if (!fs.existsSync(dir)) return null;
+  let latest = null;
+  for (const name of fs.readdirSync(dir)) {
+    if (!name.endsWith('.json')) continue;
+    let session;
+    try {
+      session = readRunSession(path.join(dir, name));
+    } catch {
+      continue;
+    }
+    if (session.change !== change) continue;
+    if (!latest || session.startedAt > latest.startedAt) latest = session;
+  }
+  return latest;
+}
+
+export function readRecoveryRungsTried(project, change, taskId) {
+  if (!project || !change || !taskId) return [];
+  const session = latestSessionForChange(project, change);
+  const list = session?.recoveryRungsTried?.[taskId];
+  return Array.isArray(list) ? list.filter((x) => typeof x === 'string' && x.length > 0) : [];
+}
+
+export function recordRecoveryRung(project, { change, taskId, rungId }) {
+  if (!change || !taskId || !rungId) {
+    throw new ClassifiedError('invalid-usage', 'recordRecoveryRung requires change, taskId, and rungId');
+  }
+  const session = latestSessionForChange(project, change);
+  if (!session) {
+    throw new ClassifiedError('invalid-session', `no run session found for change ${change}`);
+  }
+  const map = session.recoveryRungsTried && typeof session.recoveryRungsTried === 'object'
+    ? { ...session.recoveryRungsTried }
+    : {};
+  const prev = Array.isArray(map[taskId]) ? map[taskId].filter((x) => typeof x === 'string') : [];
+  if (!prev.includes(rungId)) prev.push(rungId);
+  map[taskId] = prev;
+  writeRunSession(project, { ...session, recoveryRungsTried: map });
+  return { runId: session.runId, change, taskId, rungId, rungsTried: prev };
+}
+
+export function clearRecoveryRungs(project, change, taskId) {
+  if (!project || !change || !taskId) return false;
+  const session = latestSessionForChange(project, change);
+  if (!session?.recoveryRungsTried || !Object.hasOwn(session.recoveryRungsTried, taskId)) return false;
+  const map = { ...session.recoveryRungsTried };
+  delete map[taskId];
+  writeRunSession(project, { ...session, recoveryRungsTried: map });
+  return true;
+}
