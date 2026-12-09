@@ -19,7 +19,7 @@ When a step gets stuck (`loop-detected` or `unchanged-state`), `src/lib/blocked-
 - The structured human question card (covered by `post-structured-escalation-question`).
 
 ## Outcome and cost
-No new gate, check, or lockout is added. Existing human stops (`NEW_RUN_HUMAN`) are preserved as the final rung once the agent-level ladder is exhausted; the only added state is a small per-incident `rungsTried` marker list.
+No gate, check, or lockout is added. Existing human stops (`NEW_RUN_HUMAN`) are preserved as the final rung once the agent-level ladder is exhausted; the only added state is a small per-incident `rungsTried` marker list.
 
 ## Capabilities
 
