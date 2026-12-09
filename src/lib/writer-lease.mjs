@@ -90,6 +90,7 @@ const MUTATING = new Set([
   'reflect share on',
   'reflect share off',
   'reflect submit',
+  'work unpark',
 ]);
 
 /**
@@ -198,6 +199,10 @@ export function cliCommandKey(cmd, rest = [], flags = {}) {
     const sub = String(rest[0] || '').trim();
     if (sub === 'scan' || sub === 'ack') return `watchdog ${sub}`;
     return 'watchdog';
+  }
+  if (head === 'work') {
+    const sub = String(rest[0] || '').trim();
+    return sub ? `work ${sub}` : 'work';
   }
   if (head === 'sync-tasks' && flags.plan) return 'sync-tasks plan';
   if (head === 'setup' && flags.detect) return 'setup detect';

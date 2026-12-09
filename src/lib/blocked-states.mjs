@@ -541,6 +541,7 @@ export function buildBlockedReport(project, input) {
     ...(useLadder && (rungsTried.length > 0 || !nextRung) ? { rungsTried } : {}),
     ...(input.action ? { action: input.action } : {}),
     ...(input.targetState ? { targetState: input.targetState } : {}),
+    ...(input.parked ? { parked: input.parked } : {}),
     invariant: { code, message },
     actor,
     level: usable ? usable.authority.level : 'human',

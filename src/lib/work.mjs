@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { writeText, factoryPath } from './layout.mjs';
 
-const STATUSES = new Set(['todo', 'in_progress', 'done', 'blocked']);
+const STATUSES = new Set(['todo', 'in_progress', 'done', 'blocked', 'parked']);
 
 export function workRoot(project) {
   return factoryPath(project, 'work');
@@ -177,9 +177,87 @@ export function waitingItems(project, change) {
   return waiting;
 }
 
+export function isParked(item) {
+  return normalizeStatus(item?.status) === 'parked';
+}
+
+export function listParkedWorkItems(project, change) {
+  return listWorkItems(project, change).filter((item) => isParked(item));
+}
+
+export function parkWorkItem(project, change, id, {
+  reasonCode = 'human-decision',
+  question = '',
+  unparkCondition = { kind: 'human-decision' },
+  runId = null,
+  now = new Date(),
+} = {}) {
+  const current = getWorkItem(project, change, id);
+  if (!current) throw new ClassifiedError('work-item-not-found', `Work item not found: ${change}/${id}`);
+  const parked = {
+    reasonCode,
+    question: String(question || ''),
+    unparkCondition: normalizeUnparkCondition(unparkCondition),
+    parkedAt: (now instanceof Date ? now : new Date(now)).toISOString(),
+    runId: runId || null,
+  };
+  return upsertWorkItem(project, { ...current, status: 'parked', parked, change, id });
+}
+
+export function unparkWorkItem(project, change, id, { reason = '', resolvedBy = 'live-state', now = new Date() } = {}) {
+  const current = getWorkItem(project, change, id);
+  if (!current) throw new ClassifiedError('work-item-not-found', `Work item not found: ${change}/${id}`);
+  const next = { ...current, status: 'todo', change, id };
+  delete next.parked;
+  next.lastUnparked = {
+    at: (now instanceof Date ? now : new Date(now)).toISOString(),
+    resolvedBy,
+    reason: String(reason || ''),
+  };
+  return upsertWorkItem(project, next);
+}
+
+function normalizeUnparkCondition(cond) {
+  if (!cond || typeof cond !== 'object') return { kind: 'human-decision' };
+  const kind = ['human-decision', 'approval', 'dependency-change'].includes(cond.kind)
+    ? cond.kind
+    : 'human-decision';
+  const normalized = { kind };
+  if (cond.ref) normalized.ref = String(cond.ref);
+  if (Array.isArray(cond.deps)) normalized.deps = cond.deps.map(String);
+  return normalized;
+}
+
+export function isUnparkConditionMet(project, item, allItems, { isApproved, hasLockout } = {}) {
+  if (!isParked(item)) return { met: false, resolution: null };
+  const cond = item.parked?.unparkCondition || { kind: 'human-decision' };
+  if (cond.kind === 'dependency-change') {
+    const deps = Array.isArray(cond.deps) && cond.deps.length ? cond.deps : (item.dependencies || []);
+    const siblings = allItems || listWorkItems(project, item.change);
+    const allDone = deps.length > 0 && deps.every((depId) => {
+      const dep = siblings.find((entry) => entry.id === depId);
+      return dep && !isHeld(dep) && normalizeStatus(dep.status) === 'done';
+    });
+    return allDone ? { met: true, resolution: 'dependency-completed' } : { met: false, resolution: null };
+  }
+  if (cond.kind === 'approval') {
+    if (typeof isApproved === 'function' && isApproved(item, cond)) {
+      return { met: true, resolution: 'approval-recorded' };
+    }
+    return { met: false, resolution: null };
+  }
+  if (cond.kind === 'human-decision') {
+    if (cond.ref === 'lockout' && typeof hasLockout === 'function' && !hasLockout(project)) {
+      return { met: true, resolution: 'lockout-resolved' };
+    }
+    return { met: false, resolution: null };
+  }
+  return { met: false, resolution: null };
+}
+
 export function workCounts(project, change) {
   const items = listWorkItems(project, change);
-  const counts = { todo: 0, in_progress: 0, done: 0, blocked: 0 };
+  const counts = { todo: 0, in_progress: 0, done: 0, blocked: 0, parked: 0 };
   for (const item of items) {
     const status = normalizeStatus(item.status);
     if (counts[status] !== undefined) counts[status] += 1;

@@ -59,7 +59,19 @@ import {
   revisionReuse,
   validateCheckRegistry,
 } from './verification-evidence.mjs';
-import { describeHold, getWorkItem, isHeld, listWorkItems, upsertWorkItem, selectReady, workCounts } from './work.mjs';
+import {
+  describeHold,
+  getWorkItem,
+  isHeld,
+  isUnparkConditionMet,
+  listParkedWorkItems,
+  listWorkItems,
+  parkWorkItem,
+  selectReady,
+  unparkWorkItem,
+  upsertWorkItem,
+  workCounts,
+} from './work.mjs';
 
 export const EXIT_OK = 0;
 export const EXIT_ERROR = 1;
@@ -282,9 +294,39 @@ function runFactoryCore(project, env, {
   const limit = session.budgets.maxTasks ?? Number.POSITIVE_INFINITY;
   let progressed = 0;
 
+  evaluateParkedItems(project, change, { now });
+
   while (progressed < limit) {
     const counts = workCounts(project, change);
     if (counts.todo === 0 && counts.in_progress === 0) {
+      if (counts.parked > 0) {
+        const parkedItems = listParkedWorkItems(project, change);
+        const singleHumanGate = parkedItems.length === 1
+          && counts.blocked === 0
+          && parkedItems[0].parked?.unparkCondition?.kind === 'approval';
+        const summary = renderParkedFirstSummary(parkedItems);
+        if (singleHumanGate) {
+          const single = parkedItems[0];
+          const singleAttempt = single.attemptId ? getAttempt(project, single.attemptId) : null;
+          focus.task = single.id;
+          if (single.attemptId) focus.attemptId = single.attemptId;
+          focus.action = single.parked?.unparkCondition?.ref || 'accept';
+          return {
+            code: EXIT_OK,
+            text: `${summary}${singleAttempt ? renderStop('human-gate', singleAttempt, single) : `No ready work items for ${change}. Remaining items are parked.\n`}`,
+            stopReason: 'human-gate',
+            parkedItems: parkedItems.map(formatParkedSummary),
+            request: null,
+          };
+        }
+        return {
+          code: EXIT_OK,
+          text: `${summary}No ready work items for ${change}. Remaining items are parked${counts.blocked > 0 ? ' or blocked' : ''}.\n${heldCauseText(project, change)}`,
+          stopReason: 'blocked',
+          parkedItems: parkedItems.map(formatParkedSummary),
+          request: null,
+        };
+      }
       if (counts.blocked > 0) {
         return {
           code: EXIT_OK,
@@ -308,10 +350,13 @@ function runFactoryCore(project, env, {
       if (item.attemptId) focus.attemptId = item.attemptId;
     }
     if (!item) {
+      const parkedItems = listParkedWorkItems(project, change);
+      const summary = parkedItems.length ? renderParkedFirstSummary(parkedItems) : '';
       return {
         code: EXIT_ERROR,
-        text: `No ready work items for ${change}. Remaining todos may be blocked by dependencies.\n${heldCauseText(project, change)}`,
+        text: `${summary}No ready work items for ${change}. Remaining todos may be blocked by dependencies.\n${heldCauseText(project, change)}`,
         stopReason: 'blocked',
+        ...(parkedItems.length ? { parkedItems: parkedItems.map(formatParkedSummary) } : {}),
       };
     }
 
@@ -412,10 +457,45 @@ function runFactoryCore(project, env, {
         })
       ) {
         focus.action = 'accept';
+        const question = `Approval required to accept ${item.id} (${attempt.id}).`;
+        const parkedItem = parkWorkItem(project, change, item.id, {
+          reasonCode: 'approval-missing',
+          question,
+          unparkCondition: { kind: 'approval', ref: 'accept' },
+          runId: session.runId,
+          now,
+        });
+        appendControlEvent(project, {
+          type: 'work-item.parked',
+          change,
+          task: item.id,
+          reasonCode: 'approval-missing',
+          unparkConditionKind: 'approval',
+          runId: session.runId,
+        });
+        const nextReady = listWorkItems(project, change).find((w) => w.status === 'in_progress') || selectReady(project, change);
+        if (nextReady) {
+          const parkedReport = buildBlockedReport(project, {
+            code: 'approval-missing',
+            change,
+            task: item.id,
+            attemptId: attempt.id,
+            action: 'accept',
+            stopReason: 'human-gate',
+            parked: parkedItem.parked,
+          });
+          recordStop(project, parkedReport);
+          continue;
+        }
+        const parkedItems = listParkedWorkItems(project, change);
+        const countsAfter = workCounts(project, change);
+        const singleHumanGate = parkedItems.length === 1 && countsAfter.blocked === 0;
+        const summary = renderParkedFirstSummary(parkedItems);
         return {
           code: EXIT_OK,
-          text: renderStop('human-gate', attempt, item),
-          stopReason: 'human-gate',
+          text: `${summary}${renderStop('human-gate', attempt, item)}`,
+          stopReason: singleHumanGate ? 'human-gate' : 'blocked',
+          parkedItems: parkedItems.map(formatParkedSummary),
           request: null,
         };
       }
@@ -977,4 +1057,51 @@ function heldCauseText(project, change) {
     return `- ${item.id} is ${describeHold(item)}${blocked.length ? `; blocks ${blocked.join(', ')}` : ''}`;
   });
   return `Held items:\n${lines.join('\n')}\nResume or release them with idefactory sync-tasks ${change} --plan.\n`;
+}
+
+function evaluateParkedItems(project, change, { now = new Date() } = {}) {
+  const allItems = listWorkItems(project, change);
+  const parked = listParkedWorkItems(project, change);
+  for (const item of parked) {
+    const check = isUnparkConditionMet(project, item, allItems, {
+      isApproved: (it, cond) => humanGateAllows(project, {
+        action: cond.ref || 'accept',
+        verificationProfile: it.factory?.verificationProfile,
+        change: it.change,
+        task: it.id,
+      }),
+      hasLockout: (p) => hasActiveLockout(p),
+    });
+    if (!check.met) continue;
+    unparkWorkItem(project, change, item.id, { resolvedBy: check.resolution, now });
+    appendControlEvent(project, {
+      type: 'work-item.unparked',
+      change,
+      task: item.id,
+      resolvedBy: check.resolution,
+    });
+    resolveClearedRecords(project, change, { task: item.id, resolution: check.resolution });
+  }
+}
+
+function formatParkedSummary(item) {
+  return {
+    change: item.change,
+    task: item.id,
+    reasonCode: item.parked?.reasonCode || 'human-decision',
+    question: item.parked?.question || '',
+    unparkCondition: item.parked?.unparkCondition || { kind: 'human-decision' },
+    parkedAt: item.parked?.parkedAt || null,
+  };
+}
+
+function renderParkedFirstSummary(parkedItems) {
+  if (!parkedItems.length) return '';
+  const lines = parkedItems.map((item) => {
+    const cond = item.parked?.unparkCondition || { kind: 'human-decision' };
+    const condLabel = cond.ref ? `${cond.kind}:${cond.ref}` : cond.kind;
+    const question = item.parked?.question ? ` — ${item.parked.question}` : '';
+    return `- ${item.id} [${item.parked?.reasonCode || 'human-decision'}] (unpark: ${condLabel})${question}`;
+  });
+  return `Parked items:\n${lines.join('\n')}\n`;
 }
