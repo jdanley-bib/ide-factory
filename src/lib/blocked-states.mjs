@@ -114,6 +114,14 @@ export const BLOCKED_TABLE = {
       SHOW_REQUIREMENTS,
     ],
   },
+  'triage-approval-required': {
+    retry: 'only-after-change',
+    message: 'Defect triage awaits human approval before implementation can begin.',
+    options: [
+      option('triage-approve', ['triage', 'approve'], 'idefactory triage approve {change} --approver <id> --decision <fix|no-fix> --note "<why>"', 'a person approving or closing the triaged defect with an identity other than the triaging agent', true, (ctx) => Boolean(ctx.change)),
+      option('triage-status', ['triage', 'status'], 'idefactory triage status {change}', 'a change', false, (ctx) => Boolean(ctx.change)),
+    ],
+  },
   'no-ready-work': {
     retry: 'only-after-change',
     message: 'No work item is ready to start.',
@@ -596,6 +604,18 @@ export function resolveSetupStop(project, change) {
   }
   if (last?.invariant !== 'setup-incomplete') return;
   emitResolved(project, { change, invariant: 'setup-incomplete', resolution: 'setup-recorded' });
+}
+
+/** Close an open triage-approval-required stop once a human approves or closes the triage. */
+export function resolveTriageApprovalStop(project, change) {
+  let last = null;
+  for (const event of readControlEvents(project)) {
+    if (event.change !== change || event.task) continue;
+    if (event.type === 'blocked.recorded') last = event;
+    else if (event.type === 'blocked.resolved') last = null;
+  }
+  if (last?.invariant !== 'triage-approval-required') return;
+  emitResolved(project, { change, invariant: 'triage-approval-required', resolution: 'triage-approval' });
 }
 
 export function blockedReportForError(project, error, scope = {}) {

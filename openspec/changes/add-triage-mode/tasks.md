@@ -1,0 +1,25 @@
+# Tasks
+
+## 1. Board Triage States, Config Validation & Doctor Checks
+
+- [x] 1.1 Extend `BOARD_STATE_DEFAULTS`, `BOARD_STATE_FLAGS`, `boardConfigErrors`, and `configureBoard` in `src/lib/integration-config.mjs` to add optional `triage`, `triageInProgress`, and `triageWaiting` board states plus `triage.boardWritePolicy` (`comment-and-transition` | `transition-only` | `comment-only` | `read-only`) and forbid collisions involving `ready` or `triage`; add unit tests in `test/` covering defaults, custom `--state-triage*` flags, all four write policies, and `idefactory doctor` failure on `ready`/`triage` state collisions, verified with `node --test`.
+- [x] 1.2 Extend `AGENT_TRANSITIONS` in `src/lib/board.mjs` with `triage-in-progress` and `triage-waiting` while keeping `triage`, `ready`, `new`, and `done` rejected by `idefactory board transition`; add unit tests asserting `board transition --to triage` and `--to ready` fail without invoking the board client, verified with `node --test`.
+
+## 2. Authority, Blocked States, Event Log & Writer Lease
+
+- [x] 2.1 Add `triage-approve` and `triage-reject` (`level: human`, `enforcement: identity`, `principalUnderV2: true`) and `triage-status` (`level: agent`, `enforcement: none`, `actor: tooling`) to `AUTHORITY` and map `triage.approved` / `triage.rejected` in `EVENT_GATES` in `src/lib/authority.mjs`; add `triage-approval-required` to `BLOCKED_TABLE` (with live-state resolution when triage is approved or closed) in `src/lib/blocked-states.mjs` and `triage-packet-invalid`, `triage-state-conflict`, `triage-record-missing` to `src/lib/failure-catalog.mjs`; verify with authority and blocked-state conformance tests via `node --test`.
+- [x] 2.2 Register `triage status` in `READ_ONLY` and `triage claim`, `triage start`, `triage record`, `triage approve`, `triage reject` in `MUTATING` in `src/lib/writer-lease.mjs`, allowlist triage fields (`triageState`, `packetDigest`) in `src/lib/event-log.mjs`, and add `triage` help entries to `src/lib/command-help.mjs`; verify with writer-lease and command-help conformance tests via `node --test`.
+
+## 3. Core Triage Module & CLI (`idefactory triage`)
+
+- [x] 3.1 Implement `src/lib/triage.mjs` with `.factory/triage/<change>.json` state persistence, fixed schema validation for triage packets (`rca` Proven/Assumed/Suspected, `repro` steps + `whyNaiveReproMisses`, `introducingCandidates` with calibrated `confidence` + evidence, `recommendation` + minimal `fixScopeOptions`, `openQuestions`, `outOfScope`), deterministic Markdown rendering (`openspec/changes/<change>/triage-packet.md`), and `triageStart`, `triageRecord`, `triageStatus`, `triageApprove`, `triageReject`, and `assertTriageAllowsImplement`; add unit tests covering valid/invalid packets, self-approval refusal (`identity-conflict`), policy version 2 principal check, human stop recording, `no-fix` closure, and rejection/reinvestigation, verified with `node --test`.
+- [x] 3.2 Implement `triageClaim` in `src/lib/triage.mjs` (reusing `readWorkItemSnapshot`, `commitBoardWork`, and MCP `Test /rev` revision guards from `src/lib/board.mjs`) and wire `idefactory triage <claim|start|record|status|approve|reject>` in `src/lib/run.mjs`; add tests covering `start`, `resume`, `not-triage` (including Ready state), `duplicate`, `skip`, `halted`, MCP revision guard, and `triage.boardWritePolicy: read-only`, verified with `node --test`.
+
+## 4. Implement Pipeline Guards (`board claim`, `sync-tasks`, `run`)
+
+- [x] 4.1 Wire `assertTriageAllowsImplement` into `claimBoard` (`src/lib/board.mjs`, returning `triage-not-approved` with no board write when triage is unapproved), `sync-tasks`, and `run` (`src/lib/run.mjs` / `src/lib/orchestrate.mjs`), while leaving greenfield changes with no triage record unaffected; add end-to-end state-machine tests for unauthorized Ready/run claim before approval, approval unlocking `sync-tasks` + `board claim`, and greenfield pass-through, verified with `node --test`.
+
+## 5. `factory-triage` Skill, Governance & Adapter Refresh
+
+- [x] 5.1 Add `factory-triage` to `COMMANDS` in `src/lib/adapters.mjs`, create `templates/skills/factory-triage/SKILL.md` and `templates/commands/factory-triage.md` (covering local and cloud triage, read-only investigation, packet recording, human-gate stop, and explicit guardrails against Ready claims, PRs, scope invention, and `reflect submit`), and update `templates/skills/factory-coordinator/SKILL.md`, `templates/skills/factory-cloud/SKILL.md`, `templates/factory/governance.md`, and `templates/fragments/instructions.md`; run `scripts/build-guidance.mjs`, update human-only phrasing allowlist entries for `triage-approve`, and verify adapter/guidance drift tests pass via `node --test`.
+- [x] 5.2 Refresh this repository's own `.factory/governance.md` and installed adapter copies (`.cursor/`, `.claude/`, `.cline/`, `.agents/`, `.github/`, `AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`) to match the updated templates, and run the full test suite (`npm test`) and secret scan (`npm run secretlint`) to confirm all tests and checks pass.

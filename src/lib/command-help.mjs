@@ -1319,6 +1319,103 @@ export const COMMANDS = [
     arguments: [PATH_ARG('Project directory. Defaults to the current directory.')],
     examples: ['idefactory resume'],
   }),
+  group(
+    ['triage'],
+    'Investigate defects read-only, record a triage packet, and stop at a human gate before implementation.',
+    'idefactory triage claim | start | record | status | approve | reject ...',
+  ),
+  leaf(
+    ['triage', 'claim'],
+    'Decide whether a cloud triage run starts for a tracker item in the configured triage state.',
+    'idefactory triage claim [<change>] --work-item <id> [--snapshot <file>] [--revision N] [--run-url <url>] [--json]',
+    {
+      arguments: [{ name: 'change', required: false, description: 'OpenSpec change name. Defaults to the work item change field or triage-wi-<id>.' }],
+      flags: [
+        { name: 'work-item', value: '<id>', required: true, description: 'Tracker work item id.' },
+        { name: 'snapshot', value: '<file>', required: false, description: 'Work item JSON snapshot file (required for mcp transport).' },
+        { name: 'revision', value: '<N>', required: false, description: 'Work item revision number.' },
+        { name: 'run-url', value: '<url>', required: false, description: 'Cloud agent run URL.' },
+        JSON_FLAG('Print the claim decision and plan as JSON.'),
+        PATH_FLAG,
+      ],
+      examples: ['idefactory triage claim --work-item 4821 --snapshot /tmp/wi.json --json'],
+    },
+  ),
+  leaf(
+    ['triage', 'start'],
+    'Start or resume a read-only defect triage session.',
+    'idefactory triage start <change> [--work-item <id>] [--triaged-by <id>] [--json]',
+    {
+      arguments: [CHANGE_ARG],
+      flags: [
+        { name: 'work-item', value: '<id>', required: false, description: 'Optional tracker work item id.' },
+        { name: 'triaged-by', value: '<id>', required: false, description: 'Identity of the triaging agent.' },
+        JSON_FLAG('Print the triage session as JSON.'),
+        PATH_FLAG,
+      ],
+      examples: ['idefactory triage start fix-billing-dup --json'],
+    },
+  ),
+  leaf(
+    ['triage', 'record'],
+    'Validate and record a structured triage packet, then stop at a human gate.',
+    'idefactory triage record <change> --packet-file <file> [--triaged-by <id>] [--json]',
+    {
+      arguments: [CHANGE_ARG],
+      flags: [
+        { name: 'packet-file', value: '<file>', required: true, description: 'Path to a triage packet JSON file outside the project worktree.' },
+        { name: 'triaged-by', value: '<id>', required: false, description: 'Identity of the triaging agent.' },
+        JSON_FLAG('Print the recorded state, blocked report, and any board plan as JSON.'),
+        PATH_FLAG,
+      ],
+      examples: ['idefactory triage record fix-billing-dup --packet-file /tmp/triage-packet.json --json'],
+    },
+  ),
+  leaf(
+    ['triage', 'status'],
+    'Show triage session state, packet presence, and human-gate status. Read-only.',
+    'idefactory triage status [<change>] [--json]',
+    {
+      effects: READ_ONLY,
+      arguments: [{ name: 'change', required: false, description: 'OpenSpec change name. Omit to list all triage records.' }],
+      flags: [JSON_FLAG('Print triage status as JSON.'), PATH_FLAG],
+      examples: ['idefactory triage status fix-billing-dup --json', 'idefactory triage status --json'],
+    },
+  ),
+  leaf(
+    ['triage', 'approve'],
+    'Record a human decision to approve a triaged defect for implementation or close it as no-fix.',
+    'idefactory triage approve <change> --approver <id> --decision <fix|no-fix> --note "<why>" [--scope <option-id>] [--principal-provider <id> --principal-subject <id>] [--json]',
+    {
+      arguments: [CHANGE_ARG],
+      flags: [
+        APPROVER_FLAG,
+        { name: 'decision', value: '<fix|no-fix>', required: true, description: 'Human decision: fix unlocks implementation; no-fix closes without implementing.' },
+        NOTE_FLAG,
+        { name: 'scope', value: '<option-id>', required: false, description: 'Selected fix scope option id from the triage packet.' },
+        ...PRINCIPAL_FLAGS,
+        JSON_FLAG('Print the approval result as JSON.'),
+        PATH_FLAG,
+      ],
+      examples: ['idefactory triage approve fix-billing-dup --approver lead-human --decision fix --note "Approved minimal option A"'],
+    },
+  ),
+  leaf(
+    ['triage', 'reject'],
+    'Reject a triage packet and return the change for reinvestigation.',
+    'idefactory triage reject <change> --approver <id> --note "<why>" [--principal-provider <id> --principal-subject <id>] [--json]',
+    {
+      arguments: [CHANGE_ARG],
+      flags: [
+        APPROVER_FLAG,
+        NOTE_FLAG,
+        ...PRINCIPAL_FLAGS,
+        JSON_FLAG('Print the rejection result as JSON.'),
+        PATH_FLAG,
+      ],
+      examples: ['idefactory triage reject fix-billing-dup --approver lead-human --note "Repro misses retry path"'],
+    },
+  ),
 ];
 
 const GROUP_PATHS = new Set(
@@ -1362,6 +1459,8 @@ const GATED_COMMANDS = {
   'attempt repoint': 'attempt-repoint',
   'attempt abandon': 'abandon-attempt',
   'method review': 'method-review',
+  'triage approve': 'triage-approve',
+  'triage reject': 'triage-reject',
 };
 
 const GATED_NOTES = {

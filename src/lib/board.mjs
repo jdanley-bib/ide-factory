@@ -11,6 +11,7 @@ import { createPlan, mcpOrgName } from './mcp-plan.mjs';
 import { readPullRequestRecord } from './pull-request.mjs';
 import { readJsonFile } from './json-input-file.mjs';
 import { latestRunSession } from './run-session.mjs';
+import { assertTriageAllowsImplement } from './triage.mjs';
 import { listWorkItems } from './work.mjs';
 
 const CHANGE_NAME = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
@@ -22,6 +23,8 @@ export const AGENT_TRANSITIONS = {
   blocked: 'blocked',
   'in-review': 'inReview',
   'ready-for-human-review': 'readyForHumanReview',
+  'triage-in-progress': 'triageInProgress',
+  'triage-waiting': 'triageWaiting',
 };
 
 const BLOCKING_STOPS = new Set(['rejected', 'blocked', 'lockout']);
@@ -120,7 +123,7 @@ function digest(text) {
  * The `az` transport runs them through the Azure CLI. The `mcp` transport turns
  * them into Azure DevOps MCP operations for the agent to apply.
  */
-function runAzOperation(project, board, operation, env) {
+export function runAzOperation(project, board, operation, env) {
   if (operation.op === 'create') {
     const fields = Object.entries(operation.fields).map(([key, value]) => `${key}=${value}`);
     return runAzJson(project, [
@@ -155,7 +158,7 @@ function runAzOperation(project, board, operation, env) {
   ], env, env.IDEFACTORY_BOARD);
 }
 
-function toMcpOperations(board, operation) {
+export function toMcpOperations(board, operation) {
   const base = { orgName: mcpOrgName(board.organization), project: board.project };
   if (operation.op === 'create') {
     return [{
@@ -456,7 +459,7 @@ export function reportBoard(project, change, env = process.env) {
 const SKIP_STATES = new Set(['in-progress', 'in-review', 'ready-for-human-review']);
 const RESUME_STATES = new Set(['waiting', 'blocked']);
 
-function storyTags(fields) {
+export function storyTags(fields) {
   return String(fields?.['System.Tags'] || '')
     .split(';')
     .map((tag) => tag.trim().toLowerCase())
@@ -557,6 +560,10 @@ export function claimBoard(project, change, { workItem, revision, runUrl, snapsh
   }
   if (record?.claims.some((entry) => entry.revision === claimedRevision)) {
     return result('duplicate', `Revision ${claimedRevision} was already claimed.`);
+  }
+  const triageCheck = assertTriageAllowsImplement(project, name);
+  if (!triageCheck.allowed) {
+    return result('triage-not-approved', triageCheck.message);
   }
 
   if (!record) record = newRecord(board, name, workItemId);

@@ -87,6 +87,10 @@ export const COMMANDS = [
     description: 'Draft openspec/changes/<change>/value-brief.md from a tracker item or prose request',
   },
   {
+    name: 'factory-triage',
+    description: 'Investigate a defect read-only, record a structured triage packet, and stop at a human gate',
+  },
+  {
     name: 'factory-plan',
     description: 'Staff a human-authored OpenSpec change into .factory/work',
   },

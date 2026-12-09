@@ -249,3 +249,87 @@ test('doctor stays green without board, forge, or ADO_TOKEN and rejects bad inte
     cleanup(dir);
   }
 });
+
+test('board configure supports triage states, doctor rejects triage collisions and bad write policy', async () => {
+  const dir = tempProject();
+  try {
+    assert.equal((await idefactory(dir, ['init'])).code, 0);
+    assert.equal((await idefactory(dir, ['setup', '--governance', 'lightweight', '--no-test'])).code, 0);
+
+    const defaults = await idefactory(dir, [
+      'board', 'configure', '--organization', ORG, '--project', 'Shop',
+    ]);
+    assert.equal(defaults.code, 0, defaults.err);
+    let config = readConfig(dir);
+    assert.equal(config.board.states.triage, 'Triage');
+    assert.equal(config.board.states.triageInProgress, 'Triage In Progress');
+    assert.equal(config.board.states.triageWaiting, 'Waiting on Human');
+
+    const custom = await idefactory(dir, [
+      'board', 'configure', '--organization', ORG, '--project', 'Shop',
+      '--state-triage', 'Gathering Requirements',
+      '--state-triage-in-progress', 'Investigating',
+      '--state-triage-waiting', 'Triage Waiting',
+    ]);
+    assert.equal(custom.code, 0, custom.err);
+    config = readConfig(dir);
+    assert.equal(config.board.states.triage, 'Gathering Requirements');
+    assert.equal(config.board.states.triageInProgress, 'Investigating');
+    assert.equal(config.board.states.triageWaiting, 'Triage Waiting');
+
+    const configFile = path.join(dir, '.factory', 'config.json');
+    for (const policy of ['comment-and-transition', 'transition-only', 'comment-only', 'read-only']) {
+      config.triage = { boardWritePolicy: policy };
+      fs.writeFileSync(configFile, JSON.stringify(config, null, 2));
+      const ok = await idefactory(dir, ['doctor']);
+      assert.equal(ok.code, 0, `${policy}: ${ok.out}`);
+    }
+
+    config.triage = { boardWritePolicy: 'invalid-policy' };
+    fs.writeFileSync(configFile, JSON.stringify(config, null, 2));
+    const badPolicy = await idefactory(dir, ['doctor']);
+    assert.notEqual(badPolicy.code, 0);
+    assert.match(badPolicy.out, /triage\.boardWritePolicy/);
+
+    delete config.triage;
+    config.board.states.triage = config.board.states.ready;
+    fs.writeFileSync(configFile, JSON.stringify(config, null, 2));
+    const readyTriageCollision = await idefactory(dir, ['doctor']);
+    assert.notEqual(readyTriageCollision.code, 0);
+    assert.match(readyTriageCollision.out, /board\.states\.ready must differ from board\.states\.triage/);
+
+    config.board.states.triage = config.board.states.triageInProgress;
+    fs.writeFileSync(configFile, JSON.stringify(config, null, 2));
+    const triageSelfCollision = await idefactory(dir, ['doctor']);
+    assert.notEqual(triageSelfCollision.code, 0);
+    assert.match(triageSelfCollision.out, /board\.states\.triage must differ from board\.states\.triageInProgress/);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('board transition allows triage-in-progress and triage-waiting and rejects triage and ready', async () => {
+  const dir = tempProject();
+  try {
+    await setupBoard(dir);
+    const env = azEnv(dir);
+    assert.equal((await idefactory(dir, ['board', 'publish', CHANGE], env)).code, 0);
+
+    const beforeLog = azLog(dir).length;
+    for (const forbidden of ['triage', 'ready', 'new', 'done']) {
+      const res = await idefactory(dir, ['board', 'transition', CHANGE, '--to', forbidden], env);
+      assert.notEqual(res.code, 0, forbidden);
+    }
+    assert.equal(azLog(dir).length, beforeLog, 'forbidden transitions must not invoke board client');
+
+    const inProg = await idefactory(dir, ['board', 'transition', CHANGE, '--to', 'triage-in-progress'], env);
+    assert.equal(inProg.code, 0, inProg.err);
+    assert.equal(workItem(dir, 100).fields['System.State'], 'Triage In Progress');
+
+    const wait = await idefactory(dir, ['board', 'transition', CHANGE, '--to', 'triage-waiting'], env);
+    assert.equal(wait.code, 0, wait.err);
+    assert.equal(workItem(dir, 100).fields['System.State'], 'Waiting on Human');
+  } finally {
+    cleanup(dir);
+  }
+});
