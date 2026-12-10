@@ -4,7 +4,7 @@ import { readText, factoryPath } from './layout.mjs';
 import { listAllExceptions } from './red-exceptions.mjs';
 import { listAllMethods } from './red-method.mjs';
 import { runsDir } from './run-session.mjs';
-import { listWorkItems } from './work.mjs';
+import { isHeld, listReadyItems, listWorkItems } from './work.mjs';
 
 const WORK_STATUSES = ['todo', 'in_progress', 'done', 'blocked', 'parked'];
 
@@ -16,8 +16,17 @@ const WORK_STATUSES = ['todo', 'in_progress', 'done', 'blocked', 'parked'];
 export function buildStatusDocument(project) {
   const workCounts = emptyCounts();
   const parkedItems = [];
+  const sliceCoverage = { total: 0, withSlice: 0, withDemo: 0, withoutDemo: 0 };
   for (const item of listWorkItems(project)) {
     if (workCounts[item.status] !== undefined) workCounts[item.status] += 1;
+    if (!isHeld(item)) {
+      sliceCoverage.total += 1;
+      const hasSlice = Boolean(item.slice && typeof item.slice === 'object' && Object.keys(item.slice).length > 0);
+      const hasDemo = Boolean(item.slice?.demo && String(item.slice.demo).trim().length > 0);
+      if (hasSlice) sliceCoverage.withSlice += 1;
+      if (hasDemo) sliceCoverage.withDemo += 1;
+      else sliceCoverage.withoutDemo += 1;
+    }
     if (item.status === 'parked') {
       parkedItems.push({
         change: item.change,
@@ -28,6 +37,13 @@ export function buildStatusDocument(project) {
       });
     }
   }
+  const readyQueue = listReadyItems(project).map((item) => ({
+    change: item.change,
+    task: item.id,
+    priority: typeof item.slice?.priority === 'number' && Number.isFinite(item.slice.priority) ? item.slice.priority : null,
+    hasDemo: Boolean(item.slice?.demo && String(item.slice.demo).trim().length > 0),
+    riskTier: typeof item.slice?.riskTier === 'string' && item.slice.riskTier.length > 0 ? item.slice.riskTier : null,
+  }));
 
   const attemptCounts = {};
   const attemptsDir = factoryPath(project, 'attempts');
@@ -77,6 +93,8 @@ export function buildStatusDocument(project) {
     activeChange: active?.change || null,
     workCounts,
     parkedItems,
+    sliceCoverage,
+    readyQueue,
     redExceptions: listAllExceptions(project),
     redMethods: listAllMethods(project),
     metrics: {

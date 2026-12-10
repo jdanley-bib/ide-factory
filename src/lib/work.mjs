@@ -130,9 +130,49 @@ export function isReady(project, item, allItems) {
   });
 }
 
-export function selectReady(project, change) {
+export function unfinishedDependentsMap(items) {
+  const counts = new Map();
+  for (const item of items) {
+    if (isHeld(item) || normalizeStatus(item.status) === 'done') continue;
+    for (const depId of item.dependencies || []) {
+      const key = `${item.change}::${depId}`;
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
+  }
+  return counts;
+}
+
+export function compareReadyItems(a, b, dependentCounts) {
+  const aPriority = a?.slice?.priority;
+  const bPriority = b?.slice?.priority;
+  const aHas = typeof aPriority === 'number' && Number.isFinite(aPriority);
+  const bHas = typeof bPriority === 'number' && Number.isFinite(bPriority);
+  if (aHas && !bHas) return -1;
+  if (!aHas && bHas) return 1;
+  if (aHas && bHas && aPriority !== bPriority) return bPriority - aPriority;
+
+  const aDeps = dependentCounts?.get(`${a.change}::${a.id}`) ?? 0;
+  const bDeps = dependentCounts?.get(`${b.change}::${b.id}`) ?? 0;
+  if (aDeps !== bDeps) return bDeps - aDeps;
+
+  return compareWorkItems(a, b);
+}
+
+export function listReadyItems(project, change) {
   const items = listWorkItems(project, change);
-  return items.find((item) => isReady(project, item, items)) || null;
+  const byChange = new Map();
+  for (const item of items) {
+    if (!byChange.has(item.change)) byChange.set(item.change, []);
+    byChange.get(item.change).push(item);
+  }
+  const dependentCounts = unfinishedDependentsMap(items);
+  return items
+    .filter((item) => isReady(project, item, byChange.get(item.change)))
+    .sort((a, b) => compareReadyItems(a, b, dependentCounts));
+}
+
+export function selectReady(project, change) {
+  return listReadyItems(project, change)[0] || null;
 }
 
 /** Dependency ids of an item that are missing, held, or not done. */
@@ -144,17 +184,10 @@ function unfinishedDependencies(item, siblings) {
 }
 
 /**
- * First ready item across changes, in listing order. Each item is judged against its own
- * change's items, as selectReady does.
+ * Highest-priority ready item across changes, using the same ordering as selectReady.
  */
 export function selectReadyAcrossChanges(project) {
-  const items = listWorkItems(project);
-  const byChange = new Map();
-  for (const item of items) {
-    if (!byChange.has(item.change)) byChange.set(item.change, []);
-    byChange.get(item.change).push(item);
-  }
-  return items.find((item) => isReady(project, item, byChange.get(item.change))) || null;
+  return listReadyItems(project)[0] || null;
 }
 
 /**

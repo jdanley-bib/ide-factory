@@ -38,9 +38,62 @@ export function parseFactoryBlock(markdown, taskId) {
   return { factory: parseSimpleYaml(blockLines.join('\n')), acceptanceCriteria };
 }
 
+export function normalizeSlice(raw) {
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new ClassifiedError('task-configuration-invalid', 'factory.slice must be a mapping');
+  }
+  const slice = {};
+  const id = firstDefined(raw.id);
+  if (id !== undefined && String(id).trim() !== '') slice.id = String(id).trim();
+
+  const outcome = firstDefined(raw.outcome);
+  if (outcome !== undefined && String(outcome).trim() !== '') slice.outcome = String(outcome).trim();
+
+  const demo = firstDefined(raw.demo, raw.demoScript, raw['demo-script']);
+  if (demo !== undefined && String(demo).trim() !== '') slice.demo = String(demo).trim();
+
+  const rawPriority = firstDefined(raw.priority, raw.priorityScore, raw['priority-score']);
+  if (rawPriority !== undefined && rawPriority !== null && String(rawPriority).trim() !== '') {
+    if (typeof rawPriority === 'boolean' || typeof rawPriority === 'object') {
+      throw new ClassifiedError('task-configuration-invalid', `factory.slice.priority must be a finite number, got ${rawPriority}`);
+    }
+    const num = typeof rawPriority === 'number' ? rawPriority : Number(String(rawPriority).trim());
+    if (!Number.isFinite(num)) {
+      throw new ClassifiedError('task-configuration-invalid', `factory.slice.priority must be a finite number, got ${rawPriority}`);
+    }
+    slice.priority = num;
+  }
+
+  const riskTier = firstDefined(raw.riskTier, raw['risk-tier']);
+  if (riskTier !== undefined && String(riskTier).trim() !== '') slice.riskTier = String(riskTier).trim();
+
+  const rawDeps = firstDefined(raw.dependsOn, raw['depends-on']);
+  if (rawDeps !== undefined) {
+    if (Array.isArray(rawDeps)) {
+      slice.dependsOn = rawDeps.map((part) => String(part).trim()).filter(Boolean);
+    } else if (typeof rawDeps === 'string') {
+      const trimmed = rawDeps.trim();
+      slice.dependsOn = trimmed ? trimmed.split(',').map((part) => part.trim()).filter(Boolean) : [];
+    } else {
+      throw new ClassifiedError('task-configuration-invalid', 'factory.slice.dependsOn must be a list of task ids');
+    }
+  }
+
+  return Object.keys(slice).length > 0 ? slice : null;
+}
+
+function firstDefined(...values) {
+  for (const value of values) {
+    if (value !== undefined) return value;
+  }
+  return undefined;
+}
+
 export function classifyTask({ id, title, body = '', factory, routeDefault = null }) {
   const text = `${title}\n${body}`;
   const base = factory && typeof factory === 'object' ? { ...factory } : {};
+  const slice = base.slice !== undefined ? normalizeSlice(base.slice) : null;
   const kind = base.kind || inferKind(text);
   const risk = base.risk || inferRisk(text, kind);
   const roles = Array.isArray(base.roles) && base.roles.length
@@ -54,8 +107,13 @@ export function classifyTask({ id, title, body = '', factory, routeDefault = nul
     ? 'security-sensitive'
     : 'dependency-basic');
   const verificationProfile = base.verificationProfile || inferVerificationProfile(kind, risk, checks);
-  const dependencies = Array.isArray(base.dependencies)
-    ? base.dependencies.map(String)
+  const hasExplicitDeps = Array.isArray(base.dependencies);
+  const hasSliceDeps = Array.isArray(slice?.dependsOn);
+  const dependencies = (hasExplicitDeps || hasSliceDeps)
+    ? [...new Set([
+      ...(hasExplicitDeps ? base.dependencies.map(String) : []),
+      ...(hasSliceDeps ? slice.dependsOn.map(String) : []),
+    ])]
     : inferSequentialDependency(id);
   if (base.taskType !== undefined && base.taskType !== 'code' && base.taskType !== 'lightweight') {
     throw new ClassifiedError('task-configuration-invalid', `factory.taskType must be code or lightweight, got ${base.taskType}`);
@@ -165,14 +223,24 @@ function inferSequentialDependency(id) {
 
 function parseSimpleYaml(text) {
   const result = {};
+  let baseIndent = null;
+  let currentNestedKey = null;
   for (const raw of String(text || '').split(/\r?\n/)) {
     const line = raw.replace(/\t/g, '  ');
-    const match = line.match(/^\s{2,}([A-Za-z0-9_-]+):\s*(.*)$/);
+    const match = line.match(/^(\s{2,})([A-Za-z0-9_-]+):\s*(.*)$/);
     if (!match) continue;
-    const key = match[1];
-    const value = match[2].trim();
+    const indent = match[1].length;
+    const key = match[2];
+    const value = match[3].trim();
+    if (baseIndent === null) baseIndent = indent;
+    if (currentNestedKey && indent > baseIndent && result[currentNestedKey] && typeof result[currentNestedKey] === 'object') {
+      result[currentNestedKey][key] = parseYamlValue(value);
+      continue;
+    }
+    currentNestedKey = null;
     if (!value) {
       result[key] = {};
+      currentNestedKey = key;
       continue;
     }
     result[key] = parseYamlValue(value);
