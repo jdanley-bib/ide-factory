@@ -500,12 +500,14 @@ async function dispatchCommand(cmd, ctx) {
           skipped: result.skipped,
           suggestions: result.suggestions || [],
           drift: result.drift || [],
+          warnings: result.warnings || [],
         }, null, 2));
         return 0;
       }
       out(`Synced ${result.change}: created ${result.created}, skipped ${result.skipped}.`);
       for (const line of result.suggestions || []) out(line);
       for (const row of result.drift || []) out(describeDrift(row));
+      for (const warning of result.warnings || []) err(warning.message);
       for (const line of syncCheckLines(project, result.change)) err(line);
       return 0;
     }

@@ -10,6 +10,7 @@ import { describeReopens } from './attempt-reopen.mjs';
 import { latestRunSession } from './run-session.mjs';
 import { assertNoRetainedScrappedBranch } from './scrap.mjs';
 import { classifyTask, defaultAcceptanceCriteria, parseFactoryBlock } from './classify.mjs';
+import { readValueBriefSlices, resolveTaskSlice } from './value-brief.mjs';
 import { describeException, listAttemptExceptions } from './red-exceptions.mjs';
 import { halted, ledger, readText, writeText, factoryPath } from './layout.mjs';
 import { describeProblems, resolveRequirements } from './required-checks.mjs';
@@ -24,6 +25,7 @@ import { classifyDiff, driftFor, itemHasAttempt, itemText } from './reconcile-di
 import {
   ensureWorkDirs,
   getWorkItem,
+  isHeld,
   listWorkItems,
   removeWorkItemFile,
   selectReady,
@@ -83,10 +85,43 @@ export function loadChangeTasks(project, change) {
   }
   const markdown = fs.readFileSync(file, 'utf8');
   const changeRoute = parseChangeRoute(markdown);
+  const brief = readValueBriefSlices(project, change);
   return parseCheckboxes(markdown).map((task) => {
     const { factory, acceptanceCriteria } = parseFactoryBlock(markdown, task.id);
-    return { ...task, factory, acceptanceCriteria, markdown, changeRoute };
+    const slice = resolveTaskSlice(factory?.slice, brief.slices);
+    const effectiveFactory = slice ? { ...(factory || {}), slice } : factory;
+    return { ...task, factory: effectiveFactory, slice, acceptanceCriteria, markdown, changeRoute };
   });
+}
+
+const HORIZONTAL_LAYER_RE = /\b(schema|migration|database|db|table|model|sql|prisma|drizzle|api|endpoint|route|controller|service|backend|handler|resolver|ui|frontend|component|page|view|screen|css|layout|form)\b/i;
+
+function computeSliceWarnings(project, change) {
+  const openItems = listWorkItems(project, change)
+    .filter((item) => item.status !== 'done' && !isHeld(item));
+  if (openItems.length === 0) return [];
+
+  const warnings = [];
+  const missingDemo = openItems
+    .filter((item) => !item.slice || !item.slice.demo || !String(item.slice.demo).trim())
+    .map((item) => item.id);
+  if (missingDemo.length > 0) {
+    warnings.push({
+      code: 'missing-slice-or-demo',
+      tasks: missingDemo,
+      message: `Warning: tasks missing a vertical slice or demo script: ${missingDemo.join(', ')}`,
+    });
+  }
+
+  const noneHasDemo = openItems.every((item) => !item.slice?.demo || !String(item.slice.demo).trim());
+  const allHorizontal = openItems.every((item) => HORIZONTAL_LAYER_RE.test(item.title));
+  if (noneHasDemo && allHorizontal) {
+    warnings.push({
+      code: 'horizontal-layer-plan',
+      message: `Warning: all open tasks in ${change} look like horizontal technical layers with no demo script; consider vertical demoable slices.`,
+    });
+  }
+  return warnings;
 }
 
 export function syncTasks(project, change, _env, hooks = {}) {
@@ -111,10 +146,12 @@ export function syncTasks(project, change, _env, hooks = {}) {
   const existing = listWorkItems(project, change);
 
   if (existing.length === 0) {
-    return { ...createInitialItems(project, change, tasks), suggestions, drift: [] };
+    const res = createInitialItems(project, change, tasks);
+    return { ...res, suggestions, drift: [], warnings: computeSliceWarnings(project, change) };
   }
 
-  return { ...reconcileExistingItems(project, change, tasks, existing, hooks), suggestions };
+  const res = reconcileExistingItems(project, change, tasks, existing, hooks);
+  return { ...res, suggestions, warnings: computeSliceWarnings(project, change) };
 }
 
 function createInitialItems(project, change, tasks) {
@@ -175,8 +212,9 @@ function applyTitleAndProvenance(project, change, pairs) {
         && existingProv.text === provenance.text
         && existingProv.digest === provenance.digest;
       const backfill = !found && !attempted && !Array.isArray(item.factory?.inferred);
-      if (!provenanceEqual || backfill) {
-        upsertWorkItem(project, {
+      const sliceChanged = !attempted && JSON.stringify(item.slice ?? null) !== JSON.stringify(task.slice ?? null);
+      if (!provenanceEqual || backfill || sliceChanged) {
+        const updated = {
           ...item,
           provenance,
           ...(backfill ? {
@@ -191,7 +229,12 @@ function applyTitleAndProvenance(project, change, pairs) {
               }).inferred,
             },
           } : {}),
-        });
+        };
+        if (sliceChanged) {
+          if (task.slice) updated.slice = task.slice;
+          else delete updated.slice;
+        }
+        upsertWorkItem(project, updated);
       }
       if (found) drift.push(found);
       continue;
@@ -213,7 +256,7 @@ function applyTitleAndProvenance(project, change, pairs) {
       factory: task.factory,
       routeDefault: task.changeRoute,
     });
-    upsertWorkItem(project, {
+    const nextItem = {
       ...item,
       id: item.id,
       change,
@@ -225,7 +268,10 @@ function applyTitleAndProvenance(project, change, pairs) {
       factory: classified,
       provenance,
       titleHistory: [...(item.titleHistory || []), titleHistoryEntry(item)],
-    });
+    };
+    if (task.slice) nextItem.slice = task.slice;
+    else delete nextItem.slice;
+    upsertWorkItem(project, nextItem);
   }
   return { drift };
 }
@@ -316,6 +362,7 @@ export function writeNewWorkItem(project, change, task) {
     dependencies: classified.dependencies,
     acceptanceCriteria: defaultAcceptanceCriteria(task.title, task.acceptanceCriteria),
     factory: classified,
+    ...(task.slice ? { slice: task.slice } : {}),
     attemptId: null,
     provenance: provenanceForTitle(task.title),
   });
@@ -421,7 +468,7 @@ Roles pipeline: ${roles || role}
 Verification profile: ${item.factory?.verificationProfile || '(default)'}
 Checks: ${checksLine(project, item)}
 ${requirementLines(project, item)}Task class: ${taskClassOf(item)}
-${whyBlock(project, item)}${scenarioBlock(project, item)}
+${sliceBlock(item)}${whyBlock(project, item)}${scenarioBlock(project, item)}
 Description:
 openspec-task: ${item.id}
 
@@ -456,6 +503,19 @@ function taskSpecs(project, item) {
   if (!fs.existsSync(file)) return null;
   const specs = parseFactoryBlock(fs.readFileSync(file, 'utf8'), item.id).factory?.specs;
   return Array.isArray(specs) && specs.length ? specs : null;
+}
+
+function sliceBlock(item) {
+  const slice = item?.slice;
+  if (!slice || typeof slice !== 'object') return '';
+  const lines = [];
+  if (slice.id) lines.push(`- ID: ${slice.id}`);
+  if (slice.outcome) lines.push(`- Outcome: ${slice.outcome}`);
+  if (slice.demo) lines.push(`- Demo: ${slice.demo}`);
+  if (typeof slice.priority === 'number' && Number.isFinite(slice.priority)) lines.push(`- Priority: ${slice.priority}`);
+  if (slice.riskTier) lines.push(`- Risk tier: ${slice.riskTier}`);
+  if (!lines.length) return '';
+  return `\nSlice:\n${lines.join('\n')}\n`;
 }
 
 function whyBlock(project, item) {
