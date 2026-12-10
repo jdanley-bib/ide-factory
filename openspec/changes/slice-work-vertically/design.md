@@ -51,12 +51,45 @@ Create a dedicated, pure read-only parser module `src/lib/value-brief.mjs` expor
 - Looks for `openspec/changes/<change>/value-brief.md`. Returns `{ exists: false, slices: [] }` when absent.
 - Parses the `## Slices` section (case-insensitive heading match). Supports structured slice entries formatted as `### <slice-id>: <title>` or `- **<slice-id>**: ...` with key-value metadata lines (`outcome:`, `demo:` / `demo-script:`, `priority:`, `risk-tier:` / `riskTier:`, `depends-on:` / `dependsOn:`, and optional WSJF inputs `business-value:` / `businessValue:`, `time-criticality:` / `timeCriticality:`, `risk-reduction:` / `riskReduction:`, `job-size:` / `jobSize:`).
 - **WSJF calculation**: When `priority` is not explicitly set on a slice and all four WSJF inputs are positive finite numbers (`jobSize > 0`), computes `priority = Number(((businessValue + timeCriticality + riskReduction) / jobSize).toFixed(2))`.
-- **Matching slices to tasks**:
-  1. If a task's `factory.slice.id` matches a brief slice's `id` (case-insensitive), bind that slice.
-  2. Otherwise, if a brief slice explicitly lists `tasks: [1.1, 1.2]` (or `task: 1.1`), bind by task id.
-  3. Otherwise, if the brief has a slice whose id matches the task's major section or 1-based ordinal (e.g. task `1.1` matches slice 1 when slices are unmapped), or if there is a 1:1 count match between slices and open tasks, bind positionally; otherwise leave unmatched so the task triggers the missing-slice warning rather than guessing silently.
-- **Precedence**: Task-level `factory.slice` fields override brief fields per-property; missing task-level fields inherit from the matched brief slice.
-- **Alternative considered**: Requiring a strict JSON block inside `value-brief.md`. Rejected because `value-brief.md` is human-authored/reviewed Markdown produced by `/factory-intake`; structured Markdown key-value lines under `## Slices` stay human-readable while remaining deterministically parseable.
+- **Matching slices to tasks**: Match **only** when a task's `factory.slice.id` matches a brief slice's `id` (case-insensitive). Do not fall back to major-group numbers (`1.*`), `tasks:` lists, or positional order; any open task without a matching `factory.slice.id` (and without its own inline `factory.slice.demo`) remains unlinked and triggers the non-blocking `missing-slice-or-demo` warning.
+- **Precedence**: Task-level `factory.slice` fields override brief fields per-property; missing task-level fields inherit from the linked brief slice.
+- **Alternative considered**: Falling back to major-group numbers or positional 1:1 matching when `factory.slice.id` is omitted, or requiring a JSON block inside `value-brief.md`. Rejected because explicit `factory.slice.id` linking avoids silent mis-attribution (matching `task-reconciliation`'s no-guessing rule), and structured Markdown key-value lines under `## Slices` stay human-readable while remaining deterministically parseable.
+
+### Structured Slice Metadata Example
+
+Below is the exact syntax accepted by both the `value-brief.md` parser (`src/lib/value-brief.mjs`) and the `tasks.md` front-matter parser (`src/lib/classify.mjs`) for the same slice (`S1`).
+
+**`openspec/changes/<change>/value-brief.md` (`## Slices` entry):**
+
+```markdown
+## Slices
+
+### S1: Priority-ordered ready queue
+- outcome: Operators get the highest-value ready work item from `idefactory next` and `idefactory run`.
+- demo: Run `idefactory sync-tasks demo-change && idefactory next --change demo-change` and verify the higher-priority ready task is selected.
+- businessValue: 8
+- timeCriticality: 5
+- riskReduction: 3
+- jobSize: 2
+- riskTier: low
+- dependsOn: []
+```
+
+**`openspec/changes/<change>/tasks.md` (`factory.slice` front-matter block):**
+
+```yaml
+- [ ] 1.1 Order ready work items by slice priority and verify with unit tests
+  factory:
+    slice:
+      id: S1
+      outcome: Operators get the highest-value ready work item from `idefactory next` and `idefactory run`.
+      demo: Run `idefactory sync-tasks demo-change && idefactory next --change demo-change` and verify the higher-priority ready task is selected.
+      priority: 8
+      riskTier: low
+      dependsOn: []
+```
+
+*WSJF note*: When `priority` is omitted on a brief slice and positive numeric `businessValue`, `timeCriticality`, `riskReduction`, and `jobSize` are supplied, `sync-tasks` computes `priority = (businessValue + timeCriticality + riskReduction) / jobSize` (rounded to 2 decimal places; in the example above, `(8 + 5 + 3) / 2 = 8`). Supplying an explicit numeric `priority` in either `value-brief.md` or `tasks.md` overrides the WSJF calculation, and any field set under `factory.slice` in `tasks.md` overrides the linked brief slice (a task linked via `id: S1` can omit fields it wants to inherit from `value-brief.md`).
 
 ### 3. Work-item `slice` persistence and reconciliation compatibility
 Store normalized `slice` on `.factory/work/items/<change>--<id>.json` only when at least one slice field is present:
@@ -100,11 +133,5 @@ Compute `warnings` in `syncTasks` (`src/lib/queue.mjs`) over open (non-`done`, n
 ## Risks / Trade-offs
 
 - **[Risk] Horizontal-layer heuristic false positives on short technical titles** → Mitigation: Require *every* open task in the change to match a layer keyword AND *none* to have a demo script; adding a demo script to even one slice suppresses the warning, and the warning is always non-blocking (exit 0).
-- **[Risk] Ambiguous mapping between `value-brief.md` slices and `tasks.md` checkboxes** → Mitigation: Prefer explicit `slice.id` on the task or explicit `tasks:` list in the brief; only fall back to positional matching when counts match 1:1, and never guess via fuzzy text similarity (consistent with `task-reconciliation`).
+- **[Risk] Unlinked tasks when `value-brief.md` exists** → Mitigation: `sync-tasks` matches only tasks that explicitly declare `factory.slice.id` and warns on any unlinked open task rather than guessing by position or major-group number (consistent with `task-reconciliation`).
 - **[Risk] Changing `selectReady` order surprises existing tests that rely on dotted task-id order** → Mitigation: Items without `slice.priority` tie on priority and fall through to dependents count and then `compareTaskIds`; existing tasks with sequential dependencies (`1.2` depends on `1.1`) only have one ready item at a time anyway, preserving existing test behavior.
-
-## Open Questions
-
-1. **Brief-to-task matching fallback**: When `tasks.md` has more tasks than `value-brief.md` has slices and tasks omit `factory.slice.id`, should `sync-tasks` match only explicitly linked tasks (and warn on the rest), or also match by major task group number (`1.*` → slice 1, `2.*` → slice 2)? (Recommended default: explicit `slice.id` or `tasks:` first, then major-group number when slices are numbered 1..N, otherwise leave unmatched and warn.)
-2. **Tie-breaker order for equal priority**: When two ready items have the exact same numeric `priority` (or neither has a priority), should `next` prefer the item that unblocks more unfinished dependents before falling back to dotted task id, or go straight to dotted task id? (Recommended default: unfinished dependents count descending, then dotted task id.)
-3. **Updating `/factory-intake` template**: Should this change also update the `factory-intake` skill / Product Owner charter to emit the structured slice key-value lines (`outcome`, `demo`, `priority`/WSJF, `riskTier`, `dependsOn`) in `value-brief.md`, or keep that as a small follow-up? (Recommended default: keep `slice-work-vertically` focused on the CLI parser/queue/read-model and add a lightweight example in `factory-intake` if Jason approves.)

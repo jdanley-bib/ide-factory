@@ -3,7 +3,7 @@
 ## 1. Task Front Matter and Value-Brief Slice Parsing
 
 - [ ] 1.1 Extend `parseFactoryBlock` and `classifyTask` in `src/lib/classify.mjs` to parse nested `slice` fields (`id`, `outcome`, `demo`, `priority`, `riskTier`, `dependsOn`), validate numeric `priority`, and merge `slice.dependsOn` into `dependencies`; verify with unit tests in `test/slice-work-vertically.test.mjs` run via `node --test test/slice-work-vertically.test.mjs`.
-- [ ] 1.2 Add `src/lib/value-brief.mjs` to parse `openspec/changes/<change>/value-brief.md` `## Slices` entries (including numeric `priority` and WSJF `(businessValue + timeCriticality + riskReduction) / jobSize` calculation) and match slices to tasks with task-level precedence; verify with unit tests in `test/slice-work-vertically.test.mjs` run via `node --test test/slice-work-vertically.test.mjs`.
+- [ ] 1.2 Add `src/lib/value-brief.mjs` to parse `openspec/changes/<change>/value-brief.md` `## Slices` entries (including numeric `priority` and WSJF `(businessValue + timeCriticality + riskReduction) / jobSize` calculation) and match slices to tasks explicitly via `factory.slice.id` (no positional or major-group fallback) with task-level precedence; verify with unit tests in `test/slice-work-vertically.test.mjs` run via `node --test test/slice-work-vertically.test.mjs`.
 
 ## 2. Sync Persistence and Advisory Slicing Warnings
 

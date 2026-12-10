@@ -21,11 +21,16 @@
 - **AND** any resulting dependency change is reported as classification drift
 
 ### Requirement: Sync ingests slices from value-brief.md
-When `openspec/changes/<change>/value-brief.md` exists, `sync-tasks` SHALL parse its slices (`id`, `outcome`, `demo`, `priority` or WSJF inputs, `riskTier`, `dependsOn`) and attach matched slices to created work items. When WSJF inputs are given without `priority`, `sync-tasks` SHALL compute `(businessValue + timeCriticality + riskReduction) / jobSize`. Task-level `factory.slice` fields SHALL override brief values.
+When `openspec/changes/<change>/value-brief.md` exists, `sync-tasks` SHALL parse its slices and attach a brief slice only to tasks whose `factory.slice.id` matches that slice's `id`, with no positional or major-group fallback. When WSJF inputs are given without `priority`, `sync-tasks` SHALL compute `(businessValue + timeCriticality + riskReduction) / jobSize`. Task-level `factory.slice` fields SHALL override brief values.
 
 #### Scenario: Sync populates work items from value-brief.md
-- **WHEN** `sync-tasks` runs on a change with a `value-brief.md` defining slices with outcomes, demo scripts, and priority scores
-- **THEN** each matched work item carries its slice's `outcome`, `demo`, and `priority`
+- **WHEN** `sync-tasks` runs on a change with a `value-brief.md` defining slices with outcomes, demo scripts, and priority scores and tasks reference them via `factory.slice.id`
+- **THEN** each linked work item carries its slice's `outcome`, `demo`, and `priority`
+
+#### Scenario: Unlinked task does not fall back to brief order or major group
+- **WHEN** `value-brief.md` defines slice `S1` and open task `1.1` omits `factory.slice.id`
+- **THEN** `sync-tasks` does not attach `S1` to task `1.1`
+- **AND** `sync-tasks` emits a warning listing `1.1` as missing a slice or demo
 
 #### Scenario: WSJF formula computes priority from the brief
 - **WHEN** a slice in `value-brief.md` omits `priority` and supplies positive numeric `businessValue`, `timeCriticality`, `riskReduction`, and `jobSize`
