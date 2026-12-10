@@ -11,6 +11,13 @@ import {
 } from './triage.mjs';
 import { scrapChange } from './scrap.mjs';
 import { getAttempt, rejectionOutcomeOf, startAttempt, transitionAttempt } from './attempt.mjs';
+import {
+  acceptAttempt,
+  beginAttempt,
+  handoffAttempt,
+  readyAttempt,
+  rejectAttempt,
+} from './attempt-intent.mjs';
 import { SELF_RECOVERY_LADDER } from './blocked-states.mjs';
 import { recordRecoveryRung } from './run-session.mjs';
 import { REPOINT_USAGE, applyRepoint, repointPreview } from './attempt-repoint.mjs';
@@ -242,7 +249,21 @@ function failureReport(project, error, scope, warn) {
   }
 }
 
-const BLOCKED_COMMANDS = new Set(['run', 'next', 'complete', 'attempt transition', 'sync-tasks']);
+const ATTEMPT_INTENT_COMMANDS = new Set([
+  'attempt begin',
+  'attempt ready',
+  'attempt handoff',
+  'attempt accept',
+  'attempt reject',
+]);
+const BLOCKED_COMMANDS = new Set([
+  'run',
+  'next',
+  'complete',
+  'attempt transition',
+  ...ATTEMPT_INTENT_COMMANDS,
+  'sync-tasks',
+]);
 
 function blockedScope(commandKey, parsed) {
   const scope = {};
@@ -253,6 +274,8 @@ function blockedScope(commandKey, parsed) {
   } else if (commandKey === 'attempt transition') {
     scope.attemptId = parsed.rest[1];
     scope.targetState = parsed.rest[2];
+  } else if (ATTEMPT_INTENT_COMMANDS.has(commandKey)) {
+    scope.attemptId = parsed.rest[1];
   } else if (commandKey === 'sync-tasks') {
     scope.change = parsed.rest[0];
   } else {
@@ -790,6 +813,54 @@ function handleAttempt(project, parsed, env, out, cwd, setFailure) {
     out(JSON.stringify(result, null, 2));
     return 0;
   }
+  if (sub === 'begin') {
+    const attempt = beginAttempt(project, parsed.rest[1], {
+      by: stringFlag(parsed.flags, 'by'),
+      env,
+    });
+    out(JSON.stringify(attempt, null, 2));
+    return 0;
+  }
+  if (sub === 'ready') {
+    const attempt = readyAttempt(project, parsed.rest[1], { env });
+    out(JSON.stringify(attempt, null, 2));
+    return 0;
+  }
+  if (sub === 'handoff') {
+    const attempt = handoffAttempt(project, parsed.rest[1], { env });
+    out(JSON.stringify(attempt, null, 2));
+    return 0;
+  }
+  if (sub === 'accept') {
+    const attempt = acceptAttempt(project, parsed.rest[1], {
+      by: stringFlag(parsed.flags, 'by'),
+      note: stringFlag(parsed.flags, 'note') || '',
+      env,
+    });
+    out(JSON.stringify(attempt, null, 2));
+    return 0;
+  }
+  if (sub === 'reject') {
+    const attemptId = parsed.rest[1];
+    let attempt;
+    try {
+      attempt = rejectAttempt(project, attemptId, {
+        by: stringFlag(parsed.flags, 'by'),
+        note: stringFlag(parsed.flags, 'note'),
+        env,
+      });
+    } catch (error) {
+      if (String(error?.message || '').startsWith('retry-cap')) {
+        const current = getAttempt(project, attemptId);
+        if (current?.change) closeLatestRunSession(project, current.change, 'retry-cap');
+      }
+      throw error;
+    }
+    const outcome = rejectionOutcomeOf(attempt);
+    if (outcome?.lockout?.cause === 'retry-cap') closeLatestRunSession(project, attempt.change, 'retry-cap');
+    out(JSON.stringify(outcome ? { ...attempt, ...outcome } : attempt, null, 2));
+    return 0;
+  }
   if (sub === 'transition') {
     const attemptId = parsed.rest[1];
     const state = parsed.rest[2];
@@ -876,7 +947,7 @@ function handleAttempt(project, parsed, env, out, cwd, setFailure) {
     out(JSON.stringify(attempt, null, 2));
     return 0;
   }
-  throw new ClassifiedError('invalid-usage', 'Usage: idefactory attempt start|transition|reopen|repoint|abandon|show ...');
+  throw new ClassifiedError('invalid-usage', 'Usage: idefactory attempt start|begin|ready|handoff|accept|reject|transition|reopen|repoint|abandon|show ...');
 }
 
 function handleCi(project, parsed, out) {

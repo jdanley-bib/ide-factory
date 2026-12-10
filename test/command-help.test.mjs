@@ -216,7 +216,7 @@ test('an unknown help topic exits non-zero and lists what is known', async () =>
   assert.equal(misspelled.code, 1);
   assert.equal(misspelled.out, '');
   assert.match(misspelled.err, /Unknown help topic: attempt transitoin/);
-  assert.match(misspelled.err, /Subcommands of attempt: start, repoint, transition, preflight, recover, reopen, abandon, show/);
+  assert.match(misspelled.err, /Subcommands of attempt: start, repoint, begin, ready, handoff, accept, reject, transition, preflight, recover, reopen, abandon, show/);
 
   const unknown = await cli(['help', 'frobnicate']);
   assert.equal(unknown.code, 1);
@@ -304,7 +304,7 @@ test('JSON help for a command has the documented shape', async () => {
 
 test('JSON help for a group lists subcommands, and the command list names every command', async () => {
   const group = JSON.parse((await cli(['help', 'attempt', '--json'])).out);
-  assert.deepEqual(group.subcommands.map((sub) => sub.command), ['attempt start', 'attempt repoint', 'attempt transition', 'attempt preflight', 'attempt recover', 'attempt reopen', 'attempt abandon', 'attempt show']);
+  assert.deepEqual(group.subcommands.map((sub) => sub.command), ['attempt start', 'attempt repoint', 'attempt begin', 'attempt ready', 'attempt handoff', 'attempt accept', 'attempt reject', 'attempt transition', 'attempt preflight', 'attempt recover', 'attempt reopen', 'attempt abandon', 'attempt show']);
   assert.equal(group.effects, 'varies');
 
   const list = JSON.parse((await cli(['help', '--json'])).out);

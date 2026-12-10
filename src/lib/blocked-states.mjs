@@ -160,7 +160,7 @@ export const BLOCKED_TABLE = {
     retry: 'only-after-change',
     message: 'The attempt awaits an independent review.',
     options: [
-      option('review-attempt', ['attempt', 'transition'], 'idefactory attempt transition {attemptId} accepted|rejected --evidence-file <file>', 'an identity other than the implementer', true, attemptIs('awaiting-review', 'security-checking')),
+      option('review-attempt', ['attempt', 'accept'], 'idefactory attempt accept|reject {attemptId} --by <id> --note "<text>"', 'an identity other than the implementer', true, attemptIs('awaiting-review', 'security-checking')),
       VERIFY_STATUS,
     ],
   },
@@ -199,7 +199,7 @@ export const BLOCKED_TABLE = {
     message: 'Passing check evidence no longer matches the worktree or revision.',
     options: [
       VERIFY_STATUS,
-      option('retry-transition', ['attempt', 'transition'], 'idefactory attempt transition {attemptId} awaiting-review --evidence-file <file>', 'a clean worktree, with the evidence file outside it', true, attemptIs(...HANDOFF_STATES)),
+      option('retry-transition', ['attempt', 'handoff'], 'idefactory attempt handoff {attemptId}', 'a clean worktree with valid passing checks', true, attemptIs(...HANDOFF_STATES)),
       RUN_VERIFY,
     ],
   },
