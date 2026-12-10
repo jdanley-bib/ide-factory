@@ -3,17 +3,22 @@
 ## ADDED Requirements
 
 ### Requirement: Implementer intent commands move attempts without JSON
-The CLI SHALL provide `idefactory attempt begin`, `idefactory attempt ready`, and `idefactory attempt handoff` so an implementer advances an attempt with plain flags and repo state instead of JSON. `attempt ready <attemptId>` SHALL move an attempt into `verifying` in one command. `attempt handoff <attemptId>` SHALL move a `verifying` attempt to `security-checking` when a security stage is required, or `awaiting-review` otherwise.
+The CLI SHALL provide `idefactory attempt begin`, `idefactory attempt ready`, and `idefactory attempt handoff` so each command performs one explicit transition without JSON. `attempt begin` SHALL move `assigned` to `implementing`. `attempt ready` SHALL move `implementing` or `red-confirmed` to `verifying` and refuse other states including `verifying`. `attempt handoff` SHALL move `verifying` to `security-checking` or `awaiting-review`.
+
+#### Scenario: Implementer begins from assigned with identity
+- **WHEN** an attempt is in `assigned` and the implementer runs `idefactory attempt begin <attemptId> --by engineer-1`
+- **THEN** `implementerId` is recorded as `engineer-1`
+- **AND** the attempt moves to `implementing` without writing JSON
 
 #### Scenario: Implementer moves attempt to verification in one command
 - **WHEN** an attempt is in `implementing` and the implementer runs `idefactory attempt ready <attemptId>` without `--evidence` or `--evidence-file`
 - **THEN** the attempt moves to `verifying`
 - **AND** its stored `evidence.baseRev` and `evidence.changedFiles` are populated from repository state
 
-#### Scenario: Implementer readies from assigned with identity
-- **WHEN** an attempt is in `assigned` and the implementer runs `idefactory attempt ready <attemptId> --by engineer-1`
-- **THEN** `implementerId` is recorded as `engineer-1`
-- **AND** the attempt moves to `verifying` without writing JSON
+#### Scenario: Re-calling ready from verifying is refused
+- **WHEN** an attempt is already in `verifying` and the implementer runs `idefactory attempt ready <attemptId>`
+- **THEN** the command fails with a clear error directing the caller to `idefactory attempt handoff`
+- **AND** the attempt remains in `verifying` unchanged
 
 #### Scenario: Implementer hands off to review or security stage
 - **WHEN** an attempt is in `verifying` with valid passing records for every required check and the implementer runs `idefactory attempt handoff <attemptId>`

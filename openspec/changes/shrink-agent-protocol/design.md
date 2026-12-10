@@ -24,17 +24,18 @@ See `proposal.md` for motivation and observed friction. Today:
 ## Decisions
 
 ### 1. Intent subcommands under `idefactory attempt`
-Add five intent subcommands under `idefactory attempt`, implemented in a thin adapter module (`src/lib/attempt-intent.mjs`) that constructs the strict evidence object and calls `transitionAttempt`:
+Add five intent subcommands under `idefactory attempt`, implemented in a thin adapter module (`src/lib/attempt-intent.mjs`) that constructs the strict evidence object and calls `transitionAttempt`. Each command performs **exactly one** explicit state transition:
 - `idefactory attempt begin <attemptId> --by <implementerId>`: `assigned → implementing`, setting `implementerId` and `baseRev` (from `attempt.startRevision` or current HEAD).
-- `idefactory attempt ready <attemptId> [--by <implementerId>]`: moves `implementing` or `red-confirmed` → `verifying` (and if currently `assigned` with `--by` or an already-stored `implementerId`, steps `assigned → implementing → verifying`), populating `baseRev` and `changedFiles` from repository state.
-- `idefactory attempt handoff <attemptId>`: moves `verifying` → `security-checking` when `requiresSecurityStage(item)` is true, or `verifying` → `awaiting-review` otherwise, relying on stored CLI check records via `checkTransition`.
+- `idefactory attempt ready <attemptId>`: strictly `implementing` or `red-confirmed` → `verifying`, populating `baseRev` and `changedFiles` from repository state. Re-calling `attempt ready` from `verifying` is refused with a clear error pointing to `idefactory attempt handoff` (not silently accepted); calling it from `assigned` is refused pointing to `idefactory attempt begin`.
+- `idefactory attempt handoff <attemptId>`: strictly `verifying` → `security-checking` when `requiresSecurityStage(item)` is true, or `verifying` → `awaiting-review` otherwise, relying on stored CLI check records via `checkTransition`.
 - `idefactory attempt accept <attemptId> --by <id> [--note <text>]`: from `security-checking`, moves to `awaiting-review` with `{ securityReviewerId: by, verdict: 'ACCEPT', notes }`; from `awaiting-review`, moves to `accepted` with `{ reviewerId: by, verdict: 'ACCEPT', notes }`.
-- `idefactory attempt reject <attemptId> --by <id> --note <text>`: from `security-checking`, moves to `rejected` with `{ securityReviewerId: by, verdict: 'REJECT', notes }`; from `awaiting-review`, moves to `rejected` with `{ reviewerId: by, verdict: 'REJECT', notes }`. Structured `findings` remain supported via `attempt transition ... --evidence-file`.
+- `idefactory attempt reject <attemptId> --by <id> --note <text>`: from `security-checking`, moves to `rejected` with `{ securityReviewerId: by, verdict: 'REJECT', notes }`; from `awaiting-review`, moves to `rejected` with `{ reviewerId: by, verdict: 'REJECT', notes }`. Structured multi-finding rejections remain on `attempt transition ... --evidence-file`; adding a `--findings-file` flag to `attempt reject` is explicitly deferred until real use shows the need, keeping scope small and avoiding a second JSON input path.
 
-**Why**: Keeping intent verbs under `idefactory attempt` matches existing subcommands (`start`, `abandon`, `reopen`, `repoint`, `show`), preserves the top-level CLI surface and global usage text, and makes every transition explicit without guessing whether an implementer wants to enter `verifying` or `awaiting-review`.
+**Why**: Keeping intent verbs under `idefactory attempt` matches existing subcommands (`start`, `abandon`, `reopen`, `repoint`, `show`), preserves the top-level CLI surface and global usage text, and keeps the state machine explicit with one unambiguous transition per verb.
 **Alternatives considered**:
 - *Top-level verbs (`idefactory ready`, `idefactory accept`)*: clutters the top-level namespace and diverges from `attempt start` / `attempt abandon` / `attempt reopen`.
-- *Single `attempt advance` command*: ambiguous between `verifying` and `awaiting-review` and harder for reviewers to express `accept` vs `reject`.
+- *Single `attempt advance` command or polymorphic `attempt ready`*: blurs `verifying` vs `awaiting-review`, makes repeated calls idempotent-by-accident, and weakens explicit state-machine visibility.
+- *Adding `--findings-file` to `attempt reject` now*: introduces a second JSON input path before real usage demonstrates a need.
 
 ### 2. Repo-state evidence collection
 Add a read-only helper `collectRepoEvidence(project, attempt)` in `src/lib/verification-evidence.mjs` (reusing `resolveGitBinding` and `isFactoryRunStatePath`):
@@ -87,9 +88,3 @@ Add `test/guidance-budget.test.mjs` with explicit UTF-8 byte ceilings:
 2. Update `scripts/build-guidance.mjs` and `src/lib/adapters.mjs` to generate and install `.factory/stop-rules.md` and the compact pointer.
 3. Trim skills and budgeted `README.md` sections, regenerate adapters in this repo, and add `test/guidance-budget.test.mjs`.
 4. Existing consumer projects receive `.factory/stop-rules.md` and the compact skill pointers on their next `idefactory upgrade` (preserving any user-edited files per adapter ownership rules).
-
-## Open Questions
-
-1. **`attempt ready` vs `attempt handoff`**: Should `attempt ready <attemptId>` stay strictly `implementing|red-confirmed → verifying` with `attempt handoff <attemptId>` for `verifying → security-checking|awaiting-review`, or should `attempt ready` also advance `verifying → security-checking|awaiting-review` when called a second time? (Proposal/specs currently separate `ready` and `handoff` so each verb has one unambiguous target state.)
-2. **Exact byte ceilings**: Are the proposed tiered budgets (8.5 KB core skills / 5.5 KB workflow skills / 3.5 KB focused skills; 16 KB for `README.md` `## Gates and stops`) the right targets, or would you prefer tighter ceilings?
-3. **Structured `findings` on `attempt reject`**: Keeping multi-finding structured rejections on `attempt transition ... --evidence-file` avoids complex repeated flags on `attempt reject`; confirm whether a single-finding flag or `--findings-file` on `attempt reject` is desired later.
