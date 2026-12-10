@@ -20,6 +20,7 @@ export const SKILL_DIRS = [
 ];
 
 export const GOVERNANCE_PATH = '.factory/governance.md';
+export const STOP_RULES_PATH = '.factory/stop-rules.md';
 
 export const INSTRUCTION_FILES = [
   'AGENTS.md',
@@ -254,6 +255,13 @@ export function renderAdapters(project, options = {}) {
     readText(path.join(templates, 'factory/governance.md')),
     'governance',
     'governance',
+  ));
+
+  entries.push(entry(
+    STOP_RULES_PATH,
+    readText(path.join(templates, 'factory/stop-rules.md')),
+    'stop-rules',
+    'stop-rules',
   ));
 
   return entries;

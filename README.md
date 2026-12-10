@@ -185,9 +185,7 @@ Move an existing project with `idefactory upgrade --state local --dry-run`, then
 
 ## Gates and stops
 
-`security-sensitive` and `release` profiles ship with `humanGate: true`. The other shipped profiles do not. A missing profile, or a `humanGate` value that is not a boolean, is treated as required. When the gate is required, accept and complete need a scoped approval for that change, task, action (`accept` or `complete`), and clean source revision. The approver is not the implementer, and the approval expires within 24 hours. `idefactory approve` records that decision. It does not publish, deploy, or spend.
-
-The approvable actions are defined once: `accept`, `complete`, `publish`, `deploy`, `spend`, and `account`. The first two are gates bound to a task and revision. The other four are external effects bound to a change and a `--target`. A profile `humanGate` of false never waives an external effect. Before an external-effect step, an agent runs `idefactory authorize --change <name> --action deploy --target staging`. It is read-only and exits zero either way. It reports `authorized`, the approval id, or a `reason` (`no-approval`, `expired`, `revoked`, `revision-mismatch`, `dirty-worktree`, `same-approver`, `policy-mismatch`, `principal-required`, `target-mismatch`) with the approve command a human would run. `share-report` is a consent action answered from the project's sharing setting; see [Reflection and sharing](#reflection-and-sharing).
+`security-sensitive` and `release` profiles ship with `humanGate: true`; other shipped profiles do not. When required, `accept` and `complete` need a scoped approval bound to change, task, action, and clean source revision (distinct approver, <= 24h expiry). External effects (`publish`, `deploy`, `spend`, `account`) are bound to change and `--target` and are never waived by `humanGate: false`. Run read-only `idefactory authorize --change <name> --action <action> --target <name>` first; on `authorized: false`, stop and quote its `reason` and `approve` command. Standing authorizations (`--standing`, policy v2) cover one external-effect action/target up to `governance.standingMaxHours` (default 168). `idefactory revoke` ends an approval without editing the original record.
 
 ```bash
 idefactory approve <id> --note "what you are allowing" --change <name> --task <id> --action accept --approver <id> --principal-provider <id> --principal-subject <id> --expiry <iso>
@@ -196,217 +194,77 @@ idefactory revoke <id> --note "why it ended"
 idefactory reject <id> --note "why not"
 ```
 
-A standing authorization (`--standing`) needs governance policy version 2 and a verified principal, covers one external-effect action for one change and target, and is not tied to a task or revision. Its lifetime is capped by `governance.standingMaxHours` (default 168, from 1 to 720). `idefactory revoke` ends any approval without editing the original record.
-
 ### What a run request covers
 
-A human request to run, or to run the full pipeline, for a change covers `sync-tasks`, `run`, `verify`, and `complete` for that change. The installed guidance tells the agent not to ask again before each of them. The cover ends when the run stops and does not reach another change. `approve`, `ci scaffold`, archive, and spec sync each stay a separate human request, and only a human passes `--new-run`. The cover does not waive a profile human gate, a lockout, `HALT`, a run budget stop, or independent review; the CLI enforces those. Before an external effect (publish, deploy, spend, or an account), the agent runs `idefactory authorize` and continues only when it reports `authorized: true`.
+A human request to run (or run the full pipeline for) a change covers `sync-tasks`, `run`, `verify`, and `complete` for that change only. `approve`, `ci scaffold`, archive, and spec sync remain separate human requests, and the cover never waives a profile human gate, lockout, `HALT`, budget stop, or independent review. Before any external effect, run `idefactory authorize` and proceed only on `authorized: true`.
 
 ### Blocked states
 
-Every non-zero CLI outcome names a documented failure or handoff code, actor, retry class (`safe`, `only-after-change`, or `never`), and a `Next:` line. With `--json`, the output is one object containing a `blocked` report alongside any existing fields. For example, `idefactory attempt preflight <attemptId> <state> --json` retains its `report` and adds `blocked` on failure. Exit codes remain unchanged; exit 2 from `run` is an IDE role handoff, not an infrastructure failure. Use `idefactory help failures` or `idefactory help failures --json` for the code list, and `idefactory help <command>` for usage. A report with no supported recovery requires a person to decide; do not blindly retry an unexpected failure.
+Every non-zero CLI outcome names a failure or handoff code, actor, retry class (`safe`, `only-after-change`, or `never`), and a `Next:` line; `--json` emits one object with a `blocked` report. Exit codes are unchanged (`run` exit `2` is an IDE role handoff). Recovery options carry authority `agent`, `independent` (non-implementer identity), or `human`; see `.factory/stop-rules.md` (the canonical `## Blocked states and authority` reference) and `idefactory help failures`. A report with no supported recovery requires a person to decide — do not blindly retry unexpected failures.
 
-Existing blocked stops retain their per-item reports in `.factory/blocked/<change>--<task>.json` and deduplicated events. These reports do not decide whether work may proceed. Recovery options carry an authority: `agent`, `independent` (an identity other than the implementer), or `human`; installed guidance describes the authority table under `## Blocked states and authority`. Packets and run requests list standing decisions already made for the item.
-
-In an initialized project, a non-zero outcome also appends one sanitized `command.error` event containing the command and code, not error text, evidence, secrets, or paths. If the event cannot be appended, the CLI reports a warning without replacing the failure; outside an initialized project it does not create state solely to log. A successful read-only command writes no files; a failed read-only command changes no operational state but can append the audit event. Repoint preview and tools dry runs retain their writer leases. Existing retry and recovery writes remain, as do nonconflicting adapter updates and staged conflicts on exit 3, and reflection issues already published and recorded before a later submission fails.
+Per-item blocked reports live in `.factory/blocked/<change>--<task>.json` (informational only). Non-zero outcomes in initialized projects append one sanitized `command.error` event (command and code only, no secrets or paths). Successful read-only commands write nothing.
 
 ### Autonomy report
 
-`idefactory autonomy report [--change <name>] [--since <iso>] [--json]` reads `.factory/observability/events.jsonl` and the closed run sessions under `.factory/orchestration/runs`, and changes no operational state. Each stop that needed a human counts once as `policy-decision` (an intentional decision such as a missing approval), `failure` (no supported recovery), or `redundant` (an option an agent may run existed). An approval or a halt resume counts as `policy-decision`; a lockout resolution, a red waiver, or a reconciliation apply is listed under `decisions` instead. Stops handled without a human, autonomous recoveries, and `routineClean` (no `failure` or `redundant` intervention, and every closed session stop recorded) are reported too. It covers what the factory recorded and not prompts typed into an IDE chat. `test/autonomy-acceptance.test.mjs` runs a three-task change with a scripted agent against it. `docs/cloud-acceptance.md` is the runbook a cloud integration must pass; records live in `docs/acceptance/`.
+- `idefactory autonomy report [--change <name>] [--since <iso>] [--json]` (read-only) summarizes human interventions (`policy-decision`, `failure`, `redundant`), `decisions`, autonomous recoveries, and `routineClean`.
+- `idefactory insights [--change <name>] [--since <iso>] [--tool <id>] [--by <week|change|tool>] [--json]` (read-only) reports flow durations, quality/rejection rates, verification wall time, friction counts (including historical `unclassified` failures), and run costs.
+- Clean rejections below the cap (4 rejected attempts per work item) automatically open the next attempt with findings listed in its packet.
+- `HALT` in the project root stops mutating commands until `idefactory resume`.
+- `idefactory run` persists a session (`--new-run` opens a new session after budget stops or `retry-cap`, bounded by `run.maxNewRunsPerDay`; `paused` wall-clock checkpoints resume without `--new-run` or via `--resume`; idle sessions past `run.idleAbandonAfterMs` auto-abandon and continue from checkpoint). Mutating commands acquire a single writer lease at `orchestration/writer.lease`.
 
-`idefactory insights [--change <name>] [--since <iso>] [--tool <id>] [--by <week|change|tool>] [--json]` reports how long factory work took, how often it retried, where time went, and what a run cost. It reads the attempt files, the control event log, and the run sessions, asks for no input, and changes no operational state. Flow gives the median and 90th percentile of elapsed and of active time in each attempt state and from planned to finalized; active time leaves out gaps longer than the idle-gap limit (30 minutes, or `insights.idleGapMinutes` in `.factory/config.json`) and always counts verification run time. Quality gives attempts per task, the review rejection share, the first-pass verification share, and the time from the failing test to the first passing verification. Verification gives runs, failed runs, and wall time. Friction gives stops by invariant code and by session stop reason, red exceptions, invalidations, lockouts, repoints, reopens, historical failures with missing or `unclassified` codes by command name, and the human-intervention counts that `idefactory autonomy report` gives for the same range. Classified failures are excluded from that historical count; old events are not rewritten. Cost gives agent steps and completed tasks per run session; tokens read as not observable unless a session recorded host usage. A 90th percentile is withheld below five samples. `--by week|change|tool` groups every metric, and records made before the tool label existed count as `unknown`. The report holds codes, ids, names, times, durations, and counts only, and covers what the factory recorded, not time spent in an IDE chat.
-
-A rejection below the cap needs no lockout: with a reviewer other than the implementer, no active lockout, and trusted check records, `attempt transition ... rejected` opens the next attempt for the work item in the same command, and the implementer packet lists the rejection's findings (`insights` reports corrective attempts and lockouts per completed item). The factory writes an immutable lockout, with a `cause`, for the rejection that makes a work item's rejected attempts reach 4 (`retry-cap`, a human decision), for a reviewer who is the implementer (`identity-conflict`), and for a check record that is not the attempt's own (`untrusted-evidence`); a person can still run `lockout create`. A `retry-cap` lockout is a human gate: `run` names a person, and an agent does not resolve it.
-
-A lockout is an immutable record. `run` and `complete` stop while one is active. Resolve it with any identity other than the locked agent. Under governance policy version 2 that identity must be a verified principal. The factory does not verify that the resolver is a person, so the record names an identity. Repeating the same resolution is safe. A conflicting resolution fails.
-
-```bash
-idefactory lockout create --agent <implementer-id> --reviewer reviewer --reason "what failed"
-idefactory lockout resolve <id> --resolver <id> --reason "what changed"
-```
-
-`--agent`, `--reviewer`, and `--resolver` take the same identities as attempt evidence, so an id such as `engineer-5.1-abc123` works. `--reviewer` is required. An id outside that format is accepted only when an attempt already records it exactly.
-
-`HALT` in the project root stops mutating factory commands. `idefactory resume` clears it.
-
-`idefactory run` persists a session for the change. Exit `2` means one IDE role should take the printed request. Exit `0` is a clean stop: the queue is done, a human gate is waiting, or a budget stop was reached. Exit `1` is an error such as an active lockout, a rejected attempt, or a blocked dependency. Sticky stops, including max agent steps, max tasks, max failures, and unchanged state, stay in force until a human starts a new session:
-
-```bash
-idefactory run --change <name> --new-run
-```
-
-The wall-clock budget (`run.defaultMaxWallClockMs`, 4 hours) is not a sticky stop. It measures one working segment, and when it is reached the session is `paused` with a checkpoint: the work item, attempt, role, last request, budgets used, and the git branch and commit. Run `idefactory run --change <name>` again, in a new chat or a later day, and the same session continues with a fresh wall-clock window. No `--new-run` is needed, no new-run cap is spent, and resumes are counted (the session records `resumeCount`) but not capped. The agent-step, task, and failure budgets stay lifetime totals, so a resumed session is still bounded. The first request after a resume is emitted again, and the output names any state change since the checkpoint. `run --resume` states that intent: it continues an open, paused, or abandoned session, and it refuses, creating nothing, when there is no session or the session stopped for a budget. It cannot be combined with `--new-run`.
-
-An open session with no attempt state change for `run.idleAbandonAfterMs` (default 7200000, between 60000 and 604800000) is marked `abandoned` by the next `run`. Its file and checkpoint are kept, and a successor session continues from the checkpoint with the counters carried over. Sessions opened this way do not count toward `run.maxNewRunsPerDay` (daily UTC cap, default 3; legacy `run.maxNewRuns` still works with a deprecation notice). Agent-step, failure, and wall-clock budgets apply per work item (default 20 steps, 5 failures, 4 hours per item) with a higher change-level safety ceiling (`changeMaxAgentSteps` 200, `changeMaxFailures` 25, `maxTasks` 50 or `"uncapped"`): when one work item exhausts its budget, it is marked blocked and the run continues to the next ready item. The checkpoint is a field of the run session, so it lives wherever run state lives: in the git common directory store under `state.location` `local`, shared by linked worktrees and never tracked, or under `.factory/` under `project`. It does not reach another clone, and a resume reads live state, so a missing or stale checkpoint is harmless. Pause, resume, and abandonment each append one `run.paused`, `run.resumed`, or `run.abandoned` event with codes only.
-
-Mutating commands take a single writer lease at `orchestration/writer.lease` in the run-state location above. A second writer is told the lease is held. `status`, `doctor`, and `attempt show` do not take it.
-
-`idefactory verify run <attemptId> --check <kind>` stores the check result from the registry command. Completion does not accept a pass/fail flag supplied on the transition.
+A lockout is an immutable record written automatically for `retry-cap`, `identity-conflict`, or `untrusted-evidence`, or manually via `idefactory lockout create --agent <id> --reviewer <id> --reason "what failed"`. Resolve with `idefactory lockout resolve <id> --resolver <id> --reason "what changed"`: the resolver is any identity other than the locked agent, must be a verified principal under governance policy version 2, and the factory does not verify that the resolver is a person.
 
 ### Notifying people who must act
 
-`idefactory approvals pending [--json]` lists what waits on a person: each open stop whose level is `human` (an `approval-missing` stop is a waiting approval, any other is a waiting decision), with its age and the command that resolves it, and each approval in force that is not revoked, expired, or bound to a finished work item, with the time left. It writes nothing. Optional `notify` hooks tell a person without waiting for them to look. A hook runs once when a human-level stop is recorded, and `idefactory approvals pending --notify` sends one reminder per approval and hook when an approval is within `reminderWindowMinutes` (default 120) of expiring. A standing authorization is listed and not reminded. A hook receives codes and ids only, never a note, message, finding, or path. A hook that fails or times out is recorded as a `notification.failed` event and changes no exit code, stop, or gate. A command hook runs project-configured argv on the machine of whoever runs `idefactory`, as the check registry does, so review a change to `notify` as you review one to `.factory/checks.json`. With no `notify` setting nothing changes.
-
-Settings go in `.factory/config.json`:
-
-```json
-{
-  "notify": {
-    "reminderWindowMinutes": 120,
-    "timeoutSeconds": 5,
-    "hooks": [
-      { "id": "desktop", "kind": "command", "argv": ["notify-send", "idefactory", "{change}/{task} needs a person: {invariant}"] },
-      { "id": "teams", "kind": "webhook", "urlEnv": "IDEFACTORY_TEAMS_WEBHOOK", "on": ["blocked", "reminder"] }
-    ]
-  }
-}
-```
-
-Desktop recipes, each a `command` hook with an argv array and no shell. Linux: `["notify-send", "idefactory", "{change}/{task}: {invariant}"]`. macOS: `["osascript", "-e", "display notification \"{change}/{task}: {invariant}\" with title \"idefactory\""]`. Windows: `["powershell", "-NoProfile", "-Command", "New-BurntToastNotification -Text 'idefactory', '{change}/{task}: {invariant}'"]` with the BurntToast module installed. A placeholder fills one argv element and cannot add arguments, and the payload is also on standard input as JSON.
-
-Teams recipe: create a Workflows webhook ("When a Teams webhook request is received") that posts a message to a channel or chat from the `change`, `task`, `invariant`, and `command` fields, and keep its URL out of the repository: `export IDEFACTORY_TEAMS_WEBHOOK='https://...'` in the shell or service that runs `idefactory`. The `webhook` hook reads that variable when it sends and never stores the URL.
-
-Reminders need a scheduler, because the factory runs no background process. Run `idefactory approvals pending --notify` every 15 minutes: `*/15 * * * * cd /path/to/project && idefactory approvals pending --notify` in cron, an `OnCalendar=*:0/15` systemd timer, a launchd job with `StartInterval` 900, or a Task Scheduler task that repeats every 15 minutes.
+`idefactory approvals pending [--json]` (read-only) lists open `human` stops and expiring approvals. Optional `"notify"` hooks in `.factory/config.json` (`reminderWindowMinutes`, `timeoutSeconds`, `hooks` with `command` argv such as `notify-send`, `osascript`, or `BurntToast`, or `webhook` reading `urlEnv` such as `IDEFACTORY_TEAMS_WEBHOOK`) run once on human-level stops and when `idefactory approvals pending --notify` is scheduled via `cron`, systemd, launchd, or Task Scheduler. Hooks receive codes and ids only, never hold authority, and never alter exit codes. See `idefactory help approvals pending` for details.
 
 ### Reflection and sharing
 
-`idefactory reflect run` applies seven detectors to the insights and the autonomy report and writes one finding per pattern to `.factory/reflections/<fingerprint>.json`. The detectors watch factory mechanisms, not project speed: `recurring-stop` (a stop code on distinct tasks), `redundant-intervention` (a human asked when an agent option existed), `unrecorded-stop` (a stop with no event), `new-run-churn`, `retry-heavy-attempts`, `finalize-failures`, and `unclassified-failure` (a command that keeps failing with no blocked-state code). A finding is `observing` until its detector's bar is met and `warranted` after. Counts are recomputed from the records each run and never decrease, two runs over the same records write the same bytes, and a finding holds no change name, task id, path, note, reason, or check output. `reflect list`, `reflect preview <fingerprint>`, and `reflect decline <fingerprint>` read, show the exact issue body, and silence a finding. `init` does not create `.factory/reflections/`; the first `reflect run` does, and the files are committed with the project.
-
-`idefactory reflect submit` files one GitHub issue per warranted finding on `jdanley-bib/ide-factory`, or comments on the issue that already carries the finding's fingerprint marker (at most once per seven days; at most three new issues per submit). The body comes from a fixed template and a closed vocabulary: detector, stop code or command name, counts, rates, dates without a time, factory version, and tool labels. It names no project, change, task, path, URL, person, or free text, and `reflect submit` refuses with `body-invalid` when a field is outside the vocabulary. `reflect submit --dry-run` prints what it would do and calls nothing. It runs through the GitHub CLI the person running it is signed in to, so the issue is posted under that person's account, and it stops with `credentials-unavailable` when `gh` is missing or signed out. `IDEFACTORY_GH` names the `gh` binary; the tests point it at a fake and never reach GitHub.
-
-Sharing is a consent setting, `reflection.share` in `.factory/config.json`: `on`, `off`, or undecided when absent. New installs default to `undecided`; interactive init asks once with no as the default, while non-interactive init leaves sharing undecided. Pass `--share-reflections` or `--no-share-reflections` to choose explicitly. Upgrade preserves recorded `on` and `off` settings and prints the current value; when the setting is absent, a non-interactive upgrade leaves it undecided and an interactive upgrade asks once. `idefactory reflect share on|off|status` sets or reports it, and `IDEFACTORY_REFLECTION_SHARE=0` turns sharing off on one machine. `idefactory authorize --action share-report --target github:jdanley-bib/ide-factory` answers from the setting (`sharing-off`, `sharing-undecided`, or `target-not-allowed`); it is a consent action, so `approve` rejects it. Before checking consent, `reflect submit` prints the exact issue title and body for each warranted finding; a refusal sends nothing. `doctor` warns while the setting is undecided.
-
-A cloud run runs `reflect run` and commits the findings; it never runs `reflect submit`. A local session where `gh` is signed in submits the findings that reached it through the repository. The installed skills tell the agent to run `reflect run` when a run stops, and not to run `reflect share on` for itself.
+`idefactory reflect run` runs seven factory-mechanism detectors and writes deterministic, sanitized findings to `.factory/reflections/<fingerprint>.json` (no change names, paths, or check output). `idefactory reflect submit` files or comments on GitHub issues in `jdanley-bib/ide-factory` only in local sessions when `reflection.share` is `on` (`idefactory reflect share on|off|status`, `--share-reflections`, `--no-share-reflections`, or `IDEFACTORY_REFLECTION_SHARE=0`). `idefactory authorize --action share-report --target github:jdanley-bib/ide-factory` checks consent (`sharing-off`, `sharing-undecided`, `target-not-allowed`). Cloud runs commit `reflect run` findings and never run `reflect submit`.
 
 ### Advisory checks
 
-`sync-tasks` infers `checks`, `verificationProfile`, and `securityProfile` from the task title for every field the task's `factory:` block does not set, and records which fields it inferred on the work item. An inferred check kind that has no registered command is advisory: packets, run requests, `idefactory requirements`, `idefactory checks preview`, and `idefactory doctor` list it as advisory, and it blocks nothing. A kind is required when the task's `factory:` block lists it (in `checks:`, or through an explicit `verificationProfile` or `securityProfile`) or when a command is registered for it. A required kind with no command is a requirement problem that names `idefactory checks add <kind> --argv <part>...`; `sync-tasks` warns about it, `checks preview` exits 1, `doctor` reports an error, and no attempt can start until it is fixed. A human promotes an advisory check by listing it in the task's `factory:` block. An inferred security profile does not by itself require threat-review evidence; an explicit one does. The security reviewer still runs for work whose security profile is inferred as `security-sensitive`.
-
-`idefactory checks add <kind> --argv <part>...` registers one kind with the project working directory and the default timeout. It takes `--argv-file` and `--argv-json` as `setup` does, refuses a shell command string, never replaces an existing entry, and changes no governance setting. Work items synced before the record existed keep every kind required until a `sync-tasks` run fills in the record for an item that has no attempt.
+`sync-tasks` records inferred `checks`, `verificationProfile`, and `securityProfile` per item. Inferred check kinds with no registered command are advisory (listed separately in packets, `idefactory requirements`, `idefactory checks preview`, and `idefactory doctor`) and never block; explicit `factory:` checks/profiles or registered kinds are required. Register a kind with `idefactory checks add <kind> --argv <part>...` (`--argv-file` / `--argv-json` supported; shell strings refused).
 
 ### Reusing passing checks
 
-A passing `verify run` record stays valid across commits that change only factory run-state, such as attempts, the work queue, observability, and orchestration files under `.factory/`. Any other change since the record makes it stale, and the reason names the first changed path. A changed registry entry, timeout, or `.factory/checks.json` also makes it stale. Review handoff, `complete`, and the security gate use this one rule.
-
-`idefactory requirements <change> <task>` prints the one resolved requirement set for a work item: each required check with its source (profile, item, or both), the test kinds a red may be recorded for, the human decisions it will need, its dependencies, and any problems. Add `--json` for one document with `schemaVersion` 1. It is read-only. The packet, the run request, the review handoff, and completion all read that set, so a check a profile adds is visible, and gated, before implementation. An attempt does not start while the set has a problem (an undefined profile, a required kind with no registered argv, a human gate the policy cannot satisfy, or a missing dependency), and `sync-tasks` prints the same problems as warnings. Completion and the review handoff report every unmet check and red together.
-
-`idefactory verify status <attemptId>` shows each required check as `valid`, `stale`, `missing`, `failed`, or `untrusted`, with the reason. Add `--json` for one document with `schemaVersion` 1 and `allValid`. It is read-only and exits zero even when a check is not valid.
-
-Records written before this release carry no reuse fingerprint, so they are stale with the reason `re-run verify`. After upgrading, run `idefactory verify run <attemptId> --check <kind>` once for each check that is stale.
+Passing `verify run` records remain valid across commits touching only factory run-state paths; any product or `.factory/checks.json` change makes them stale. `idefactory requirements <change> <task> [--json]` prints the resolved requirement set, and `idefactory verify status <attemptId> [--json]` reports each check as `valid`, `stale`, `missing`, `failed`, or `untrusted` (legacy records report `re-run verify`).
 
 ### Transition evidence
 
-`idefactory attempt transition <attemptId> <state>` takes its evidence JSON from one of two flags. Give only one.
+Routine transitions use zero-JSON intent commands (`idefactory attempt begin`, `attempt ready`, `attempt handoff`, `attempt accept`, `attempt reject`), where `attempt ready` gathers `baseRev` and `changedFiles` from git automatically.
 
-- `--evidence <json>` takes inline JSON. It is discouraged: a shell can remove the quotation marks. Prefer `--evidence-file`.
-- `--evidence-file <path>` takes the path of a file that holds a JSON object. It never takes inline JSON. A relative path resolves from the current directory. The file is read as UTF-8, and a UTF-8 byte-order mark or a UTF-16LE file with a byte-order mark is also accepted. The CLI does not modify or delete the file.
+For structured `findings` or custom payloads, `idefactory attempt transition <attemptId> <state>` takes only one of `--evidence-file <path>` (preferred; keep outside the project such as the OS temp directory and remove afterward, e.g. `Remove-Item` on PowerShell) or `--evidence <json>` (discouraged inline JSON). Accepted evidence keys are `reviewerId`, `implementerId`, `securityReviewerId`, `verdict`, `notes` (top-level `"notes"`, not nested under `review`), `findings`, `changedFiles`, and `baseRev`; any other key is refused as an `unsupported evidence key`. See `idefactory help attempt transition`.
 
-Every flag that names a JSON file reads it the same way: `--evidence-file`, `--result-file` (`mcp ack`), `--argv-file` (`setup`), `--decisions-file` (`sync-tasks`), `--snapshot` (`board claim`), `--threads-file` (`pr capture`), and `--file` (`verify import`). Each accepts UTF-8, UTF-8 with a byte-order mark, and UTF-16LE with a byte-order mark, which are what Windows PowerShell 5.1 writes with `-Encoding UTF8` and with `>`. A relative path resolves from the current directory, and the CLI never modifies or deletes the file. The inline flags `--evidence`, `--result`, and `--argv-json` still work, but a shell can remove their quotation marks, so prefer the file form.
-
-Evidence may contain only these keys. The review text goes in the top-level `notes` key, not nested under `review`:
-
-- `reviewerId`, `implementerId`, and `securityReviewerId` are identities: 1 to 128 characters from letters, digits, `.`, `_`, `@`, `:`, `+`, and `-`, starting with a letter or digit. Any other value is refused before the attempt changes.
-- `verdict` is a string. A reviewer's `accepted` or `rejected` transition refuses a verdict that contradicts it; omit `verdict` or send the matching one.
-- `notes` is a string. It is stored as the review notes for a reviewer's accept or reject.
-- `findings` is an array of finding records, accepted only when moving to `rejected`. Each record has the string fields `id`, `location`, `severity` (`blocker`, `major`, or `minor`), `evidence`, and `requiredChange`.
-- `changedFiles` is an array of strings, and `baseRev` is a string.
-
-Any other key, or a value of the wrong type, fails with an error that names it, and the attempt file is not changed. For example, `{"reviewerId":"reviewer-1","review":{"notes":"..."}}` fails with `unsupported evidence key "review"; put review text in top-level "notes"`.
-
-Windows PowerShell 5.1 strips the quotation marks from JSON passed as a native command argument, which produces `Expected property name or '}' in JSON`. Use the file flag there, and anywhere else you want to avoid shell quoting. Write the file to the operating system temporary directory, not inside the project, because an untracked file in the project makes the worktree dirty and blocks verification and completion. Remove it afterward whether the command succeeds or fails:
-
-```powershell
-$file = Join-Path ([IO.Path]::GetTempPath()) "evidence-$([guid]::NewGuid()).json"
-try {
-  Set-Content -Path $file -Encoding UTF8 -Value '{"reviewerId":"reviewer-1","verdict":"ACCEPT","notes":"looks good"}'
-  idefactory attempt transition <attemptId> accepted --evidence-file $file
-} finally {
-  Remove-Item -Path $file -ErrorAction SilentlyContinue
-}
-```
+Every flag that names a JSON file reads it the same way (`--evidence-file`, `--result-file`, `--argv-file`, `--decisions-file`, `--snapshot`, `--threads-file`, `--file`): UTF-8, UTF-8 with BOM, or UTF-16LE with a byte-order mark (PowerShell 5.1 default), relative to cwd, never modified or deleted. Inline `--evidence`, `--result`, and `--argv-json` remain supported as fallbacks.
 
 #### Recovering from a refused transition
 
-A transition refused for its evidence input stops with the blocked code `invalid-evidence-input` and retry class `safe`. The refusal happens before anything is written, so the attempt is exactly as it was. The cases are an unsupported key, a value of the wrong type, a bad identity, a verdict that contradicts the transition, a missing reviewer identity or verdict, caller-supplied check results, both evidence flags together, invalid inline JSON, and an evidence file that is missing, a directory, unreadable, empty, not valid JSON, not an object, or inside the worktree. A refusal about the attempt itself (an illegal transition, the retry cap, the gate checks, or a security reviewer who is the implementer) keeps its own handling.
-
-`idefactory attempt preflight <attemptId> <state> [--evidence <json> | --evidence-file <path>] [--json]` runs the same checks as the transition without changing operational state, recording a blocked stop, or taking a lease. A refusal may append its classified audit event. It reports `ok` or the refusal with the same blocked report, and exits 0 or 1. The JSON holds `schemaVersion`, `ok`, `attemptId`, `attemptState`, `targetState`, `halted`, `lockoutActive`, and, on a refusal, `message`, `report`, and `blocked`. The report offers the retry (`retry-with-evidence-file`, agent authority; or `review-attempt` with an identity other than the implementer for `accepted` and `rejected`) only while the attempt state still allows the target and neither HALT nor a reviewer lockout is active. Repeating a refused transition with a corrected file is never an approval.
-
-The same preflight is the route for a stop recorded as `unclassified` by an older version: run it for the same attempt and state, and follow the report it prints. It needs no recorded stop.
+Refused evidence input stops with code `invalid-evidence-input` and retry class `safe` before mutating the attempt. Run `idefactory attempt preflight <attemptId> <state> [--evidence-file <path>] [--json]` to validate without writing or taking a lease (also the route for legacy `unclassified` stops). Repeating a refused transition with a corrected file is never an approval.
 
 ### Scenarios and validating tests
 
-No attempt needs a failing test, a red record, or a method. The work packet carries the change's business requirements: its `## Why` from `proposal.md`, and the requirements and scenarios of the change's ADDED and MODIFIED delta specs under `openspec/changes/<change>/specs/`. A task may set `specs: [capability]` in its factory block to narrow those scenarios to the named capabilities. When the scenarios exceed 12000 characters the packet lists their names and spec paths instead. The engineer writes the code that satisfies each scenario and adds or updates validating tests in the same attempt. The reviewer checks each scenario against the diff and its tests, and the attempt is accepted only when every required check is valid at the current clean HEAD.
-
-Red is optional evidence. `idefactory verify run --check <kind> --red` stores a failing red when one helps, and nothing gates on it. Status shows a red only when one is recorded.
+No attempt requires a failing test, red record, or `no-red` method. Work packets include the change's `## Why` and delta spec scenarios (narrowable via `specs:` in the task's `factory:` block). The engineer writes scenario-satisfying code and validating tests together; the reviewer verifies each scenario against the diff, tests, and valid clean-HEAD checks. Red (`idefactory verify run --check <kind> --red`) is optional evidence.
 
 ### Red method
 
-A `no-red` method is optional. An attempt needs none; the implementing agent may record one with `idefactory method propose` when a reviewer should judge why no test can specify the change, before editing begins, with no human approval:
-
-```bash
-idefactory method propose <attemptId> --choice no-red --reason configuration --rationale "only a config value changes" --implementer <id> --kind unit
-idefactory method review <attemptId> --verdict ACCEPT --reviewer <id> --note "config-only diff"
-```
-
-The reason class is one of `docs-or-text`, `configuration`, `behavior-preserving`, `mechanical`, or `exploratory`; `behavior-preserving` must cite an existing git-tracked test with `--test-path`. The record keeps the source revision and the number of changed files. A different role must record `method review`, and an attempt with a method cannot be accepted without an `ACCEPT`; after a `REJECT` a new proposal for the item is refused. A method covers only its kinds, is never shown as a red that ran or as an exception, and does not waive passing verification, independent review, lockouts, or human gates. A proposal is refused when the work item has an explicit `factory.taskType`. `idefactory method show <attemptId>` prints the record.
+Optional `no-red` methods use `idefactory method propose <attemptId> --choice no-red --reason <class> ...` (`docs-or-text`, `configuration`, `behavior-preserving`, `mechanical`, `exploratory`, `already-satisfied`) and require a distinct `idefactory method review` `ACCEPT` before completion. See `idefactory help method`.
 
 ### Reconciling a changed task list
 
-`sync-tasks` fails closed when an edit splits, merges, removes, or reorders tasks, or adds a task together with a reword, and the error names the plan command. `idefactory sync-tasks <change> --plan [--json]` prints, without writing anything, the automatic actions, each unmatched stored item and current task, items with an attempt and its state, classification drift (old and new requirement sets), dependents of items that would be held, other active changes whose capability deltas overlap, and a plan digest.
-
-`idefactory sync-tasks <change> --apply --decisions-file <path> --plan-digest <digest> --decided-by <id>` applies explicit decisions. The file is a JSON object keyed by stored item id, each value a decision name or an object: `keep`, `renumber` (`{"to":"1.4"}`), `defer`, `resume`, `drop` (`{"supersededBy":["1.5"],"dependents":"block|release"}`), `split` (`{"into":["1.4","1.5"]}`), `merge` (`{"into":"1.3"}`), `move` (`{"to":{"change":"other","id":"2.1"}}`), `adopt-classification`, and `keep-classification`. Nothing is inferred from text similarity, and a stale digest, a missing decision, or a conflicting file changes nothing.
-
-A wording change on an item that has an attempt updates its title and keeps the earlier text in `titleHistory`; its classification, dependencies, and acceptance criteria are never rewritten silently, and a difference is reported as drift. Deferred and dropped items are stored as `blocked` with a `hold` marker, keep their attempts and evidence, are never selected by `next` or `run`, and cannot be completed; `status` lists them. `adopt-classification`, `drop`, `split`, `merge`, and `move` on an item with an attempt past `planned` need a `--decided-by` identity other than the implementer, and under governance policy version 2 a verified principal. Each apply writes a record under `.factory/work/reconciliations/`, appends a `tasks.reconciled` event, and is idempotent for the same digest and decisions. Renumbering writes the new item files before removing old ones and finishes after a crash.
+`sync-tasks` fails closed on structural task edits. Preview with `idefactory sync-tasks <change> --plan [--json]` and apply explicit decisions via `idefactory sync-tasks <change> --apply --decisions-file <path> --plan-digest <digest> --decided-by <id>` (`keep`, `renumber`, `defer`, `resume`, `drop`, `split`, `merge`, `move`, `adopt-classification`, `keep-classification`). See `idefactory help sync-tasks`.
 
 ### Red exceptions
 
-Red is optional evidence, and no item needs a recorded failing CLI red. When a stored red is not genuine, `idefactory red invalidate` withdraws it. Only when a stored record needs an exception, an audited exception is available, and each command needs an approver other than the implementer (the `independent` gates `reuse-red` and `waive-red`):
-
-```bash
-idefactory red reuse <targetAttemptId> --from <sourceAttemptId> --kind unit --note "verification-only retry" --approver <human>
-idefactory red waive <targetAttemptId> --kind unit --note "reason" --approver <human>
-```
-
-`red reuse` binds the rejected attempt's red to the replacement by digest. It needs a clean HEAD, a passing CLI verification on that HEAD, and an approver who is not the implementer. `red waive` records that no red exists. Waiving a red before the system is stuck is discouraged. The command refuses until the attempt has hit `vacuous-red` for that kind, and it proceeds earlier only when the human repeats it with `--acknowledge-not-stuck`. Neither command writes `evidence.reds`, and neither waives clean-revision verification, independent review, or lockouts. Status, the reviewer packet, and the verdict comment say that no red ran and name the exception, approver, and reason.
+Red is optional; withdraw a non-genuine red with `idefactory red invalidate`. A post-implementation red is not test-first evidence (pass `--invalid-red` only to record a non-genuine red intentionally). Only when a stored record needs an exception, use `idefactory red reuse` or `idefactory red waive` under a non-implementer identity (`independent` gates). Waiving a red before the system is stuck is discouraged. Pass `--acknowledge-not-stuck` only after the human acknowledges it. A waiver does not replace passing verification, independent review, or lockouts.
 
 ### Reopening an accepted attempt
 
-An accepted attempt can be reopened for a named kind that needs a reviewed method or exception, for example when a reviewer must judge one added after acceptance. `idefactory attempt reopen <attemptId> --kind <kind> --for method|exception --by <id> --reason "text"` moves the attempt back to `awaiting-review` for the named kinds without editing evidence. The identity must differ from the implementer, and under governance policy version 2 it must equal a verified principal. An attempt can be reopened at most twice, never after finalization starts or when a finalization journal exists, and only for kinds that have no satisfying method or exception. The earlier review moves to `evidence.reviewHistory` and does not count; every stored red, verification, and exception record is unchanged. While reopened, `red reuse`, `red waive`, and `method propose` accept only the named kinds, a waiver for a reopened kind needs no `--acknowledge-not-stuck`, and a reviewer must accept the amended attempt again. Status, the reviewer packet, the review request, and the verdict comment show each reopen with the earlier verdict. `attempt transition` still refuses `accepted` to `awaiting-review`.
-
-A failing red recorded after implementation is not test-first evidence, and the CLI cannot detect one. A human can invalidate it on the same attempt with `--invalid-red "reason"` and `--acknowledge-not-stuck`. `red waive` then refuses any failing red it has not been told to invalidate. The invalidated red does not satisfy red; the reviewer packet, status, and verdict comment name its digest and reason. A waiver does not replace passing verification, independent review, or lockouts.
-
-Red records are append-only. Every `verify run --red` for a kind is kept in `evidence.redHistory[kind]`, `evidence.reds[kind]` stays the current (latest) red, and an attempt stored without a history reads as one entry per red. `idefactory red list <attemptId> [--json]` is read-only and prints each red with its digest, the current marker, the exception that references it, and what satisfies red for the kind. After an invalid-red waiver, `verify run --red` is allowed once more for that kind; the later red satisfies red only when it is a failing CLI red that started after the waiver and the invalidated digest is still in the history. A kind can be invalidated once on an attempt. Reuse and ordinary waivers still refuse `--red`. Status, the reviewer packet, and the verdict comment show both digests and say the later red does not prove the test came first.
-
-```mermaid
-flowchart TD
-  start["idefactory run"]
-  halt{"HALT present?"}
-  lock{"Active lockout?"}
-  budget{"Sticky budget stop?"}
-  agent["Exit 2: one IDE role"]
-  evidence{"CLI evidence passes on clean HEAD?"}
-  closed["complete fails closed"]
-  lease{"Writer lease free?"}
-  held["Second writer waits"]
-  write["One writer updates .factory/"]
-
-  start --> halt
-  halt -->|yes| stopHalt["Stop until resume"]
-  halt -->|no| lock
-  lock -->|yes| stopLock["Stop until resolve"]
-  lock -->|no| budget
-  budget -->|yes| stopBudget["Stop until human --new-run"]
-  budget -->|no| agent
-  agent --> evidence
-  evidence -->|no| closed
-  evidence -->|yes| lease
-  lease -->|no| held
-  lease -->|yes| write
-```
+`idefactory attempt reopen <attemptId> --kind <kind> --for method|exception --by <id> --reason "text"` returns an `accepted` attempt to `awaiting-review` (distinct identity, policy v2 verified principal, max twice, never after finalization starts) while preserving prior review history and append-only red history (`idefactory red list <attemptId>`). See `idefactory help attempt reopen`.
 
 ### Abandoning a live attempt
 
-`idefactory attempt abandon <attemptId> --by <id> --reason "text"` concludes a live attempt that cannot be rejected, so a replacement can start with `attempt start`. The live states are planned, assigned, implementing, red-confirmed, verifying, security-checking, and awaiting-review. `--by` must differ from the implementer, and under governance policy version 2 it must equal the verified principal subject. The abandon keeps every evidence record, grants no verdict, and is refused under an active lockout, under HALT, and at the review retry cap. The replacement records cause `after-abandon`. The authority table marks abandon `independent`, so it is not a human-only action.
+`idefactory attempt abandon <attemptId> --by <id> --reason "text"` concludes a live attempt without a verdict using an identity other than the implementer (`independent` authority; policy v2 verified principal), keeps all evidence, and refuses under lockout, `HALT`, or retry cap.
 
 ## Commands
 

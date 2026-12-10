@@ -711,6 +711,58 @@ export function gitSnapshot(project) {
 }
 
 /**
+ * Collect `baseRev` and sorted, unique repo-relative `changedFiles` (excluding factory run-state
+ * paths) from git state for an intent transition. Outside a git worktree (or with no commits),
+ * degrades cleanly to `{ baseRev: null, changedFiles: [] }`.
+ *
+ * @param {string} project
+ * @param {object|null} [attempt]
+ * @returns {{ baseRev: string|null, changedFiles: string[] }}
+ */
+export function collectRepoEvidence(project, attempt = null) {
+  const { sourceRevision: head } = resolveGitBinding(project);
+  const startRev = typeof attempt?.startRevision === 'string' && attempt.startRevision.trim()
+    ? attempt.startRevision.trim()
+    : null;
+  if (!head) {
+    return { baseRev: startRev, changedFiles: [] };
+  }
+  const baseRev = startRev || head;
+  const found = new Set();
+
+  if (COMMIT_ID.test(baseRev) && baseRev !== head) {
+    const diff = spawnSync('git', ['--no-optional-locks', 'diff', '--name-only', '-z', '--no-renames', baseRev, head], {
+      cwd: project,
+      encoding: 'utf8',
+      shell: false,
+    });
+    if (diff.status === 0 && diff.stdout) {
+      for (const raw of diff.stdout.split('\0')) {
+        if (!raw) continue;
+        const rel = normalizeGitPath(raw);
+        if (rel && !isFactoryRunStatePath(rel, project)) found.add(rel);
+      }
+    }
+  }
+
+  const status = spawnSync('git', ['--no-optional-locks', 'status', '--porcelain', '-uall'], {
+    cwd: project,
+    encoding: 'utf8',
+    shell: false,
+  });
+  if (status.status === 0 && status.stdout) {
+    for (const line of status.stdout.split('\n')) {
+      if (!line) continue;
+      for (const rel of porcelainPaths(line)) {
+        if (rel && !isFactoryRunStatePath(rel, project)) found.add(rel);
+      }
+    }
+  }
+
+  return { baseRev, changedFiles: [...found].sort() };
+}
+
+/**
  * The path, relative to the project, that the verification gate would report as an uncommitted
  * change outside factory run-state for one file, or null. Null also when the project is not a
  * git worktree, the file is ignored or unchanged, or git cannot answer.

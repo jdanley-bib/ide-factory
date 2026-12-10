@@ -436,7 +436,7 @@ Method:
 - Prefer common scaffolds and libraries over hand-rolled toolchains (for example npm create vite@latest for a SPA).
 - Write the code that satisfies each scenario in the Scenarios section above, and add or update validating tests for those scenarios in this attempt.
 - Red evidence is optional. Record a red with idefactory verify run --red only when it helps you.
-- Record evidence on the attempt via idefactory attempt transition. Pass JSON evidence with --evidence-file <path>, a file outside the project such as one in the system temporary directory.
+- Advance the attempt without JSON: idefactory attempt begin <id> --by <actor>, idefactory attempt ready <id>, idefactory attempt handoff <id>, and idefactory attempt accept|reject <id> --by <reviewer>. For structured multi-finding rejections or custom payloads, use idefactory attempt transition --evidence-file <path> outside the project.
 - Print the resolved requirement set with idefactory requirements ${item.change} ${item.id}.
 - Run verification profile checks before claiming done.
 - Review is a different role: reviewer. The implementer does not approve their own work.

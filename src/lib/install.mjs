@@ -147,6 +147,7 @@ function plannedState(project) {
   };
   for (const rel of STATE_FILES) consider(rel);
   consider('governance.md');
+  consider('stop-rules.md');
   for (const role of ROLES) {
     for (const leaf of ['charter.md', 'history.md']) consider(path.join('agents', role, leaf));
   }

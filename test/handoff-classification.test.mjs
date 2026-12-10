@@ -144,7 +144,7 @@ test('a stray file makes the handoff evidence-stale and removing it lets a repea
     assert.equal(refused.doc.blocked.recovery.supported, true);
     const resolving = refused.doc.blocked.recovery.options.filter((option) => option.supported && option.resolves);
     assert.equal(resolving[0].id, 'retry-transition');
-    assert.match(resolving[0].command, new RegExp(`attempt transition ${attemptId} awaiting-review`));
+    assert.match(resolving[0].command, new RegExp(`attempt handoff ${attemptId}`));
     assert.equal(refused.doc.blocked.actor, 'implementing-agent');
     assert.equal(attemptBytes(dir, attemptId), bytes);
 

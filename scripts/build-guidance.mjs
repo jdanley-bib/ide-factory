@@ -5,6 +5,8 @@ import { AUTHORITY, ENFORCEMENTS, LEVELS } from '../src/lib/authority.mjs';
 import { BLOCKED_TABLE } from '../src/lib/blocked-states.mjs';
 
 export const GUIDANCE_HEADING = '## Blocked states and authority';
+export const STOP_RULES_TEMPLATE = 'templates/factory/stop-rules.md';
+export const STOP_RULES_INSTALLED = '.factory/stop-rules.md';
 export const GUIDANCE_TARGETS = [
   'templates/cursor/rules/factory.mdc',
   'templates/cline/rules/factory.md',
@@ -41,7 +43,7 @@ function commandFor(table, gateId) {
   return null;
 }
 
-/** The block every shipped copy carries, rendered from the authority and blocked-state tables. */
+/** The canonical stop-rules block rendered from the authority and blocked-state tables. */
 export function renderGuidanceBlock({ authority = AUTHORITY, table = BLOCKED_TABLE } = {}) {
   const humanGates = Object.entries(authority)
     .filter(([, gate]) => gate.level === 'human')
@@ -73,6 +75,27 @@ export function renderGuidanceBlock({ authority = AUTHORITY, table = BLOCKED_TAB
   ].join('\n');
 }
 
+/** Full contents of the single generated stop-rules reference file (`templates/factory/stop-rules.md`). */
+export function renderStopRulesDocument({ authority = AUTHORITY, table = BLOCKED_TABLE } = {}) {
+  return [
+    '# Stop rules and authority',
+    '',
+    '<!-- idefactory:owned -->',
+    '',
+    renderGuidanceBlock({ authority, table }),
+    '',
+  ].join('\n');
+}
+
+/** Compact pointer placed in every skill and rule template instead of repeating the full tables. */
+export function renderGuidancePointer() {
+  return [
+    GUIDANCE_HEADING,
+    '',
+    `Read the report with \`--json\` before acting. Take the first \`supported\` option with \`resolves: true\` whose authority is \`agent\` or \`independent\` (using a non-implementer identity for \`independent\`). Stop and quote the report to a person only for \`human\` gates. Do not ask for a decision listed under Standing decisions. See \`${STOP_RULES_INSTALLED}\` for the full human-gate table, stop rules, retry classes, and recovery guidance.`,
+  ].join('\n');
+}
+
 function sectionEnd(text, from) {
   const rest = text.slice(from);
   const match = rest.search(SECTION_END);
@@ -94,22 +117,39 @@ export function applyGuidanceBlock(text, block) {
   return `${before}\n\n${trimmed}\n\n${text.slice(end)}`;
 }
 
-/** Each target whose block differs from the rendered block, or whose heading is missing. */
+/**
+ * Each file whose generated content differs from the tables or pointer:
+ * `templates/factory/stop-rules.md` plus any target template whose pointer drifted.
+ */
 export function staleGuidanceTargets({ root, authority, table, targets = GUIDANCE_TARGETS } = {}) {
-  const block = renderGuidanceBlock({ authority, table });
-  return targets.filter((rel) => {
+  const stale = [];
+  const expectedDoc = renderStopRulesDocument({ authority, table });
+  const refFile = path.join(root, STOP_RULES_TEMPLATE);
+  if (!fs.existsSync(refFile) || fs.readFileSync(refFile, 'utf8') !== expectedDoc) {
+    stale.push(STOP_RULES_TEMPLATE);
+  }
+  const pointer = renderGuidancePointer();
+  for (const rel of targets) {
     const text = fs.readFileSync(path.join(root, rel), 'utf8');
-    return applyGuidanceBlock(text, block) !== text;
-  });
+    if (applyGuidanceBlock(text, pointer) !== text) stale.push(rel);
+  }
+  return stale;
 }
 
 export function writeGuidanceBlocks({ root, authority, table, targets = GUIDANCE_TARGETS } = {}) {
-  const block = renderGuidanceBlock({ authority, table });
   const written = [];
+  const expectedDoc = renderStopRulesDocument({ authority, table });
+  const refFile = path.join(root, STOP_RULES_TEMPLATE);
+  if (!fs.existsSync(refFile) || fs.readFileSync(refFile, 'utf8') !== expectedDoc) {
+    fs.mkdirSync(path.dirname(refFile), { recursive: true });
+    fs.writeFileSync(refFile, expectedDoc);
+    written.push(STOP_RULES_TEMPLATE);
+  }
+  const pointer = renderGuidancePointer();
   for (const rel of targets) {
     const file = path.join(root, rel);
     const text = fs.readFileSync(file, 'utf8');
-    const next = applyGuidanceBlock(text, block);
+    const next = applyGuidanceBlock(text, pointer);
     if (next !== text) {
       fs.writeFileSync(file, next);
       written.push(rel);
@@ -124,13 +164,13 @@ if (invokedDirectly) {
   if (process.argv.includes('--check')) {
     const stale = staleGuidanceTargets({ root });
     if (stale.length) {
-      process.stderr.write(`guidance block differs from the tables; run node scripts/build-guidance.mjs:\n${stale.map((rel) => `  ${rel}`).join('\n')}\n`);
+      process.stderr.write(`guidance differs from the tables; run node scripts/build-guidance.mjs:\n${stale.map((rel) => `  ${rel}`).join('\n')}\n`);
       process.exitCode = 1;
     } else {
-      process.stdout.write('guidance blocks match the tables\n');
+      process.stdout.write('guidance reference and pointers match the tables\n');
     }
   } else {
     const written = writeGuidanceBlocks({ root });
-    process.stdout.write(`wrote the guidance block to ${written.length} file(s)\n`);
+    process.stdout.write(`wrote guidance updates to ${written.length} file(s)\n`);
   }
 }

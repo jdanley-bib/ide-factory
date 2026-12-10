@@ -665,6 +665,106 @@ export const COMMANDS = [
     },
   ),
   leaf(
+    ['attempt', 'begin'],
+    'Move an assigned attempt to implementing with implementer identity and repo baseRev (no JSON).',
+    'idefactory attempt begin <attemptId> --by <implementerId> [--json] [--path dir]',
+    {
+      arguments: [ATTEMPT_ARG],
+      flags: [
+        { name: 'by', value: '<implementerId>', required: true, description: `Implementing agent identity (${IDENTITY_FORMAT_TEXT}).` },
+        JSON_FLAG('A failure prints {ok: false, message, blocked} with a blocked-state report and exits non-zero. Success prints the updated attempt.'),
+        PATH_FLAG,
+      ],
+      examples: [
+        'idefactory attempt begin <attemptId> --by engineer-1',
+      ],
+      notes: [
+        'Performs exactly one transition: assigned -> implementing, recording implementerId and baseRev from repository state.',
+        'Refuses any state other than assigned.',
+      ],
+    },
+  ),
+  leaf(
+    ['attempt', 'ready'],
+    'Move an implementing or red-confirmed attempt to verifying, gathering baseRev and changedFiles from git (no JSON).',
+    'idefactory attempt ready <attemptId> [--json] [--path dir]',
+    {
+      arguments: [ATTEMPT_ARG],
+      flags: [
+        JSON_FLAG('A failure prints {ok: false, message, blocked} with a blocked-state report and exits non-zero. Success prints the updated attempt.'),
+        PATH_FLAG,
+      ],
+      examples: [
+        'idefactory attempt ready <attemptId>',
+      ],
+      notes: [
+        'Performs exactly one transition: implementing or red-confirmed -> verifying.',
+        'Gathers baseRev (from attempt.startRevision or git HEAD) and sorted, unique changedFiles excluding factory run-state paths. Degrades cleanly to null / [] outside git.',
+        'Refuses verifying (directing the caller to idefactory attempt handoff) and assigned (directing the caller to idefactory attempt begin).',
+      ],
+    },
+  ),
+  leaf(
+    ['attempt', 'handoff'],
+    'Move a verifying attempt to security-checking or awaiting-review using stored CLI check records (no JSON).',
+    'idefactory attempt handoff <attemptId> [--json] [--path dir]',
+    {
+      arguments: [ATTEMPT_ARG],
+      flags: [
+        JSON_FLAG('A failure prints {ok: false, message, blocked} with a blocked-state report and exits non-zero. Success prints the updated attempt.'),
+        PATH_FLAG,
+      ],
+      examples: [
+        'idefactory attempt handoff <attemptId>',
+      ],
+      notes: [
+        'Performs exactly one transition: verifying -> security-checking (when the work item requires a security stage) or verifying -> awaiting-review otherwise.',
+        'Enforces the same clean-HEAD check validity and security-stage rules as attempt transition.',
+      ],
+    },
+  ),
+  leaf(
+    ['attempt', 'accept'],
+    'Record an ACCEPT verdict from a reviewer or security reviewer without JSON.',
+    'idefactory attempt accept <attemptId> --by <reviewerId> [--note <text>] [--json] [--path dir]',
+    {
+      arguments: [ATTEMPT_ARG],
+      flags: [
+        { name: 'by', value: '<reviewerId>', required: true, description: `Reviewer identity, distinct from implementerId (${IDENTITY_FORMAT_TEXT}).` },
+        { name: 'note', value: '<text>', required: false, description: 'Optional review note.' },
+        JSON_FLAG('A failure prints {ok: false, message, blocked} with a blocked-state report and exits non-zero. Success prints the updated attempt.'),
+        PATH_FLAG,
+      ],
+      examples: [
+        'idefactory attempt accept <attemptId> --by reviewer-1 --note "Scenarios verified"',
+      ],
+      notes: [
+        'Performs exactly one transition: security-checking -> awaiting-review (setting securityReviewerId) or awaiting-review -> accepted (setting reviewerId).',
+      ],
+    },
+  ),
+  leaf(
+    ['attempt', 'reject'],
+    'Record a REJECT verdict from a reviewer or security reviewer without JSON.',
+    'idefactory attempt reject <attemptId> --by <reviewerId> --note <text> [--json] [--path dir]',
+    {
+      arguments: [ATTEMPT_ARG],
+      flags: [
+        { name: 'by', value: '<reviewerId>', required: true, description: `Reviewer identity, distinct from implementerId (${IDENTITY_FORMAT_TEXT}).` },
+        { name: 'note', value: '<text>', required: true, description: 'Required rejection note explaining what failed.' },
+        JSON_FLAG('A failure prints {ok: false, message, blocked} with a blocked-state report and exits non-zero. Success prints the updated attempt and any nextAttempt or lockout outcome.'),
+        PATH_FLAG,
+      ],
+      examples: [
+        'idefactory attempt reject <attemptId> --by reviewer-1 --note "Missing edge case test"',
+      ],
+      notes: [
+        'Performs exactly one transition: security-checking or awaiting-review -> rejected, applying the same corrective-attempt and lockout rules as attempt transition.',
+        'For structured multi-finding rejections, use idefactory attempt transition <attemptId> rejected --evidence-file <path>.',
+      ],
+    },
+  ),
+  leaf(
     ['attempt', 'transition'],
     'Move an attempt to the next state, with evidence.',
     'idefactory attempt transition <attemptId> <state> [--evidence json | --evidence-file path] [--path dir]',
@@ -1487,6 +1587,8 @@ const GATED_COMMANDS = {
   'attempt reopen': 'reopen-attempt',
   'attempt repoint': 'attempt-repoint',
   'attempt abandon': 'abandon-attempt',
+  'attempt accept': 'review-attempt',
+  'attempt reject': 'review-attempt',
   'method review': 'method-review',
   'triage approve': 'triage-approve',
   'triage reject': 'triage-reject',

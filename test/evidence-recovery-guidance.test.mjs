@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { SKILL_DIRS } from '../src/lib/adapters.mjs';
-import { renderGuidanceBlock } from '../scripts/build-guidance.mjs';
+import { STOP_RULES_INSTALLED, STOP_RULES_TEMPLATE, renderGuidanceBlock } from '../scripts/build-guidance.mjs';
 import { repoRoot } from './helpers.mjs';
 
 const BLOCK_SKILLS = ['factory-run', 'factory-coordinator', 'factory-governance', 'factory-openspec', 'factory-status', 'factory-plan', 'factory-review'];
@@ -35,11 +35,15 @@ test('the recovery text does not tell an agent to approve, reset, or repair', ()
   assert.doesNotMatch(line, /idefactory approve|--new-run|idefactory resume|attempt reopen/);
 });
 
-test('every template and installed copy of the block carries the recovery text', () => {
-  for (const rel of blockCopies) {
+test('the generated stop-rules reference carries the recovery text and every target copy links to it', () => {
+  for (const rel of [STOP_RULES_TEMPLATE, STOP_RULES_INSTALLED]) {
     const text = read(rel);
     assert.ok(text.includes('`invalid-evidence-input`: the transition was refused'), rel);
     assert.ok(text.includes('idefactory attempt preflight'), rel);
+  }
+  for (const rel of blockCopies) {
+    const text = read(rel);
+    assert.ok(text.includes(STOP_RULES_INSTALLED), rel);
   }
 });
 
