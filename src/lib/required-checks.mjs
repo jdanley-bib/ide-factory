@@ -159,14 +159,30 @@ export function resolveRequirements(project, item, options = {}) {
   const lightweight = item?.factory?.taskType === 'lightweight';
   const redKinds = lightweight ? [] : checks.map((entry) => entry.kind).filter((kind) => isRequiredTestKind(kind));
 
-  const gateRequired = isHumanGateRequired(project, profileName);
-  const gate = gateRequired ? gateSatisfiable(project) : { satisfiable: true, reason: null };
-  const humanDecisions = GATE_ACTIONS.map((action) => ({
-    action,
-    required: gateRequired,
-    satisfiable: gate.satisfiable,
-  }));
-  if (gateRequired && !gate.satisfiable) {
+  const tierReview = useTierChecks ? tierInfo.review : null;
+  const codeReviewRequired = Boolean(tierReview?.humanCodeReview);
+  const verifiedRequired = Boolean(tierReview?.verifiedApproval || tierReview?.requirePolicyV2);
+  const t0Ungated = Boolean(tierReview && tierInfo.effectiveTier === 'T0' && !codeReviewRequired && !verifiedRequired);
+
+  const profileGateRequired = isHumanGateRequired(project, profileName);
+  const acceptRequired = !t0Ungated && profileGateRequired;
+  const completeRequired = verifiedRequired || (!t0Ungated && profileGateRequired);
+  const gate = (acceptRequired || completeRequired || codeReviewRequired) ? gateSatisfiable(project) : { satisfiable: true, reason: null };
+  const verifiedSatisfiable = !verifiedRequired || (readPolicyVersion(project) >= 2 && gate.satisfiable);
+
+  const humanDecisions = [
+    { action: 'accept', required: acceptRequired, satisfiable: gate.satisfiable },
+    { action: 'complete', required: completeRequired, satisfiable: verifiedRequired ? verifiedSatisfiable : gate.satisfiable },
+    ...(codeReviewRequired ? [{ action: 'code-review', required: true, satisfiable: gate.satisfiable }] : []),
+  ];
+  if (verifiedRequired && readPolicyVersion(project) < 2) {
+    problems.push({
+      id: 'tier-policy-v2',
+      invariant: `tier ${tierInfo.effectiveTier} requires governance policy version 2 and a verified principal`,
+      fix: '.factory/config.json governance.policyVersion = 2 and governance.principalVerifier',
+      message: `tier ${tierInfo.effectiveTier} requires governance policy version 2 and a verified principal; set governance.policyVersion to 2 and configure governance.principalVerifier in .factory/config.json`,
+    });
+  } else if ((acceptRequired || completeRequired || codeReviewRequired) && !gate.satisfiable) {
     problems.push({
       id: 'unsatisfiable-gate',
       invariant: `the ${profileName} profile requires a human gate, but the policy cannot verify an approver`,

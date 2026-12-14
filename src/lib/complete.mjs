@@ -14,7 +14,7 @@ import { halted, ledger, readText } from './layout.mjs';
 import { assertMethodAccepted } from './red-method.mjs';
 import {
   assertPassingCliSecurityEvidence,
-  humanGateAllows,
+  evaluateTierCompletionGates,
 } from './risk-gates.mjs';
 import { resolveGitBinding } from './verification-evidence.mjs';
 import {
@@ -73,17 +73,17 @@ export function completeWorkItem(project, change, taskId, attemptId, options = {
   }
 
   const requiredChecks = requiredChecksFor(project, item);
-  if (!humanGateAllows(project, {
-    action: 'complete',
-    verificationProfile: item.factory?.verificationProfile,
+  const gateCheck = evaluateTierCompletionGates(project, {
+    item,
     change,
     task: taskId,
     implementerId: attempt.implementerId,
-  })) {
+  });
+  if (!gateCheck.allowed) {
     throw new BlockedError(
-      'complete requires a valid scoped approval when humanGate is true (or the profile is missing / non-boolean)',
+      gateCheck.message,
       'approval-missing',
-      { action: 'complete', change, task: taskId, attemptId },
+      { action: gateCheck.action || 'complete', change, task: taskId, attemptId },
     );
   }
 

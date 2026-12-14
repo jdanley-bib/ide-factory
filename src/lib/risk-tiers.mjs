@@ -6,6 +6,28 @@ import { getWorkItem, updateWorkItem } from './work.mjs';
 
 export const TIER_ORDER = ['T0', 'T1', 'T2', 'T3'];
 
+export const DEFAULT_TIER_REVIEW = Object.freeze({
+  T0: Object.freeze({ humanCodeReview: false, verifiedApproval: false, requirePolicyV2: false }),
+  T1: Object.freeze({ humanCodeReview: false, verifiedApproval: false, requirePolicyV2: false }),
+  T2: Object.freeze({ humanCodeReview: true, verifiedApproval: false, requirePolicyV2: false }),
+  T3: Object.freeze({ humanCodeReview: true, verifiedApproval: true, requirePolicyV2: true }),
+});
+
+const REVIEW_BOOLEAN_FIELDS = ['humanCodeReview', 'verifiedApproval', 'requirePolicyV2'];
+
+export function resolveTierReview(tierId, entry) {
+  const defaults = DEFAULT_TIER_REVIEW[tierId] || DEFAULT_TIER_REVIEW.T1;
+  const raw = entry?.review;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ...defaults };
+  }
+  return {
+    humanCodeReview: typeof raw.humanCodeReview === 'boolean' ? raw.humanCodeReview : defaults.humanCodeReview,
+    verifiedApproval: typeof raw.verifiedApproval === 'boolean' ? raw.verifiedApproval : defaults.verifiedApproval,
+    requirePolicyV2: typeof raw.requirePolicyV2 === 'boolean' ? raw.requirePolicyV2 : defaults.requirePolicyV2,
+  };
+}
+
 export function isValidTier(tier) {
   return typeof tier === 'string' && TIER_ORDER.includes(tier);
 }
@@ -59,6 +81,16 @@ export function readTiersConfig(project) {
     }
     if (!entry || typeof entry !== 'object' || !Array.isArray(entry.checks) || !entry.checks.every((c) => typeof c === 'string')) {
       return { exists: true, config: null, error: `tier "${tierId}" in .factory/tiers.json must define a checks string array` };
+    }
+    if (entry.review !== undefined) {
+      if (!entry.review || typeof entry.review !== 'object' || Array.isArray(entry.review)) {
+        return { exists: true, config: null, error: `tier "${tierId}" in .factory/tiers.json review must be an object` };
+      }
+      for (const field of REVIEW_BOOLEAN_FIELDS) {
+        if (entry.review[field] !== undefined && typeof entry.review[field] !== 'boolean') {
+          return { exists: true, config: null, error: `tier "${tierId}" in .factory/tiers.json review.${field} must be a boolean` };
+        }
+      }
     }
   }
   const pathRules = parsed.pathRules ?? [];
@@ -150,6 +182,7 @@ export function resolveEffectiveTier(project, item, { touchedPaths = [] } = {}) 
       pathFloor: { floorTier: null, matchedRules: [] },
       override: null,
       tierConfig: null,
+      review: null,
       testEffortGuideline: null,
     };
   }
@@ -164,6 +197,7 @@ export function resolveEffectiveTier(project, item, { touchedPaths = [] } = {}) 
       pathFloor: { floorTier: null, matchedRules: [] },
       override: null,
       tierConfig: null,
+      review: null,
       testEffortGuideline: null,
     };
   }
@@ -222,6 +256,7 @@ export function resolveEffectiveTier(project, item, { touchedPaths = [] } = {}) 
   }
 
   const tierConfig = loaded.config.tiers[effectiveTier] || null;
+  const review = tierConfig ? resolveTierReview(effectiveTier, tierConfig) : null;
   const testEffortGuideline = typeof tierConfig?.testEffortGuideline === 'string' ? tierConfig.testEffortGuideline : null;
 
   return {
@@ -234,6 +269,7 @@ export function resolveEffectiveTier(project, item, { touchedPaths = [] } = {}) 
     pathFloor,
     override,
     tierConfig,
+    review,
     testEffortGuideline,
   };
 }

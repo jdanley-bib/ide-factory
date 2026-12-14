@@ -19,6 +19,7 @@ export const RESERVED_GATES = Object.freeze([
   'ask-reviewer-patch',
   'triage-reject',
   'scrap-change',
+  'verified-tier-approval',
 ]);
 
 function gate(level, enforcement, why, extra = {}) {
@@ -27,6 +28,7 @@ function gate(level, enforcement, why, extra = {}) {
 
 export const AUTHORITY = Object.freeze({
   'record-approval': gate('human', 'identity', 'approve a publish, deploy, spend, or account action, or a human gate on a task', { principalUnderV2: true }),
+  'verified-tier-approval': gate('human', 'principal', 'approve a T3 work item with a verified principal under policy version 2'),
   'triage-approve': gate('human', 'identity', 'approve or close a triaged defect before implementation', { principalUnderV2: true }),
   'triage-reject': gate('human', 'identity', 'reject a triage packet and request reinvestigation', { principalUnderV2: true }),
   'scrap-change': gate('human', 'identity', 'scrap an OpenSpec change and remove its factory metadata', { principalUnderV2: true }),
