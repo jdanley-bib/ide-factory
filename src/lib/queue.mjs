@@ -14,6 +14,7 @@ import { readValueBriefSlices, resolveTaskSlice } from './value-brief.mjs';
 import { describeException, listAttemptExceptions } from './red-exceptions.mjs';
 import { halted, ledger, readText, writeText, factoryPath } from './layout.mjs';
 import { describeProblems, resolveRequirements } from './required-checks.mjs';
+import { scanExistenceOnlyTests } from './risk-tiers.mjs';
 import { describeAttemptMethod, describeCoverage, describeMethod } from './red-method.mjs';
 import {
   SCENARIO_LIMIT,
@@ -615,9 +616,12 @@ function checksLine(project, item) {
 
 function requirementLines(project, item) {
   if (!project) return '';
-  const { checks, advisory, problems } = resolveRequirements(project, item);
+  const { checks, advisory, problems, tier, testEffortGuideline } = resolveRequirements(project, item);
   const listed = checks.map((entry) => `${entry.kind} (${entry.sources.join(', ')})`).join(', ');
-  const lines = [`Required checks: ${listed || 'none'}`];
+  const lines = [];
+  if (tier) lines.push(`Risk tier: ${tier}`);
+  if (testEffortGuideline) lines.push(`Test-effort guideline (${tier}): ${testEffortGuideline}`);
+  lines.push(`Required checks: ${listed || 'none'}`);
   if (advisory.length) {
     const kinds = advisory.map((entry) => entry.kind).join(', ');
     lines.push(
@@ -633,16 +637,25 @@ function requirementLines(project, item) {
 
 function redExceptionBlock(project, item, role) {
   if (!project || (role !== 'reviewer' && role !== 'security-reviewer')) return '';
+  const parts = [];
   const root = attemptsRoot(project);
-  if (!fs.existsSync(root)) return '';
-  const lines = [];
-  for (const name of fs.readdirSync(root).sort()) {
-    if (!name.endsWith('.json')) continue;
-    const attempt = getAttempt(project, name.slice(0, -'.json'.length));
-    if (!attempt || attempt.change !== item.change || attempt.taskId !== item.id) continue;
-    for (const row of listAttemptExceptions(project, attempt)) lines.push(`- ${describeException(row)}`);
+  if (fs.existsSync(root)) {
+    const lines = [];
+    for (const name of fs.readdirSync(root).sort()) {
+      if (!name.endsWith('.json')) continue;
+      const attempt = getAttempt(project, name.slice(0, -'.json'.length));
+      if (!attempt || attempt.change !== item.change || attempt.taskId !== item.id) continue;
+      for (const row of listAttemptExceptions(project, attempt)) lines.push(`- ${describeException(row)}`);
+    }
+    if (lines.length) parts.push(`\nRed exceptions:\n${lines.join('\n')}\n`);
   }
-  return lines.length ? `\nRed exceptions:\n${lines.join('\n')}\n` : '';
+  const declaredPaths = Array.isArray(item?.factory?.paths) ? item.factory.paths : [];
+  const flaggedTests = scanExistenceOnlyTests(project, declaredPaths);
+  if (flaggedTests.length) {
+    const flagLines = flaggedTests.map((f) => `- ${f.path}: ${f.reason}`);
+    parts.push(`\nAcceptance evidence warnings (file-existence-only tests):\n${flagLines.join('\n')}\n`);
+  }
+  return parts.join('');
 }
 
 function priorRejections(project, change, taskId) {

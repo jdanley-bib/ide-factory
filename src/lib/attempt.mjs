@@ -563,7 +563,7 @@ function rejectCallerSuppliedCheckResults(evidence) {
 function validateEvidence(project, attempt, nextState, evidence) {
   if (nextState === 'security-checking' && attempt.state === 'verifying') {
     const item = getWorkItem(project, attempt.change, attempt.taskId);
-    if (!requiresSecurityStage(item)) {
+    if (!requiresSecurityStage(item, project)) {
       throw new ClassifiedError('security-stage-mismatch', 'only security-stage work can transition verifying → security-checking');
     }
   }
@@ -576,7 +576,7 @@ function validateEvidence(project, attempt, nextState, evidence) {
   }
   if (nextState === 'awaiting-review' && attempt.state === 'verifying') {
     const item = getWorkItem(project, attempt.change, attempt.taskId);
-    if (requiresSecurityStage(item)) {
+    if (requiresSecurityStage(item, project)) {
       throw new ClassifiedError('security-stage-mismatch',
         'security-sensitive work cannot transition verifying → awaiting-review; remain in verifying and use security-checking',
       );

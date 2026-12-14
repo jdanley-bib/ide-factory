@@ -1,4 +1,5 @@
 import { ClassifiedError } from './blocked-error.mjs';
+import { inferTierFromTask, normalizeTier } from './risk-tiers.mjs';
 /**
  * Parse optional factory metadata and infer defaults for work items.
  */
@@ -135,6 +136,9 @@ export function classifyTask({ id, title, body = '', factory, routeDefault = nul
     }
   }
 
+  const explicitTier = normalizeTier(base.tier) || normalizeTier(slice?.riskTier);
+  const paths = Array.isArray(base.paths) ? base.paths.map(String).filter(Boolean) : undefined;
+
   const inferred = [];
   if (!(Array.isArray(base.checks) && base.checks.length)) inferred.push('checks');
   if (!base.verificationProfile) inferred.push('verificationProfile');
@@ -143,6 +147,8 @@ export function classifyTask({ id, title, body = '', factory, routeDefault = nul
   return {
     kind,
     risk,
+    ...(explicitTier ? { tier: explicitTier } : {}),
+    ...(paths ? { paths } : {}),
     roles: rolesOut,
     checks: checksOut,
     modelProfile,
