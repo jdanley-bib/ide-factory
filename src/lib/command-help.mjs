@@ -542,6 +542,35 @@ export const COMMANDS = [
     },
   ),
   leaf(
+    ['tier'],
+    'Set or override the risk tier (T0-T3) for a work item. Lowering below a matching path rule requires --by and --reason.',
+    'idefactory tier set <change> <task> <T0|T1|T2|T3> [--by <who>] [--reason <why>] [--touched <file>] [--json] [--path dir]',
+    {
+      effects: WRITES,
+      arguments: [
+        { name: 'set', required: true, description: 'Subcommand: set.' },
+        CHANGE_ARG,
+        { name: 'task', required: true, description: 'Work item id, such as 1.1.' },
+        { name: 'tier', required: true, description: 'Target risk tier: T0, T1, T2, or T3.' },
+      ],
+      flags: [
+        { name: 'by', value: '<who>', required: false, description: 'Human identity recording a tier lowering decision.' },
+        { name: 'reason', value: '<why>', required: false, description: 'Rationale for lowering a tier below a path rule floor.' },
+        { name: 'touched', value: '<file>', required: false, description: 'Additional touched file path to evaluate against .factory/tiers.json pathRules.' },
+        JSON_FLAG('Print the resulting tier override as JSON.'),
+        PATH_FLAG,
+      ],
+      examples: [
+        'idefactory tier set my-change 1.1 T2',
+        'idefactory tier set my-change 1.1 T1 --by jason --reason "copy-only change"',
+      ],
+      notes: [
+        'Raising a tier above the path-rule floor succeeds without a decision record.',
+        'Lowering a tier below a matching path rule appends a decision entry to .factory/decisions.md.',
+      ],
+    },
+  ),
+  leaf(
     ['sync-tasks'],
     'Create work items from the unchecked boxes of an OpenSpec change, and reconcile a changed task list.',
     'idefactory sync-tasks <change> [--path dir]',

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "tiers": {
+    "T0": {
+      "label": "trivial",
+      "checks": ["lint", "build"],
+      "testEffortGuideline": "Lint and build only; no new unit or acceptance tests required."
+    },
+    "T1": {
+      "label": "standard",
+      "checks": ["unit", "acceptance"],
+      "testEffortGuideline": "Unit tests for new logic and one acceptance test per acceptance criterion."
+    },
+    "T2": {
+      "label": "sensitive",
+      "checks": ["unit", "integration", "contract", "sast", "secret-scan", "dependency-audit"]
+    },
+    "T3": {
+      "label": "release-or-regulatory",
+      "checks": ["unit", "build", "integration", "contract", "sast", "secret-scan", "dependency-audit", "change-record"]
+    }
+  },
+  "pathRules": [
+    { "pattern": "**/payments/**", "tier": "T2", "reason": "money handling" },
+    { "pattern": "**/auth/**", "tier": "T2", "reason": "authentication/authorization" },
+    { "pattern": "**/pii/**", "tier": "T2", "reason": "personally identifiable information" }
+  ]
+}

@@ -32,6 +32,7 @@ const STATE_FILES = [
   'config.json',
   'ceremonies.md',
   'profiles.json',
+  'tiers.json',
   'checks.json',
   'README.md',
   'identity/now.md',

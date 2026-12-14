@@ -11,6 +11,7 @@ import {
 } from './approval-actions.mjs';
 import { readText, writeText } from './layout.mjs';
 import { readPolicyVersion } from './principal.mjs';
+import { resolveEffectiveTier } from './risk-tiers.mjs';
 import {
   commandDigest,
   gitSnapshot,
@@ -364,11 +365,18 @@ function resolveNowMs(now) {
   return Date.now();
 }
 
-export function requiresSecurityStage(item) {
+export function requiresSecurityStage(item, project = null) {
   // verificationProfile alone does not trigger the security stage.
   if (!item?.factory) return false;
   if (item.factory.securityProfile === 'security-sensitive') return true;
-  return (item.factory.checks || []).some((check) => isSecurityPatternedCheck(check));
+  if ((item.factory.checks || []).some((check) => isSecurityPatternedCheck(check))) return true;
+  if (project) {
+    const tierInfo = resolveEffectiveTier(project, item);
+    if (tierInfo.exists && !tierInfo.error && tierInfo.tierConfig && tierInfo.explicit) {
+      if (tierInfo.tierConfig.checks.some((check) => isSecurityPatternedCheck(check))) return true;
+    }
+  }
+  return false;
 }
 
 /**

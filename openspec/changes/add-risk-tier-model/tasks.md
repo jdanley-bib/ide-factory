@@ -2,24 +2,24 @@
 
 ## 1. Tier configuration and scaffolding
 
-- [ ] 1.1 Add default `.factory/tiers.json` template defining `T0`–`T3` checks, `T0`/`T1` test-effort guidelines, and example `pathRules`, and update `src/lib/install.mjs` to scaffold it when absent while preserving any existing file; verify with an install unit test confirming creation on fresh install and preservation on re-install.
-- [ ] 1.2 Implement `src/lib/risk-tiers.mjs` to load and validate `.factory/tiers.json` (returning structured configuration problems for malformed JSON or unknown tier ids) and match glob `pathRules` against touched file paths; verify with unit tests covering valid configs, malformed JSON, unknown tiers, and nested glob patterns such as `**/payments/**`.
+- [x] 1.1 Add default `.factory/tiers.json` template defining `T0`–`T3` checks, `T0`/`T1` test-effort guidelines, and example `pathRules`, and update `src/lib/install.mjs` to scaffold it when absent while preserving any existing file; verify with an install unit test confirming creation on fresh install and preservation on re-install.
+- [x] 1.2 Implement `src/lib/risk-tiers.mjs` to load and validate `.factory/tiers.json` (returning structured configuration problems for malformed JSON or unknown tier ids) and match glob `pathRules` against touched file paths; verify with unit tests covering valid configs, malformed JSON, unknown tiers, and nested glob patterns such as `**/payments/**`.
 
 ## 2. Effective tier resolution and human overrides
 
-- [ ] 2.1 Update `src/lib/classify.mjs` and `src/lib/risk-tiers.mjs` to resolve a work item's effective tier from `value-brief.md` (`slice.riskTier`), item metadata, classifier fallback, and matching `pathRules` (taking the highest matching tier as the floor); verify with unit tests confirming a path matching a `T2` rule raises a `T1` item to at least `T2`.
-- [ ] 2.2 Implement human tier override handling and CLI command (`idefactory tier set`) allowing tier raises freely and requiring an approver identity and reason when lowering below a matching path rule, appending a decision entry to `.factory/decisions.md`; verify with CLI and unit tests confirming unrecorded lowering is rejected and recorded lowering appends who and why to `.factory/decisions.md`.
+- [x] 2.1 Update `src/lib/classify.mjs` and `src/lib/risk-tiers.mjs` to resolve a work item's effective tier from `value-brief.md` (`slice.riskTier`), item metadata, classifier fallback, and matching `pathRules` (taking the highest matching tier as the floor); verify with unit tests confirming a path matching a `T2` rule raises a `T1` item to at least `T2`.
+- [x] 2.2 Implement human tier override handling and CLI command (`idefactory tier set`) allowing tier raises freely and requiring an approver identity and reason when lowering below a matching path rule, appending a decision entry to `.factory/decisions.md`; verify with CLI and unit tests confirming unrecorded lowering is rejected and recorded lowering appends who and why to `.factory/decisions.md`.
 
 ## 3. Tier-driven required checks and risk-gates integration
 
-- [ ] 3.1 Update `src/lib/required-checks.mjs` so that when `.factory/tiers.json` is present, required check kinds resolve from the work item's effective tier (with `T0` requiring only `lint` and `build`), falling back to `.factory/profiles.json` when `.factory/tiers.json` is absent; verify with unit tests for `T0`, `T1`, `T2`, `T3`, and fallback behavior.
-- [ ] 3.2 Verify `src/lib/risk-gates.mjs` and `src/lib/orchestrate.mjs` enter `security-checking` for `T2`/`T3` items whose tier checks include security-patterned kinds (`sast`, `secret-scan`, `dependency-audit`) and skip `security-checking` for `T0` items with only `lint` and `build`; verify with integration tests exercising attempt transitions from `verifying`.
+- [x] 3.1 Update `src/lib/required-checks.mjs` so that when `.factory/tiers.json` is present, required check kinds resolve from the work item's effective tier (with `T0` requiring only `lint` and `build`), falling back to `.factory/profiles.json` when `.factory/tiers.json` is absent; verify with unit tests for `T0`, `T1`, `T2`, `T3`, and fallback behavior.
+- [x] 3.2 Verify `src/lib/risk-gates.mjs` and `src/lib/orchestrate.mjs` enter `security-checking` for `T2`/`T3` items whose tier checks include security-patterned kinds (`sast`, `secret-scan`, `dependency-audit`) and skip `security-checking` for `T0` items with only `lint` and `build`; verify with integration tests exercising attempt transitions from `verifying`.
 
 ## 4. Reviewer packet flags and test-effort guidelines
 
-- [ ] 4.1 Implement file-existence-only acceptance test detection in `src/lib/risk-tiers.mjs` and wire it into the reviewer packet in `src/lib/orchestrate.mjs` so tests asserting only file existence (`existsSync`, `stat`, `access`, `toExist`) are flagged while behavioral tests are not; verify with unit tests covering both existence-only and behavioral test files.
-- [ ] 4.2 Include the `T0` and `T1` test-effort cap guideline from `.factory/tiers.json` in work and reviewer packets generated by `src/lib/orchestrate.mjs`; verify with unit tests checking rendered packets for `T0` and `T1` items.
+- [x] 4.1 Implement file-existence-only acceptance test detection in `src/lib/risk-tiers.mjs` and wire it into the reviewer packet in `src/lib/orchestrate.mjs` so tests asserting only file existence (`existsSync`, `stat`, `access`, `toExist`) are flagged while behavioral tests are not; verify with unit tests covering both existence-only and behavioral test files.
+- [x] 4.2 Include the `T0` and `T1` test-effort cap guideline from `.factory/tiers.json` in work and reviewer packets generated by `src/lib/orchestrate.mjs`; verify with unit tests checking rendered packets for `T0` and `T1` items.
 
 ## 5. End-to-end verification
 
-- [ ] 5.1 Run the full test suite (`npm test`) and confirm all new and existing tests pass with zero regressions.
+- [x] 5.1 Run the full test suite (`npm test`) and confirm all new and existing tests pass with zero regressions.

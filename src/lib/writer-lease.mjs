@@ -90,6 +90,7 @@ const MUTATING = new Set([
   'triage approve',
   'triage reject',
   'approve',
+  'tier',
   'revoke',
   'reject',
   'lockout create',

@@ -5,6 +5,7 @@ import { readText } from './layout.mjs';
 import { isRequiredTestKind } from './red-evidence.mjs';
 import { configuredPrincipalProvider, readPolicyVersion } from './principal.mjs';
 import { isHumanGateRequired } from './risk-gates.mjs';
+import { resolveEffectiveTier } from './risk-tiers.mjs';
 import { listWorkItems } from './work.mjs';
 import {
   commandDigest,
@@ -65,24 +66,26 @@ function gateSatisfiable(project) {
  * red evidence, the human decisions it will need, its dependencies, and any problems that would
  * strand an attempt. Never throws for an item defect; problems are returned instead.
  */
-export function resolveRequirements(project, item) {
+export function resolveRequirements(project, item, options = {}) {
   const problems = [];
   const profileName = item?.factory?.verificationProfile || DEFAULT_PROFILE;
   const inferred = new Set(Array.isArray(item?.factory?.inferred) ? item.factory.inferred : []);
   const profileInferred = inferred.has('verificationProfile');
   const checksInferred = inferred.has('checks');
-  const profiles = readProfiles(project);
-  const fromProfile = Object.prototype.hasOwnProperty.call(profiles, profileName)
-    ? profiles[profileName]?.checks
-    : undefined;
-  if (!Array.isArray(fromProfile) && !profileInferred) {
+
+  const tierInfo = resolveEffectiveTier(project, item, { touchedPaths: options.touchedPaths || [] });
+  if (tierInfo.exists && tierInfo.error) {
     problems.push({
-      id: `undefined-profile:${profileName}`,
-      invariant: `the verification profile "${profileName}" must be defined`,
-      fix: '.factory/profiles.json',
-      message: `unknown verification profile "${profileName}"; define it in .factory/profiles.json`,
+      id: 'tiers-config',
+      invariant: 'the risk tiers configuration must be valid JSON with valid tier ids',
+      fix: '.factory/tiers.json',
+      message: `${tierInfo.error}; fix .factory/tiers.json`,
     });
   }
+
+  const useTierChecks = tierInfo.exists && !tierInfo.error && Boolean(tierInfo.tierConfig)
+    && tierInfo.explicit;
+
   const own = Array.isArray(item?.factory?.checks) ? item.factory.checks : [];
   const byKind = new Map();
   const add = (kind, source, explicit) => {
@@ -91,8 +94,30 @@ export function resolveRequirements(project, item) {
     if (!entry.sources.includes(source)) entry.sources.push(source);
     if (explicit) entry.explicit = true;
   };
-  for (const kind of Array.isArray(fromProfile) ? fromProfile : []) add(kind, 'profile', !profileInferred);
-  for (const kind of own) add(kind, 'item', !checksInferred);
+
+  if (useTierChecks) {
+    for (const kind of tierInfo.tierConfig.checks) {
+      add(kind, `tier:${tierInfo.effectiveTier}`, tierInfo.explicit);
+    }
+    for (const kind of own) {
+      if (!checksInferred) add(kind, 'item', true);
+    }
+  } else {
+    const profiles = readProfiles(project);
+    const fromProfile = Object.prototype.hasOwnProperty.call(profiles, profileName)
+      ? profiles[profileName]?.checks
+      : undefined;
+    if (!Array.isArray(fromProfile) && !profileInferred) {
+      problems.push({
+        id: `undefined-profile:${profileName}`,
+        invariant: `the verification profile "${profileName}" must be defined`,
+        fix: '.factory/profiles.json',
+        message: `unknown verification profile "${profileName}"; define it in .factory/profiles.json`,
+      });
+    }
+    for (const kind of Array.isArray(fromProfile) ? fromProfile : []) add(kind, 'profile', !profileInferred);
+    for (const kind of own) add(kind, 'item', !checksInferred);
+  }
 
   const registry = tryReadRegistry(project);
   const registered = (kind) => !registry.error && argvMapped(registry.checks[kind]);
@@ -172,6 +197,8 @@ export function resolveRequirements(project, item) {
     taskId: item?.id || null,
     taskClass: lightweight ? 'lightweight' : 'code',
     verificationProfile: profileName,
+    ...(tierInfo.effectiveTier ? { tier: tierInfo.effectiveTier } : {}),
+    ...(tierInfo.testEffortGuideline ? { testEffortGuideline: tierInfo.testEffortGuideline } : {}),
     checks,
     advisory,
     redKinds,

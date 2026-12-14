@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { setWorkItemTier } from './risk-tiers.mjs';
 import {
   assertTriageAllowsImplement,
   triageApprove,
@@ -454,6 +455,29 @@ async function dispatchCommand(cmd, ctx) {
       if (!change || !taskId) throw new ClassifiedError('invalid-usage', 'Usage: idefactory requirements <change> <task> [--json]');
       const doc = requirementsDocument(project, change, taskId);
       out(parsed.flags.json ? JSON.stringify(doc) : renderRequirementsText(doc));
+      return 0;
+    }
+    case 'tier': {
+      const [sub, change, taskId, tier] = parsed.rest;
+      if (sub !== 'set' || !change || !taskId || !tier) {
+        throw new ClassifiedError('invalid-usage', 'Usage: idefactory tier set <change> <task> <T0|T1|T2|T3> [--by <who>] [--reason <why>] [--path <file>...] [--json]');
+      }
+      const rawPaths = parsed.flags.touched;
+      const touchedPaths = Array.isArray(rawPaths) ? rawPaths : (typeof rawPaths === 'string' && rawPaths ? [rawPaths] : []);
+      const result = setWorkItemTier(project, change, taskId, tier, {
+        by: stringFlag(parsed.flags, 'by'),
+        reason: stringFlag(parsed.flags, 'reason'),
+        touchedPaths,
+      });
+      out(parsed.flags.json
+        ? JSON.stringify({
+            change,
+            taskId,
+            effectiveTier: result.effectiveTier,
+            loweredBelowFloor: result.loweredBelowFloor,
+            decisionRecorded: result.decisionRecorded,
+          })
+        : `Set risk tier for ${change}/${taskId} to ${result.effectiveTier}${result.decisionRecorded ? ' (decision recorded in .factory/decisions.md)' : ''}`);
       return 0;
     }
     case 'sync-tasks': {
