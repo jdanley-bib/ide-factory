@@ -281,6 +281,11 @@ export function describeAttempt(attempt) {
   const state = typeof attempt.state === 'string' ? attempt.state : history[history.length - 1]?.state || 'unknown';
   const reviewVerdict = isRecord(evidence.review) ? evidence.review.verdict : undefined;
   const securityVerdict = isRecord(evidence.securityReview) ? evidence.securityReview.verdict : undefined;
+  const accepted = state === 'accepted' || state === 'finalized' || reviewVerdict === 'ACCEPT';
+  const rawIndependence = isRecord(evidence.review) ? evidence.review.independenceLevel : undefined;
+  const independenceLevel = accepted
+    ? (INDEPENDENCE_LEVELS.includes(rawIndependence) ? rawIndependence : 'unknown')
+    : null;
   return {
     id: attempt.id,
     change: typeof attempt.change === 'string' ? attempt.change : null,
@@ -298,7 +303,33 @@ export function describeAttempt(attempt) {
     reds,
     reviewed: reviewVerdict === 'ACCEPT' || reviewVerdict === 'REJECT' || Boolean(securityVerdict) || state === 'rejected',
     rejected: state === 'rejected' || reviewVerdict === 'REJECT' || securityVerdict === 'REJECT',
+    accepted,
+    independenceLevel,
   };
+}
+
+const INDEPENDENCE_LEVELS = ['principal-independent', 'session-independent', 'identity-only'];
+
+function independenceMetrics(described) {
+  const counts = {
+    'principal-independent': 0,
+    'session-independent': 0,
+    'identity-only': 0,
+    unknown: 0,
+  };
+  const attempts = [];
+  for (const attempt of described) {
+    if (!attempt.accepted) continue;
+    const level = attempt.independenceLevel || 'unknown';
+    counts[level] = (counts[level] || 0) + 1;
+    attempts.push({
+      id: attempt.id,
+      change: attempt.change,
+      taskId: attempt.taskId,
+      independenceLevel: level,
+    });
+  }
+  return { counts, attempts };
 }
 
 function flowSamples(described, limitMs) {
@@ -512,6 +543,7 @@ export function computeMetrics(records, { idleGapMinutes = DEFAULT_IDLE_GAP_MINU
     },
     flow: flowMetrics(described, limitMs),
     quality: qualityMetrics(described, limitMs),
+    independence: independenceMetrics(described),
     verification: verificationMetrics(described),
     friction: frictionMetrics(records.events, records.sessions, autonomy, described),
     cost: costMetrics(records.sessions),
@@ -736,7 +768,7 @@ function describeUsage(usage) {
 
 function renderGroup(group, range) {
   const lines = [];
-  const { attempts, flow, quality, verification, friction, cost } = group;
+  const { attempts, flow, quality, independence, verification, friction, cost } = group;
   lines.push(`Attempts: ${attempts.total} (finalized ${attempts.finalized}, rejected ${attempts.rejected}, abandoned ${attempts.abandoned}, open ${attempts.open}, incomplete ${attempts.incomplete})`);
   lines.push('Flow (elapsed and active time)');
   for (const row of flow.states) {
@@ -750,6 +782,11 @@ function renderGroup(group, range) {
   lines.push(`  reviewed attempts rejected: ${describeShare(quality.reviewRejection)}`);
   lines.push(`  attempts whose first verification passed: ${describeShare(quality.firstPassVerification)}`);
   lines.push(`  failing test to first passing verification: elapsed ${asDuration(quality.redToFirstPass.elapsed)}; active ${asDuration(quality.redToFirstPass.active)}`);
+  lines.push('Independence');
+  lines.push(`  accepted attempts: ${independence.attempts.length} (${describeTally(independence.counts)})`);
+  for (const entry of independence.attempts) {
+    lines.push(`  ${entry.id}: ${entry.independenceLevel}`);
+  }
   lines.push('Verification');
   lines.push(`  runs: ${verification.runs} over ${verification.attempts} attempts (failed ${verification.failed}, timed out ${verification.timedOut})`);
   lines.push(`  runs per attempt: ${asNumber(verification.perAttempt)}`);

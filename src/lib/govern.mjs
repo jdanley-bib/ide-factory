@@ -420,7 +420,15 @@ export function reject(project, id, note) {
  */
 export const LOCKOUT_CAUSES = ['retry-cap', 'identity-conflict', 'untrusted-evidence'];
 
-export function createLockout(project, { agent, reviewer, reason, cause = null }) {
+export function createLockout(project, {
+  agent,
+  reviewer,
+  reason,
+  cause = null,
+  attemptId = null,
+  implementerId = null,
+  implementerPrincipal = null,
+}) {
   if (cause !== null && !LOCKOUT_CAUSES.includes(cause)) {
     throw new ClassifiedError('invalid-usage', `lockout cause must be one of ${LOCKOUT_CAUSES.join(', ')}`);
   }
@@ -441,6 +449,9 @@ export function createLockout(project, { agent, reviewer, reason, cause = null }
     reason,
     createdAt,
     ...(cause ? { cause } : {}),
+    ...(attemptId ? { attemptId } : {}),
+    ...(implementerId ? { implementerId } : {}),
+    ...(implementerPrincipal ? { implementerPrincipal } : {}),
   };
   writeJsonExclusive(createdPath, record);
   ledger(project, 'lockout', { agent, reviewer: who, id });
@@ -457,6 +468,13 @@ export function createLockout(project, { agent, reviewer, reason, cause = null }
 /** Compatibility alias for createLockout (CLI `lockout --agent ...`). */
 export function lockout(project, options) {
   return createLockout(project, options);
+}
+
+function readLinkedLockoutAttempt(project, created) {
+  if (!created?.attemptId || typeof created.attemptId !== 'string') return null;
+  const file = factoryPath(project, 'work', 'attempts', `${created.attemptId}.json`);
+  if (!fs.existsSync(file)) return null;
+  return readJsonFile(file);
 }
 
 /**
@@ -487,7 +505,10 @@ export function resolveLockout(project, id, { resolver, reason }) {
   if (!isValidCreatedRecord(created) || created.id !== id) {
     throw new ClassifiedError('lockout-record-conflict', `Lockout creation record is invalid: ${id}`);
   }
-  if (resolver === created.agent) {
+  const linkedAttempt = readLinkedLockoutAttempt(project, created);
+  const blockedImplementerId = created.implementerId || linkedAttempt?.implementerId || null;
+  const blockedImplementerPrincipal = created.implementerPrincipal || linkedAttempt?.implementerPrincipal || null;
+  if (resolver === created.agent || (blockedImplementerId && resolver === blockedImplementerId)) {
     throw new ClassifiedError('identity-conflict', "lockout resolve needs an identity other than the locked agent's", {
       context: {
         lockoutResolverConflict: !fs.existsSync(lockoutResolvedPath(project, id)),
@@ -496,10 +517,26 @@ export function resolveLockout(project, id, { resolver, reason }) {
     });
   }
   if (readPolicyVersion(project) >= 2) {
-    confirmPrincipal(project, {
+    const resolverPrincipal = confirmPrincipal(project, {
       provider: configuredPrincipalProvider(project),
       subject: resolver,
     });
+    if (
+      blockedImplementerPrincipal
+      && resolverPrincipal.provider === blockedImplementerPrincipal.provider
+      && resolverPrincipal.subject === blockedImplementerPrincipal.subject
+    ) {
+      throw new ClassifiedError(
+        'identity-conflict',
+        "lockout resolve needs a verified principal other than the rejected attempt implementer's",
+        {
+          context: {
+            lockoutResolverConflict: !fs.existsSync(lockoutResolvedPath(project, id)),
+            lockoutResolverCapped: created.cause === 'retry-cap',
+          },
+        },
+      );
+    }
   }
 
   const resolvedPath = lockoutResolvedPath(project, id);
