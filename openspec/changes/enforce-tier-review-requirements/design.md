@@ -7,8 +7,9 @@ See `proposal.md` for motivation. Today, `.factory/tiers.json` maps `T0`–`T3` 
 ## Goals / Non-Goals
 
 **Goals:**
+- Add a dedicated `code-review` action to `APPROVAL_ACTIONS` (`src/lib/approval-actions.mjs`) with `kind: 'gate'`, `binding: 'task and revision'`, and `waivableByProfile: false`, and update all five action-list text surfaces enforced by the consistency test.
 - Declare per-tier review and approval requirements (`review.humanCodeReview`, `review.verifiedApproval`, `review.requirePolicyV2`) in `.factory/tiers.json` with safe defaults in `templates/factory/tiers.json`.
-- Fail closed in `completeWorkItem` (`src/lib/complete.mjs`) when a tier's human code review (`T2`) or policy-v2 verified-principal approval (`T3`) is missing, with clear blocked-state reporting naming the missing requirement.
+- Fail closed in `completeWorkItem` (`src/lib/complete.mjs`) when a tier's `code-review` (`T2`/`T3`) or policy-v2 verified-principal `complete` approval (`T3`) is missing, with clear blocked-state reporting naming the missing requirement.
 - Allow `T0` work items (when `.factory/tiers.json` is active) to complete once `lint` and `build` pass without requiring a human gate.
 - Surface invalid `review` config and open `T3` policy-v2 readiness gaps in `resolveRequirements` and `doctor`.
 
@@ -31,9 +32,9 @@ Each tier entry in `.factory/tiers.json` gains an optional `review` object:
 Defaults when `review` is omitted on an existing `.factory/tiers.json` entry: `T0`/`T1` default to all `false`; `T2` defaults to `humanCodeReview: true`; `T3` defaults to `humanCodeReview: true, verifiedApproval: true, requirePolicyV2: true`.
 - *Alternative considered*: Hardcoding tier review rules in `risk-gates.mjs` without exposing them in `.factory/tiers.json`. Rejected because issue #90 explicitly requires mapping each tier to required reviewers and approvals in `.factory/tiers.json`, and making them declarative keeps `tiers.json` the single source of truth.
 
-### 2. How human code review is satisfied for `T2`
-A `T2` human code review is satisfied by a valid scoped approval for `complete` (or `accept`) bound to the attempt's change, task, and current clean HEAD with an approver distinct from `attempt.implementerId` (reusing the existing `.factory/approvals/` mechanism and `evaluateAuthorization`), rather than inventing a parallel review store. An agent-only `attempt.reviewerId` without a recorded human approval does not satisfy `humanCodeReview`.
-- *Alternative considered*: Adding a new `humanReviewerId` field on attempts or a new approval action id. Reusing scoped approvals for `complete` keeps the action table (`APPROVAL_ACTIONS`) minimal and preserves existing `idefactory approve` ergonomics, while `complete` reports the missing human code review clearly.
+### 2. Dedicated `code-review` action in `APPROVAL_ACTIONS`
+A `T2` (or `T3`) `humanCodeReview` requirement is satisfied by a valid scoped `code-review` approval bound to the attempt's change, task, and current clean HEAD with an approver distinct from `attempt.implementerId`. `code-review` is added to `APPROVAL_ACTIONS` with `kind: 'gate'`, `binding: 'task and revision'`, and `waivableByProfile: false` so a profile `humanGate: false` cannot waive it. An agent-only `attempt.reviewerId` or a `complete` approval alone does not satisfy `humanCodeReview`.
+- *Alternative considered*: Reusing `complete` for `T2` human code review. Rejected because `complete` already means "profile completion gate cleared"; reusing it would blur audit records in `.factory/approvals/` and let a profile gate approval stand in for a human code review.
 
 ### 3. `T3` enforcement under policy version 2
 When `requirePolicyV2` or `verifiedApproval` is true on the effective tier:
@@ -45,9 +46,6 @@ When `.factory/tiers.json` is present and the effective tier is `T0` with `human
 
 ## Risks / Trade-offs
 
+- **Action-list text surface churn** → Adding `code-review` to `APPROVAL_ACTIONS` requires updating the governance rule text, README gates section, governance skill, command help, and approve error message; the existing action-list consistency test verifies all five stay in sync.
 - **Existing `.factory/tiers.json` files without a `review` block** → Defaulting `T0`–`T3` review settings when `review` is omitted ensures existing installs get the intended tier protections without breaking JSON parsing, while explicit boolean fields override defaults.
 - **Policy v1 projects with `T3` in `tiers.json`** → `doctor` only errors on missing policy v2 / verifier when an *open* work item has effective tier `T3`, so policy v1 projects without open `T3` items stay healthy.
-
-## Open Questions
-
-- Should `T2` human code review reuse the existing `complete` approval action (so `idefactory approve --action complete ...` satisfies it), or should a dedicated `code-review` approval action be added to `APPROVAL_ACTIONS`?

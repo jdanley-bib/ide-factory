@@ -6,6 +6,7 @@ import { ClassifiedError } from './blocked-error.mjs';
 export const APPROVAL_ACTIONS = [
   { id: 'accept', kind: 'gate', binding: 'task and revision', waivableByProfile: true },
   { id: 'complete', kind: 'gate', binding: 'task and revision', waivableByProfile: true },
+  { id: 'code-review', kind: 'gate', binding: 'task and revision', waivableByProfile: false },
   { id: 'publish', kind: 'external-effect', binding: 'change and target', waivableByProfile: false },
   { id: 'deploy', kind: 'external-effect', binding: 'change and target', waivableByProfile: false },
   { id: 'spend', kind: 'external-effect', binding: 'change and target', waivableByProfile: false },
@@ -84,5 +85,11 @@ export function assertTarget(value) {
 
 /** One line per action with its binding, for help. */
 export function actionHelpLines() {
-  return APPROVAL_ACTIONS.map((row) => `${row.id}: bound to ${row.binding}${row.kind === 'external-effect' ? '; needs --target; a profile humanGate of false never waives it' : '; a profile humanGate of false waives it'}`);
+  return APPROVAL_ACTIONS.map((row) => {
+    const targetNote = row.kind === 'external-effect' ? '; needs --target' : '';
+    const waiveNote = row.waivableByProfile
+      ? '; a profile humanGate of false waives it'
+      : '; a profile humanGate of false never waives it';
+    return `${row.id}: bound to ${row.binding}${targetNote}${waiveNote}`;
+  });
 }

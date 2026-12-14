@@ -4,20 +4,40 @@
     "T0": {
       "label": "trivial",
       "checks": ["lint", "build"],
+      "review": {
+        "humanCodeReview": false,
+        "verifiedApproval": false,
+        "requirePolicyV2": false
+      },
       "testEffortGuideline": "Lint and build only; no new unit or acceptance tests required."
     },
     "T1": {
       "label": "standard",
       "checks": ["unit", "acceptance"],
+      "review": {
+        "humanCodeReview": false,
+        "verifiedApproval": false,
+        "requirePolicyV2": false
+      },
       "testEffortGuideline": "Unit tests for new logic and one acceptance test per acceptance criterion."
     },
     "T2": {
       "label": "sensitive",
-      "checks": ["unit", "integration", "contract", "sast", "secret-scan", "dependency-audit"]
+      "checks": ["unit", "integration", "contract", "sast", "secret-scan", "dependency-audit"],
+      "review": {
+        "humanCodeReview": true,
+        "verifiedApproval": false,
+        "requirePolicyV2": false
+      }
     },
     "T3": {
       "label": "release-or-regulatory",
-      "checks": ["unit", "build", "integration", "contract", "sast", "secret-scan", "dependency-audit", "change-record"]
+      "checks": ["unit", "build", "integration", "contract", "sast", "secret-scan", "dependency-audit", "change-record"],
+      "review": {
+        "humanCodeReview": true,
+        "verifiedApproval": true,
+        "requirePolicyV2": true
+      }
     }
   },
   "pathRules": [

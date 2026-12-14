@@ -13,3 +13,10 @@
 #### Scenario: No open T3 items under policy version 1 stays healthy
 - **WHEN** `.factory/tiers.json` defines `T3` with `requirePolicyV2: true`, no open work item has effective tier `T3`, and the install is otherwise healthy at policy version 1
 - **THEN** `idefactory doctor` exits zero
+
+### Requirement: Approve help lists code-review action
+`idefactory help approve` SHALL list `code-review` with its task-and-revision binding and note that a profile `humanGate` of false does not waive it.
+
+#### Scenario: Approve help includes code-review
+- **WHEN** `idefactory help approve` is printed
+- **THEN** `code-review` appears with its binding and non-waivable note

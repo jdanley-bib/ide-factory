@@ -34,7 +34,7 @@ Read the report with `--json` before acting. Take the first `supported` option w
 
 ## Protected actions
 
-Approvable actions: `accept` and `complete` (task + revision gates), and `publish`, `deploy`, `spend`, `account` (external effects bound to change + target; never waived by `humanGate: false`).
+Approvable actions: `accept` and `complete` (task + revision gates), `code-review` (task + revision gate for tier-required human code review; never waived by `humanGate: false`), and `publish`, `deploy`, `spend`, `account` (external effects bound to change + target; never waived by `humanGate: false`).
 
 Before any external effect, run `idefactory authorize --change <name> --action <publish|deploy|spend|account> --target <name>`. It is read-only: continue when `authorized: true`, or stop on `authorized: false` and report the `reason` and `approve` command and ask the human to run it (`idefactory approve`, `idefactory revoke`, `idefactory reject`; policy v2 supports `--standing`). Do not run `approve`, `revoke`, or `reject` yourself to approve your own request.
 

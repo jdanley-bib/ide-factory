@@ -101,7 +101,7 @@ function treeDigest(dir) {
 }
 
 test('the action table has the six actions and the closed reason set', () => {
-  assert.deepEqual(actionIds(), ['accept', 'complete', 'publish', 'deploy', 'spend', 'account']);
+  assert.deepEqual(actionIds(), ['accept', 'complete', 'code-review', 'publish', 'deploy', 'spend', 'account']);
   assert.deepEqual(APPROVAL_ACTIONS.filter((row) => row.waivableByProfile).map((row) => row.id), ['accept', 'complete']);
   assert.deepEqual([...AUTHORIZATION_REASONS].sort(), [
     'dirty-worktree', 'expired', 'no-approval', 'policy-mismatch', 'principal-required',
@@ -142,7 +142,7 @@ test('authorize rejects a malformed request with a non-zero exit', async () => {
       assert.notEqual(result.code, 0, args.join(' '));
     }
     const unknown = await idefactory(dir, ['authorize', '--change', 'demo', '--action', 'launch', '--target', 'x']);
-    assert.match(unknown.err, /valid actions: accept, complete, publish, deploy, spend, account/);
+    assert.match(unknown.err, /valid actions: accept, complete, code-review, publish, deploy, spend, account/);
   } finally {
     cleanup(dir);
   }
@@ -233,7 +233,7 @@ test('approve requires a valid target for external-effect actions and refuses it
     const gateTarget = await idefactory(dir, [...base, '--action', 'accept', '--target', 'staging']);
     assert.notEqual(gateTarget.code, 0);
     const unknown = await idefactory(dir, [...base, '--action', 'launch']);
-    assert.match(unknown.err, /valid actions: accept, complete, publish, deploy, spend, account/);
+    assert.match(unknown.err, /valid actions: accept, complete, code-review, publish, deploy, spend, account/);
     assert.equal(fs.existsSync(path.join(dir, '.factory/approvals/a1.json')), false);
 
     const ok = await idefactory(dir, [...base, '--action', 'deploy', '--target', 'staging']);
@@ -397,7 +397,7 @@ test('every action validates and an unknown action lists the valid ones', async 
       const validated = validateScopedApproval(record(dir, { action, ...(external ? { target: 'staging' } : {}) }));
       assert.equal(validated.action, action);
     }
-    assert.throws(() => validateScopedApproval(record(dir, { action: 'launch' })), /valid actions: accept, complete, publish, deploy, spend, account/);
+    assert.throws(() => validateScopedApproval(record(dir, { action: 'launch' })), /valid actions: accept, complete, code-review, publish, deploy, spend, account/);
     assert.throws(() => validateScopedApproval(record(dir, { action: 'deploy' })), /requires a valid target/);
   } finally {
     cleanup(dir);
@@ -555,7 +555,7 @@ test('the consent table is separate from the approvable table and an unknown act
     assert.equal(actionIds().includes('share-report'), false);
     const result = await idefactory(dir, ['authorize', '--change', 'demo', '--action', 'launch']);
     assert.equal(result.code, 1);
-    assert.match(result.err, /valid actions: accept, complete, publish, deploy, spend, account/);
+    assert.match(result.err, /valid actions: accept, complete, code-review, publish, deploy, spend, account/);
     assert.match(result.err, /consent actions \(no --change\): share-report/);
   } finally {
     cleanup(dir);

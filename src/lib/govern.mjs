@@ -30,6 +30,7 @@ import { writeScopedApproval } from './risk-gates.mjs';
 import { resolveGitBinding } from './verification-evidence.mjs';
 import { LOCKOUT_CREATE_USAGE, LOCKOUT_RESOLVE_USAGE } from './usage-lines.mjs';
 import { describeHold, isHeld, listWorkItems, workCounts } from './work.mjs';
+import { readTiersConfig, resolveEffectiveTier } from './risk-tiers.mjs';
 import { boardConfigErrors, forgeConfigErrors, triageConfigErrors } from './integration-config.mjs';
 import { configuredAuthority } from './authority.mjs';
 import { effectiveShare } from './reflection-consent.mjs';
@@ -121,6 +122,20 @@ export function doctor(project, env = process.env) {
   }
   const policyVersion = readPolicyVersion(project);
   for (const item of setupReadinessErrors(project)) errors.push(item);
+  const tiersLoaded = readTiersConfig(project);
+  if (tiersLoaded.exists && tiersLoaded.error) {
+    errors.push(tiersLoaded.error);
+  } else if (tiersLoaded.exists) {
+    for (const item of listWorkItems(project)) {
+      if (item.status === 'done' || isHeld(item)) continue;
+      const tierInfo = resolveEffectiveTier(project, item);
+      if (tierInfo.explicit && tierInfo.review && (tierInfo.review.requirePolicyV2 || tierInfo.review.verifiedApproval)) {
+        if (policyVersion < 2) {
+          errors.push(`${item.change}/${item.id} has effective tier ${tierInfo.effectiveTier} which requires governance policy version 2 and a verified principal`);
+        }
+      }
+    }
+  }
   for (const note of malformedAdapterNotes(project)) warnings.push(note);
   const report = checkReport(project);
   const reported = new Set([...report.blocking, ...report.advisory].map((row) => row.kind));

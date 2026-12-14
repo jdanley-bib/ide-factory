@@ -257,6 +257,109 @@ export function humanGateAllows(project, scope) {
   return authorizes(project, scope).authorized;
 }
 
+/**
+ * Evaluate tier-based human code review and verified-principal approval gates for completion.
+ * Falls back to profile humanGate when .factory/tiers.json is absent or tier is not explicit.
+ */
+export function evaluateTierCompletionGates(project, { item, change, task, implementerId, now } = {}) {
+  const tierInfo = resolveEffectiveTier(project, item);
+  const useTierGates = tierInfo.exists && !tierInfo.error && Boolean(tierInfo.review) && tierInfo.explicit;
+
+  if (!useTierGates) {
+    const allowed = humanGateAllows(project, {
+      action: 'complete',
+      verificationProfile: item?.factory?.verificationProfile,
+      change,
+      task,
+      implementerId,
+      now,
+    });
+    return allowed
+      ? { allowed: true, tier: null }
+      : {
+          allowed: false,
+          tier: null,
+          action: 'complete',
+          message: 'complete requires a valid scoped approval when humanGate is true (or the profile is missing / non-boolean)',
+        };
+  }
+
+  const { effectiveTier, review } = tierInfo;
+
+  if (review.humanCodeReview) {
+    const codeReview = authorizes(project, {
+      action: 'code-review',
+      change,
+      task,
+      implementerId,
+      now,
+    });
+    if (!codeReview.authorized) {
+      return {
+        allowed: false,
+        tier: effectiveTier,
+        action: 'code-review',
+        reason: codeReview.reason,
+        message: `${effectiveTier} requires a human code-review approval distinct from the implementer (${codeReview.reason || 'no-approval'})`,
+      };
+    }
+  }
+
+  if (review.requirePolicyV2 || review.verifiedApproval) {
+    if (readPolicyVersion(project) < 2) {
+      return {
+        allowed: false,
+        tier: effectiveTier,
+        action: 'complete',
+        reason: 'policy-mismatch',
+        message: `${effectiveTier} requires governance policy version 2 and a verified-principal approval`,
+      };
+    }
+    const verified = authorizes(project, {
+      action: 'complete',
+      change,
+      task,
+      implementerId,
+      bypassProfileWaiver: true,
+      now,
+    });
+    if (!verified.authorized) {
+      return {
+        allowed: false,
+        tier: effectiveTier,
+        action: 'complete',
+        reason: verified.reason,
+        message: `${effectiveTier} requires a verified-principal complete approval under policy version 2 (${verified.reason || 'no-approval'})`,
+      };
+    }
+  }
+
+  if (effectiveTier === 'T0' && !review.humanCodeReview && !review.verifiedApproval && !review.requirePolicyV2) {
+    return { allowed: true, tier: effectiveTier };
+  }
+
+  if (!review.verifiedApproval && !review.requirePolicyV2) {
+    const allowed = humanGateAllows(project, {
+      action: 'complete',
+      verificationProfile: item?.factory?.verificationProfile,
+      change,
+      task,
+      implementerId,
+      now,
+    });
+    if (!allowed) {
+      return {
+        allowed: false,
+        tier: effectiveTier,
+        action: 'complete',
+        message: 'complete requires a valid scoped approval when humanGate is true (or the profile is missing / non-boolean)',
+      };
+    }
+  }
+
+  return { allowed: true, tier: effectiveTier };
+}
+
 const REASON_RANK = ['revoked', 'expired', 'policy-mismatch', 'principal-required', 'same-approver', 'revision-mismatch'];
 
 function revokedIds(project) {
@@ -287,7 +390,7 @@ function revokedIds(project) {
 export function authorizes(project, scope) {
   const row = actionRow(scope?.action);
   if (!row) return { authorized: false, reason: 'no-approval' };
-  if (row.waivableByProfile && !isHumanGateRequired(project, scope.verificationProfile)) {
+  if (row.waivableByProfile && !scope?.bypassProfileWaiver && !isHumanGateRequired(project, scope.verificationProfile)) {
     return { authorized: true, waived: true };
   }
   if (typeof scope.change !== 'string' || scope.change.length === 0) {

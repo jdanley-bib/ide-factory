@@ -2,16 +2,28 @@
 
 ## ADDED Requirements
 
+### Requirement: Dedicated code-review approval action
+`APPROVAL_ACTIONS` SHALL include a `code-review` action with kind `gate`, binding `task and revision`, and `waivableByProfile: false`. A profile `humanGate` of false SHALL NOT waive a `code-review` requirement.
+
+#### Scenario: Code-review action is accepted by approve
+- **WHEN** `idefactory approve` runs with `--action code-review` and valid task/revision scope fields
+- **THEN** the approval record is written with action `code-review`
+
 ### Requirement: Tier-based human code review on completion
-When `.factory/tiers.json` is present and the work item's effective tier requires `humanCodeReview`, `idefactory complete` SHALL fail closed unless a valid human code review approval or human review record distinct from the implementer is bound to the attempt's current clean source revision. An agent-only review SHALL NOT satisfy a tier's `humanCodeReview` requirement.
+When `.factory/tiers.json` is present and the work item's effective tier requires `humanCodeReview`, `idefactory complete` SHALL fail closed unless a valid scoped `code-review` approval distinct from the implementer is bound to the attempt's current clean source revision. An agent-only review or a `complete` approval alone SHALL NOT satisfy a tier's `humanCodeReview` requirement.
 
 #### Scenario: T2 item without human code review is refused
-- **WHEN** a `T2` work item has passing checks and an agent review on its attempt, and no human code review is recorded
+- **WHEN** a `T2` work item has passing checks and an agent review on its attempt, and no `code-review` approval is recorded
 - **THEN** `idefactory complete` exits with a blocked error naming the missing human code review
 - **AND** the work item is not marked done
 
-#### Scenario: T2 item with human code review completes
-- **WHEN** a `T2` work item has passing checks and a valid human code review distinct from the implementer bound to the current clean HEAD
+#### Scenario: T2 item with only a complete approval is refused
+- **WHEN** a `T2` work item has a valid `complete` approval but no `code-review` approval
+- **THEN** `idefactory complete` exits with a blocked error naming the missing human code review
+- **AND** the work item is not marked done
+
+#### Scenario: T2 item with code-review approval completes
+- **WHEN** a `T2` work item has passing checks and a valid `code-review` approval distinct from the implementer bound to the current clean HEAD
 - **THEN** `idefactory complete` allows completion to proceed
 
 ### Requirement: T3 verified-principal approval under policy version 2
@@ -23,7 +35,7 @@ When `.factory/tiers.json` is present and the work item's effective tier require
 - **AND** the work item is not marked done
 
 #### Scenario: T3 item with verified principal under policy version 2 completes
-- **WHEN** governance policy version is 2 and a `T3` work item has passing checks, human code review, and a valid schema version 2 `complete` approval from a verified principal distinct from the implementer
+- **WHEN** governance policy version is 2 and a `T3` work item has passing checks, a valid `code-review` approval, and a valid schema version 2 `complete` approval from a verified principal distinct from the implementer
 - **THEN** `idefactory complete` allows completion to proceed
 
 ### Requirement: T0 completion requires no human gate
