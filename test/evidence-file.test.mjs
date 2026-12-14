@@ -503,6 +503,8 @@ test('supported transition evidence keys and their types are pinned', () => {
     findings: 'finding[]',
     changedFiles: 'string[]',
     baseRev: 'string',
+    sessionId: 'string',
+    modelProfile: 'string',
   });
 });
 

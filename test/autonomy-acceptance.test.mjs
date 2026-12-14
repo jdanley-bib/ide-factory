@@ -66,7 +66,7 @@ async function setup(dir, { change = 'demo', tasks = ['1.1', '1.2', '1.3'] } = {
   fs.copyFileSync(path.join(repoRoot, 'test/fixtures/acceptance-check.mjs'), path.join(dir, 'check-unit.mjs'));
   fs.writeFileSync(path.join(dir, 'verify-principal.mjs'), [
     'const subject = process.env.FACTORY_PRINCIPAL_SUBJECT;',
-    `if (![${JSON.stringify(HUMAN)}, ${JSON.stringify(REVIEWER)}].includes(subject)) process.exit(2);`,
+    `if (![${JSON.stringify(HUMAN)}, ${JSON.stringify(REVIEWER)}, ${JSON.stringify(ENGINEER)}].includes(subject)) process.exit(2);`,
     'process.stdout.write(JSON.stringify({ provider: process.env.FACTORY_PRINCIPAL_PROVIDER, subject, issuer: "local-test" }));',
     '',
   ].join('\n'));

@@ -23,6 +23,7 @@ import { assertMethodAccepted, hasMethodRecord } from './red-method.mjs';
 import { resolveGitBinding, validateCheckRecord } from './verification-evidence.mjs';
 import { appendControlEvent } from './event-log.mjs';
 import { createLockout, hasActiveLockout } from './govern.mjs';
+import { confirmPrincipal, configuredPrincipalProvider, readPolicyVersion } from './principal.mjs';
 import {
   MISSING_RECORD_PREFIX,
   assertNoRequirementProblems,
@@ -240,6 +241,8 @@ export const SUPPLIED_EVIDENCE_TYPES = {
   findings: 'finding[]',
   changedFiles: 'string[]',
   baseRev: 'string',
+  sessionId: 'string',
+  modelProfile: 'string',
 };
 
 function assertFindings(value, nextState) {
@@ -393,6 +396,9 @@ function afterRejection(project, attempt, rejectingId, env) {
       reviewer: rejectingId || 'reviewer',
       reason,
       cause,
+      attemptId: attempt.id,
+      implementerId: attempt.implementerId || null,
+      implementerPrincipal: attempt.implementerPrincipal || null,
     });
     return { lockout: { id: lockout.id, cause } };
   }
@@ -435,17 +441,70 @@ export function transitionAttempt(project, attemptId, nextState, {
     }
   }
 
-  if (nextState === 'implementing' && actorId) attempt.implementerId = actorId;
+  if (nextState === 'implementing') {
+    const implId = evidence.implementerId || actorId || attempt.implementerId;
+    if (implId) attempt.implementerId = implId;
+    const implSession = resolveSessionId(evidence, env);
+    if (implSession) attempt.implementerSession = implSession;
+    const implModelProfile = resolveModelProfile(evidence, env);
+    if (implModelProfile) attempt.implementerModelProfile = implModelProfile;
+    if (readPolicyVersion(project) >= 2 && attempt.implementerId) {
+      try {
+        attempt.implementerPrincipal = verifyAttemptPrincipal(project, attempt.implementerId);
+      } catch {
+        // Principal confirmation is strictly enforced on acceptance and lockout resolution.
+      }
+    }
+  }
   const mainReviewerVerdict = attempt.state === 'awaiting-review'
     && (nextState === 'accepted' || nextState === 'rejected');
   if (mainReviewerVerdict) {
-    attempt.reviewerId = evidence.reviewerId || actorId || attempt.reviewerId;
+    const reviewerId = evidence.reviewerId || actorId || attempt.reviewerId;
+    let reviewerPrincipal = null;
+    let independenceLevel = null;
+    const reviewerSession = resolveSessionId(evidence, env);
+    const reviewerModelProfile = resolveModelProfile(evidence, env);
+    if (nextState === 'accepted') {
+      let implementerPrincipal = attempt.implementerPrincipal || null;
+      if (readPolicyVersion(project) >= 2) {
+        if (!implementerPrincipal && attempt.implementerId) {
+          implementerPrincipal = verifyAttemptPrincipal(project, attempt.implementerId);
+        }
+        if (!implementerPrincipal) {
+          throw new ClassifiedError(
+            'verified-principal-required',
+            'policy version 2 requires a verified implementer principal on acceptance',
+          );
+        }
+        reviewerPrincipal = verifyAttemptPrincipal(project, reviewerId);
+        if (samePrincipal(implementerPrincipal, reviewerPrincipal)) {
+          throw new ClassifiedError(
+            'identity-conflict',
+            'reviewer verified principal must differ from implementer verified principal',
+          );
+        }
+        attempt.implementerPrincipal = implementerPrincipal;
+      }
+      independenceLevel = classifyIndependence({
+        implementerPrincipal,
+        reviewerPrincipal,
+        implementerSession: attempt.implementerSession || null,
+        reviewerSession,
+        implementerModelProfile: attempt.implementerModelProfile || null,
+        reviewerModelProfile,
+      });
+    }
+    attempt.reviewerId = reviewerId;
     attempt.evidence.review = {
       verdict: nextState === 'accepted' ? 'ACCEPT' : 'REJECT',
       role: 'reviewer',
       reviewerId: attempt.reviewerId,
       notes: evidence.notes || '',
       ...(Array.isArray(evidence.findings) && evidence.findings.length > 0 ? { findings: evidence.findings } : {}),
+      ...(reviewerPrincipal ? { principal: reviewerPrincipal } : {}),
+      ...(reviewerSession ? { sessionId: reviewerSession } : {}),
+      ...(reviewerModelProfile ? { modelProfile: reviewerModelProfile } : {}),
+      ...(independenceLevel ? { independenceLevel } : {}),
       at: new Date().toISOString(),
     };
   }
@@ -657,4 +716,54 @@ function mergeEvidence(attempt, nextState, evidence) {
   if (evidence.changedFiles) attempt.evidence.changedFiles = evidence.changedFiles;
   if (evidence.baseRev) attempt.evidence.baseRev = evidence.baseRev;
   if (evidence.implementerId) attempt.implementerId = evidence.implementerId;
+}
+
+function nonEmptyString(value) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function resolveSessionId(evidence, env) {
+  return nonEmptyString(evidence?.sessionId) || nonEmptyString(env?.IDEFACTORY_SESSION_ID);
+}
+
+function resolveModelProfile(evidence, env) {
+  return nonEmptyString(evidence?.modelProfile) || nonEmptyString(env?.IDEFACTORY_MODEL_PROFILE);
+}
+
+function samePrincipal(a, b) {
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  return typeof a.provider === 'string' && a.provider.length > 0
+    && typeof a.subject === 'string' && a.subject.length > 0
+    && a.provider === b.provider
+    && a.subject === b.subject;
+}
+
+function verifyAttemptPrincipal(project, subject) {
+  return confirmPrincipal(project, {
+    provider: configuredPrincipalProvider(project),
+    subject,
+  });
+}
+
+function classifyIndependence({
+  implementerPrincipal,
+  reviewerPrincipal,
+  implementerSession,
+  reviewerSession,
+  implementerModelProfile,
+  reviewerModelProfile,
+}) {
+  if (implementerPrincipal && reviewerPrincipal && !samePrincipal(implementerPrincipal, reviewerPrincipal)) {
+    return 'principal-independent';
+  }
+  const distinctSession = Boolean(implementerSession && reviewerSession && implementerSession !== reviewerSession);
+  const distinctProfile = Boolean(
+    implementerModelProfile && reviewerModelProfile && implementerModelProfile !== reviewerModelProfile,
+  );
+  if (distinctSession || distinctProfile) {
+    return 'session-independent';
+  }
+  return 'identity-only';
 }

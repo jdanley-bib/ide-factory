@@ -113,8 +113,28 @@ test('actors derive from the level and agent gates keep an agent actor', () => {
 test('principal enforcement applies only to gates that name it and only under policy version 2', () => {
   assert.equal(enforcementFor(AUTHORITY['waive-red'], 1), 'identity');
   assert.equal(enforcementFor(AUTHORITY['waive-red'], 2), 'principal');
+  assert.equal(enforcementFor(AUTHORITY['review-attempt'], 1), 'identity');
+  assert.equal(enforcementFor(AUTHORITY['review-attempt'], 2), 'principal');
+  assert.equal(enforcementFor(AUTHORITY['resolve-lockout'], 1), 'identity');
+  assert.equal(enforcementFor(AUTHORITY['resolve-lockout'], 2), 'principal');
   assert.equal(enforcementFor(AUTHORITY.resume, 2), 'none');
   assert.equal(gateLabel('waive-red'), 'level independent, enforcement identity (principal under policy version 2)');
+  assert.equal(gateLabel('review-attempt'), 'level independent, enforcement identity (principal under policy version 2)');
+  assert.equal(gateLabel('resolve-lockout'), 'level independent, enforcement identity (principal under policy version 2)');
+});
+
+test('describeGate reports principal enforcement for review-attempt and resolve-lockout under policy version 2', async () => {
+  const dir = tempProject();
+  try {
+    assert.equal((await idefactory(dir, ['init'])).code, 0);
+    assert.equal(describeGate(dir, 'review-attempt').enforcement, 'identity');
+    assert.equal(describeGate(dir, 'resolve-lockout').enforcement, 'identity');
+    patchConfig(dir, (config) => ({ ...config, governance: { ...config.governance, policyVersion: 2 } }));
+    assert.equal(describeGate(dir, 'review-attempt').enforcement, 'principal');
+    assert.equal(describeGate(dir, 'resolve-lockout').enforcement, 'principal');
+  } finally {
+    cleanup(dir);
+  }
 });
 
 test('a config entry can raise a lower gate to human and reports the source', async () => {
