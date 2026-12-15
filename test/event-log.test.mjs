@@ -138,7 +138,7 @@ test('a failed event append after completion leaves the work item done and warns
     for (const [state, evidence] of [
       ['verifying', {}],
       ['awaiting-review', {}],
-      ['accepted', { reviewerId: 'reviewer-1', verdict: 'ACCEPT' }],
+      ['accepted', { reviewerId: 'reviewer-1', verdict: 'ACCEPT', outcome: 'met', proportionality: 'fine' }],
     ]) {
       const moved = await idefactory(dir, [
         'attempt', 'transition', attempt.id, state, '--evidence', JSON.stringify(evidence),

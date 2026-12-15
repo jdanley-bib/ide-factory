@@ -128,11 +128,19 @@ test('implementer and reviewer intent commands complete the full lifecycle witho
     assert.equal(JSON.parse(handed.out).state, 'awaiting-review');
 
     // accept: awaiting-review -> accepted
-    const accepted = await idefactory(dir, ['attempt', 'accept', attempt.id, '--by', 'reviewer-1', '--note', 'Scenarios verified']);
+    const accepted = await idefactory(dir, [
+      'attempt', 'accept', attempt.id,
+      '--by', 'reviewer-1',
+      '--outcome', 'met',
+      '--proportionality', 'fine',
+      '--note', 'Scenarios verified',
+    ]);
     assert.equal(accepted.code, 0, accepted.err);
     const acceptedAttempt = JSON.parse(accepted.out);
     assert.equal(acceptedAttempt.state, 'accepted');
     assert.equal(acceptedAttempt.reviewerId, 'reviewer-1');
+    assert.equal(acceptedAttempt.evidence.review.outcome, 'met');
+    assert.equal(acceptedAttempt.evidence.review.proportionality, 'fine');
     assert.equal(acceptedAttempt.evidence.review.notes, 'Scenarios verified');
   } finally {
     cleanup(dir);

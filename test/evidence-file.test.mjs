@@ -116,7 +116,7 @@ test('a missing path names the path', () => {
 });
 
 test('JSON text passed as the file value fails as a missing file and points to --evidence', () => {
-  const inline = '{"verdict":"ACCEPT"}';
+  const inline = '{"verdict":"ACCEPT","outcome":"met","proportionality":"fine","outcome":"met","proportionality":"fine"}';
   assert.throws(
     () => readTransitionEvidence({ 'evidence-file': inline }),
     (error) => error.message.includes(`evidence file not found: ${inline}`)
@@ -477,6 +477,8 @@ test('evidence files in the temp directory carry a full attempt through verify, 
     fs.writeFileSync(reviewFile, utf16leBytes({
       reviewerId: 'reviewer-1',
       verdict: 'ACCEPT',
+      outcome: 'met',
+      proportionality: 'fine',
       notes: 'He said "ship it" — café',
     }));
     const accepted = await transition('accepted', reviewFile);
@@ -499,6 +501,8 @@ test('supported transition evidence keys and their types are pinned', () => {
     implementerId: 'string',
     securityReviewerId: 'string',
     verdict: 'string',
+    outcome: 'string',
+    proportionality: 'string',
     notes: 'string',
     findings: 'finding[]',
     changedFiles: 'string[]',
@@ -515,6 +519,8 @@ test('each supported key refuses a value of the wrong type', () => {
     implementerId: ['engineer-1'],
     securityReviewerId: null,
     verdict: true,
+    outcome: 42,
+    proportionality: false,
     notes: { text: 'x' },
     findings: 'F1',
     changedFiles: 'src/a.mjs',

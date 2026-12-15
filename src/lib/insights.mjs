@@ -286,6 +286,12 @@ export function describeAttempt(attempt) {
   const independenceLevel = accepted
     ? (INDEPENDENCE_LEVELS.includes(rawIndependence) ? rawIndependence : 'unknown')
     : null;
+  const rawOutcome = (isRecord(evidence.review) ? evidence.review.outcome : undefined)
+    ?? (isRecord(evidence.securityReview) ? evidence.securityReview.outcome : undefined);
+  const outcome = OUTCOME_VALUES.includes(rawOutcome) ? rawOutcome : null;
+  const rawProportionality = (isRecord(evidence.review) ? evidence.review.proportionality : undefined)
+    ?? (isRecord(evidence.securityReview) ? evidence.securityReview.proportionality : undefined);
+  const proportionality = PROPORTIONALITY_VALUES.includes(rawProportionality) ? rawProportionality : null;
   return {
     id: attempt.id,
     change: typeof attempt.change === 'string' ? attempt.change : null,
@@ -305,10 +311,14 @@ export function describeAttempt(attempt) {
     rejected: state === 'rejected' || reviewVerdict === 'REJECT' || securityVerdict === 'REJECT',
     accepted,
     independenceLevel,
+    outcome,
+    proportionality,
   };
 }
 
 const INDEPENDENCE_LEVELS = ['principal-independent', 'session-independent', 'identity-only'];
+const OUTCOME_VALUES = ['met', 'partly', 'not met'];
+const PROPORTIONALITY_VALUES = ['fine', 'excessive', 'insufficient'];
 
 function independenceMetrics(described) {
   const counts = {
@@ -409,10 +419,25 @@ function qualityMetrics(described, limitMs) {
     const measured = measureSpan({ points: attempt.points, runs: attempt.runs, limitMs, from, to: Math.min(...passes) });
     if (!measured.skew) toPass.push(measured);
   }
+  const proportionalityCounts = { fine: 0, excessive: 0, insufficient: 0 };
+  const outcomeCounts = { met: 0, partly: 0, 'not met': 0 };
+  let proportionalityTotal = 0;
+  for (const attempt of described) {
+    if (attempt.proportionality) {
+      proportionalityCounts[attempt.proportionality] += 1;
+      proportionalityTotal += 1;
+    }
+    if (attempt.outcome) {
+      outcomeCounts[attempt.outcome] += 1;
+    }
+  }
   return {
     attemptsPerTask: { tasks: counts.length, ...summarize(counts) },
     tasksNeedingMoreThanOneAttempt: share(counts.filter((count) => count > 1).length, counts.length),
     reviewRejection: share(reviewed.filter((attempt) => attempt.rejected).length, reviewed.length),
+    excessiveProportionality: share(proportionalityCounts.excessive, proportionalityTotal),
+    proportionalityCounts,
+    outcomeCounts,
     firstPassVerification: share(withVerification.filter((attempt) => attempt.verification[0].passed).length, withVerification.length),
     redToFirstPass: timeStat(toPass),
   };
@@ -780,6 +805,8 @@ function renderGroup(group, range) {
   lines.push(`  attempts per task: tasks=${quality.attemptsPerTask.tasks}, ${asNumber(quality.attemptsPerTask)}`);
   lines.push(`  tasks needing more than one attempt: ${describeShare(quality.tasksNeedingMoreThanOneAttempt)}`);
   lines.push(`  reviewed attempts rejected: ${describeShare(quality.reviewRejection)}`);
+  lines.push(`  excessive proportionality verdicts: ${describeShare(quality.excessiveProportionality)} (${describeTally(quality.proportionalityCounts)})`);
+  lines.push(`  outcome verdicts: ${describeTally(quality.outcomeCounts)}`);
   lines.push(`  attempts whose first verification passed: ${describeShare(quality.firstPassVerification)}`);
   lines.push(`  failing test to first passing verification: elapsed ${asDuration(quality.redToFirstPass.elapsed)}; active ${asDuration(quality.redToFirstPass.active)}`);
   lines.push('Independence');

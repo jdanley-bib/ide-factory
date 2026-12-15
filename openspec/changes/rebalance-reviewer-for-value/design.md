@@ -44,8 +44,8 @@ Currently, `src/lib/attempt.mjs` validates a closed set of evidence keys (`revie
 - **Existing tests and scripts calling `attempt accept` or `attempt transition ... accepted` without `outcome`/`proportionality`**: Those fixtures/tests will need to supply `--outcome` and `--proportionality` (or `outcome`/`proportionality` in evidence JSON). Updating them is part of the implementation tasks.
 - **No `value-brief.md` on legacy or lightweight changes**: When a change has no `value-brief.md`, the reviewer evaluates `outcome` against the OpenSpec proposal's Why and the work packet's Scenarios/Slice outcome; charters and `factory-review` skill should state this fallback explicitly.
 
-## Open Questions
+## Decisions Resolved
 
-1. **Should `outcome: "partly"` require a non-empty `notes` explanation on acceptance, or is `partly` allowed with or without notes?** (Current draft allows `partly` without requiring `notes`, while charters encourage noting what remains partial.)
-2. **Should `security-checking` → `awaiting-review` (`attempt accept` by the security reviewer) also require `outcome` and `proportionality`, or keep them optional for the security stage and required only for product review (`awaiting-review` → `accepted`)?** (Current draft keeps them optional for `security-checking` and required for `awaiting-review` → `accepted`.)
-3. **Should `proportionality: "insufficient"` remain advisory (recorded for `insights`, with the reviewer deciding whether to reject), or should it also block acceptance?** (Current draft keeps it advisory, matching issue #91's acceptance criteria which only block on `outcome: "not met"`.)
+1. `outcome: "partly"` requires a non-empty `notes` explanation on acceptance (`awaiting-review` → `accepted`).
+2. `outcome` and `proportionality` remain optional for `security-checking` → `awaiting-review` and required only for product review (`awaiting-review` → `accepted`).
+3. `proportionality: "insufficient"` remains advisory (recorded for `insights`; only `outcome: "not met"` or `outcome: "partly"` without `notes` blocks acceptance).

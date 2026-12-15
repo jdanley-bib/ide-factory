@@ -323,7 +323,7 @@ test('complete still fails when one identity implemented and reviewed a correcti
     const second = currentAttemptId(dir);
     assert.notEqual(second, first);
     await reachReview(dir, second);
-    ok(await transition(dir, second, 'accepted', { reviewerId: IMPLEMENTER, verdict: 'ACCEPT' }));
+    ok(await transition(dir, second, 'accepted', { reviewerId: IMPLEMENTER, verdict: 'ACCEPT', outcome: 'met', proportionality: 'fine' }));
     const done = await idefactory(dir, ['complete', 'demo', '1.1', '--attempt', second]);
     assert.notEqual(done.code, 0);
     assert.match(done.err, /reviewer|differ|distinct/i);

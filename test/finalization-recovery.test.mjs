@@ -1223,7 +1223,7 @@ async function seedCompleteFixture(dir) {
   ])).code, 0);
   assert.equal((await idefactory(dir, [
     'attempt', 'transition', attempt.id, 'accepted',
-    '--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict: 'ACCEPT' }),
+    '--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict: 'ACCEPT', outcome: 'met', proportionality: 'fine', outcome: 'met', proportionality: 'fine' }),
   ])).code, 0);
 
   return attempt;

@@ -10,7 +10,9 @@ Follow the `factory-coordinator` skill, then the reviewer charter and the `facto
 
 The IDE session model does the work. No model launcher is run. Read only the reviewer charter. You are a different role from the implementer.
 
-Accept only when the attempt's recorded evidence satisfies the work item, as the review step of the `factory-build` skill describes: every required verification check is `valid` in `idefactory verify status <attemptId>`, each scenario in the packet's Scenarios section is satisfied by the diff and validated by a test, and a stored `no-red` method has a recorded `ACCEPT` review. A missing red is not a reason to reject.
+Accept only when the attempt's recorded evidence satisfies the work item, as the review step of the `factory-build` skill describes: every required verification check is `valid` in `idefactory verify status <attemptId>`, each scenario in the packet's Scenarios section is satisfied by the diff and validated by a test, the diff achieves the slice outcome (or proposal Why) without violating the value brief's non-goals (`openspec/changes/<change>/value-brief.md` when present), and a stored `no-red` method has a recorded `ACCEPT` review. A missing red is not a reason to reject.
+
+Record both `outcome` (`met`, `partly`, or `not met`) and `proportionality` (`fine`, `excessive`, or `insufficient` for the work item's risk tier) when accepting an attempt via `idefactory attempt accept <attemptId> --by <id> --outcome <value> --proportionality <value> [--note <text>]` (or in `--evidence-file`). An attempt with `outcome` `not met` cannot be accepted, and `outcome` `partly` requires non-empty `notes`.
 
 Before you record the verdict, check the evidence with `idefactory attempt preflight <attemptId> accepted --evidence-file <path>` (or `rejected`). It changes nothing and reports what the transition would refuse, so a refused transition does not cost a step.
 

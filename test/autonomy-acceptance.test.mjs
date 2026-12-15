@@ -156,7 +156,7 @@ async function act(dir, request, { passes = true } = {}) {
       must(await transition('awaiting-review'));
       return true;
     case 'awaiting-review':
-      must(await transition('accepted', { reviewerId: REVIEWER, verdict: 'ACCEPT', notes: 'checked' }));
+      must(await transition('accepted', { reviewerId: REVIEWER, verdict: 'ACCEPT', outcome: 'met', proportionality: 'fine', notes: 'checked' }));
       return true;
     default:
       throw new Error(`the scripted agent has no step for state ${request.state}`);

@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Reviewer acceptance records outcome and proportionality
-Moving an attempt from `awaiting-review` to `accepted` SHALL require both `outcome` (one of `met`, `partly`, `not met`) and `proportionality` (one of `fine`, `excessive`, `insufficient`) in the transition evidence. Both values SHALL be persisted on `attempt.evidence.review`. A rejection or security-stage transition MAY include `outcome` and `proportionality`, and when supplied they SHALL be validated against the same closed sets and stored on the corresponding review record.
+Moving an attempt from `awaiting-review` to `accepted` SHALL require `outcome` (`met`, `partly`, or `not met`) and `proportionality` (`fine`, `excessive`, or `insufficient`), and non-empty `notes` when `outcome` is `partly`. Both SHALL be stored on `attempt.evidence.review`. Rejections and security-stage transitions MAY supply them; when supplied, they SHALL be validated and stored on the corresponding review record.
 
 #### Scenario: Reviewer accepts with outcome and proportionality
 - **WHEN** an attempt in `awaiting-review` transitions to `accepted` with a distinct `reviewerId`, `outcome` of `met`, and `proportionality` of `fine`

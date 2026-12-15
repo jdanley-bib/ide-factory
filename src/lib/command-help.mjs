@@ -755,37 +755,41 @@ export const COMMANDS = [
   leaf(
     ['attempt', 'accept'],
     'Record an ACCEPT verdict from a reviewer or security reviewer without JSON.',
-    'idefactory attempt accept <attemptId> --by <reviewerId> [--note <text>] [--json] [--path dir]',
+    'idefactory attempt accept <attemptId> --by <reviewerId> [--outcome <met|partly|not met>] [--proportionality <fine|excessive|insufficient>] [--note <text>] [--json] [--path dir]',
     {
       arguments: [ATTEMPT_ARG],
       flags: [
         { name: 'by', value: '<reviewerId>', required: true, description: `Reviewer identity, distinct from implementerId (${IDENTITY_FORMAT_TEXT}).` },
-        { name: 'note', value: '<text>', required: false, description: 'Optional review note.' },
+        { name: 'outcome', value: '<met|partly|not met>', required: false, description: 'Outcome verdict against the slice outcome (required in awaiting-review; "not met" blocks acceptance; "partly" requires --note).' },
+        { name: 'proportionality', value: '<fine|excessive|insufficient>', required: false, description: 'Verification proportionality for the work item risk tier (required in awaiting-review).' },
+        { name: 'note', value: '<text>', required: false, description: 'Review note (required when --outcome is "partly").' },
         JSON_FLAG('A failure prints {ok: false, message, blocked} with a blocked-state report and exits non-zero. Success prints the updated attempt.'),
         PATH_FLAG,
       ],
       examples: [
-        'idefactory attempt accept <attemptId> --by reviewer-1 --note "Scenarios verified"',
+        'idefactory attempt accept <attemptId> --by reviewer-1 --outcome met --proportionality fine --note "Slice outcome verified"',
       ],
       notes: [
-        'Performs exactly one transition: security-checking -> awaiting-review (setting securityReviewerId) or awaiting-review -> accepted (setting reviewerId).',
+        'Performs exactly one transition: security-checking -> awaiting-review (setting securityReviewerId) or awaiting-review -> accepted (setting reviewerId, outcome, and proportionality).',
       ],
     },
   ),
   leaf(
     ['attempt', 'reject'],
     'Record a REJECT verdict from a reviewer or security reviewer without JSON.',
-    'idefactory attempt reject <attemptId> --by <reviewerId> --note <text> [--json] [--path dir]',
+    'idefactory attempt reject <attemptId> --by <reviewerId> --note <text> [--outcome <met|partly|not met>] [--proportionality <fine|excessive|insufficient>] [--json] [--path dir]',
     {
       arguments: [ATTEMPT_ARG],
       flags: [
         { name: 'by', value: '<reviewerId>', required: true, description: `Reviewer identity, distinct from implementerId (${IDENTITY_FORMAT_TEXT}).` },
         { name: 'note', value: '<text>', required: true, description: 'Required rejection note explaining what failed.' },
+        { name: 'outcome', value: '<met|partly|not met>', required: false, description: 'Optional outcome verdict against the slice outcome.' },
+        { name: 'proportionality', value: '<fine|excessive|insufficient>', required: false, description: 'Optional verification proportionality for the work item risk tier.' },
         JSON_FLAG('A failure prints {ok: false, message, blocked} with a blocked-state report and exits non-zero. Success prints the updated attempt and any nextAttempt or lockout outcome.'),
         PATH_FLAG,
       ],
       examples: [
-        'idefactory attempt reject <attemptId> --by reviewer-1 --note "Missing edge case test"',
+        'idefactory attempt reject <attemptId> --by reviewer-1 --outcome "not met" --proportionality excessive --note "Missing edge case test"',
       ],
       notes: [
         'Performs exactly one transition: security-checking or awaiting-review -> rejected, applying the same corrective-attempt and lockout rules as attempt transition.',

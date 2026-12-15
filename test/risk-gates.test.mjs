@@ -444,7 +444,7 @@ async function acceptViaTransitions(dir, attemptId) {
   await advanceToAwaitingReview(dir, attemptId);
   assert.equal((await idefactory(dir, [
     'attempt', 'transition', attemptId, 'accepted',
-    '--evidence', JSON.stringify({ reviewerId: APPROVER, verdict: 'ACCEPT' }),
+    '--evidence', JSON.stringify({ reviewerId: APPROVER, verdict: 'ACCEPT', outcome: 'met', proportionality: 'fine', outcome: 'met', proportionality: 'fine' }),
   ])).code, 0);
 }
 
@@ -1059,7 +1059,7 @@ test('complete refuses security-required work lacking CLI security evidence', as
     ])).code, 0);
     assert.equal((await idefactory(dir, [
       'attempt', 'transition', attemptId, 'accepted',
-      '--evidence', JSON.stringify({ reviewerId: APPROVER, verdict: 'ACCEPT' }),
+      '--evidence', JSON.stringify({ reviewerId: APPROVER, verdict: 'ACCEPT', outcome: 'met', proportionality: 'fine', outcome: 'met', proportionality: 'fine' }),
     ])).code, 0);
 
     const attemptPath = path.join(dir, '.factory', 'attempts', `${attemptId}.json`);

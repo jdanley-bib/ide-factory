@@ -12,7 +12,7 @@ Now that the Product Owner role and value brief (`add-product-owner-role`, #81) 
 - Add two structured verdict fields to reviewer transition evidence:
   - `outcome`: `"met"` | `"partly"` | `"not met"`
   - `proportionality`: `"fine"` | `"excessive"` | `"insufficient"`
-- Require both `outcome` and `proportionality` when accepting an attempt (`awaiting-review` → `accepted`), and refuse acceptance whenever `outcome` is `"not met"`.
+- Require both `outcome` and `proportionality` when accepting an attempt (`awaiting-review` → `accepted`), refuse acceptance whenever `outcome` is `"not met"`, and require a non-empty `notes` explanation when accepting with `outcome` `"partly"`.
 - Extend `idefactory attempt accept` and `idefactory attempt reject` with `--outcome` and `--proportionality` flags, and extend `idefactory attempt transition` evidence validation and persistence to store both fields on `evidence.review` (and optionally on `evidence.securityReview` when supplied).
 - Extend `idefactory insights` (text and `--json`) to report the share of `excessive` proportionality verdicts (and outcome/proportionality distributions) across reviewed attempts that carry those fields, while remaining backward-compatible with older attempts that lack them.
 

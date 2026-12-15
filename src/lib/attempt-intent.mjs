@@ -7,8 +7,8 @@ import { getWorkItem } from './work.mjs';
 export const BEGIN_USAGE = 'Usage: idefactory attempt begin <attemptId> --by <implementerId> [--json] [--path dir]';
 export const READY_USAGE = 'Usage: idefactory attempt ready <attemptId> [--json] [--path dir]';
 export const HANDOFF_USAGE = 'Usage: idefactory attempt handoff <attemptId> [--json] [--path dir]';
-export const ACCEPT_USAGE = 'Usage: idefactory attempt accept <attemptId> --by <reviewerId> [--note <text>] [--json] [--path dir]';
-export const REJECT_USAGE = 'Usage: idefactory attempt reject <attemptId> --by <reviewerId> --note <text> [--json] [--path dir]';
+export const ACCEPT_USAGE = 'Usage: idefactory attempt accept <attemptId> --by <reviewerId> [--outcome <met|partly|not met>] [--proportionality <fine|excessive|insufficient>] [--note <text>] [--json] [--path dir]';
+export const REJECT_USAGE = 'Usage: idefactory attempt reject <attemptId> --by <reviewerId> --note <text> [--outcome <met|partly|not met>] [--proportionality <fine|excessive|insufficient>] [--json] [--path dir]';
 
 function loadAttemptOrThrow(project, attemptId) {
   const attempt = getAttempt(project, attemptId);
@@ -104,13 +104,15 @@ export function handoffAttempt(project, attemptId, { env = process.env } = {}) {
  * Record a reviewer or security-reviewer ACCEPT verdict without JSON.
  * From `security-checking` → `awaiting-review`; from `awaiting-review` → `accepted`.
  */
-export function acceptAttempt(project, attemptId, { by, note = '', env = process.env } = {}) {
+export function acceptAttempt(project, attemptId, { by, note = '', outcome = '', proportionality = '', env = process.env } = {}) {
   if (!attemptId || !by) throw new ClassifiedError('invalid-usage', ACCEPT_USAGE);
   const attempt = loadAttemptOrThrow(project, attemptId);
   if (attempt.state === 'security-checking') {
     const evidence = {
       securityReviewerId: by,
       verdict: 'ACCEPT',
+      ...(outcome ? { outcome } : {}),
+      ...(proportionality ? { proportionality } : {}),
       ...(note ? { notes: note } : {}),
     };
     return transitionAttempt(project, attemptId, 'awaiting-review', {
@@ -124,6 +126,8 @@ export function acceptAttempt(project, attemptId, { by, note = '', env = process
     const evidence = {
       reviewerId: by,
       verdict: 'ACCEPT',
+      ...(outcome ? { outcome } : {}),
+      ...(proportionality ? { proportionality } : {}),
       ...(note ? { notes: note } : {}),
     };
     return transitionAttempt(project, attemptId, 'accepted', {
@@ -143,12 +147,18 @@ export function acceptAttempt(project, attemptId, { by, note = '', env = process
  * Record a reviewer or security-reviewer REJECT verdict without JSON.
  * Structured multi-finding rejections remain on `attempt transition --evidence-file`.
  */
-export function rejectAttempt(project, attemptId, { by, note, env = process.env } = {}) {
+export function rejectAttempt(project, attemptId, { by, note, outcome = '', proportionality = '', env = process.env } = {}) {
   if (!attemptId || !by || !note) throw new ClassifiedError('invalid-usage', REJECT_USAGE);
   const attempt = loadAttemptOrThrow(project, attemptId);
   if (attempt.state === 'security-checking') {
     return transitionAttempt(project, attemptId, 'rejected', {
-      evidence: { securityReviewerId: by, verdict: 'REJECT', notes: note },
+      evidence: {
+        securityReviewerId: by,
+        verdict: 'REJECT',
+        ...(outcome ? { outcome } : {}),
+        ...(proportionality ? { proportionality } : {}),
+        notes: note,
+      },
       actorId: by,
       env,
       supplied: true,
@@ -156,7 +166,13 @@ export function rejectAttempt(project, attemptId, { by, note, env = process.env 
   }
   if (attempt.state === 'awaiting-review') {
     return transitionAttempt(project, attemptId, 'rejected', {
-      evidence: { reviewerId: by, verdict: 'REJECT', notes: note },
+      evidence: {
+        reviewerId: by,
+        verdict: 'REJECT',
+        ...(outcome ? { outcome } : {}),
+        ...(proportionality ? { proportionality } : {}),
+        notes: note,
+      },
       actorId: by,
       env,
       supplied: true,
