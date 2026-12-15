@@ -23,7 +23,7 @@
 
 ## 4. Integration verification
 
-- [ ] 4.1 Commit the change on `factory/icm-restructure-cleanup`, open the pull request with `idefactory pr open icm-restructure-cleanup`, and verify the GitHub CI `baseline` job (including `npm test`) passes on the pull request; local full-suite runs are not the gate because they are slow and environment-sensitive on this Windows machine. Also verify `openspec validate icm-restructure-cleanup` exits 0 locally.
+- [x] 4.1 Commit the change on `factory/icm-restructure-cleanup`, open the pull request with `idefactory pr open icm-restructure-cleanup`, and verify the GitHub CI `baseline` job (including `npm test`) passes on the pull request; local full-suite runs are not the gate because they are slow and environment-sensitive on this Windows machine. Also verify `openspec validate icm-restructure-cleanup` exits 0 locally.
 
 ## Workflow follow-up
 

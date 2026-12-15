@@ -1,0 +1,12 @@
+{
+  "change": "icm-restructure-cleanup",
+  "provider": "github",
+  "branch": "factory/icm-restructure-cleanup",
+  "pullRequest": {
+    "number": 141,
+    "url": "https://github.com/jdanley-bib/ide-factory/pull/141"
+  },
+  "bodyDigest": "sha256:f394eab32a5146a3037fb7d3c9345841d98e1b5b8faf4d836b7b8624b636c345",
+  "postedVerdicts": [],
+  "capturedComments": []
+}
