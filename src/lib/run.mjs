@@ -24,6 +24,7 @@ import { recordRecoveryRung } from './run-session.mjs';
 import { REPOINT_USAGE, applyRepoint, repointPreview } from './attempt-repoint.mjs';
 import { completeWorkItem } from './complete.mjs';
 import { approve, createLockout, doctor, hasActiveLockout, orphanAttemptLines, reject, resolveLockout, revokeApproval, status } from './govern.mjs';
+import { approvePlan } from './plan-review.mjs';
 import { BLOCKED_TABLE, blockedReportForError, buildBlockedReport, codeForError, nextLine, recordStop, resolveSetupStop } from './blocked-states.mjs';
 import { getWorkItem, isParked, unparkWorkItem } from './work.mjs';
 import { buildAutonomyReport, renderAutonomyText } from './autonomy.mjs';
@@ -669,6 +670,25 @@ async function dispatchCommand(cmd, ctx) {
         principalSubject: parsed.flags['principal-subject'],
       });
       out(`Recorded approval ${file}`);
+      return 0;
+    }
+    case 'plan': {
+      const sub = parsed.rest[0];
+      if (sub !== 'approve') {
+        throw new ClassifiedError('invalid-usage', 'Usage: idefactory plan approve <change> --approver <id> --note "<why>" [--principal-provider <id> --principal-subject <id>] [--json]');
+      }
+      const change = parsed.rest[1];
+      const { file, record } = approvePlan(project, change, {
+        approver: parsed.flags.approver,
+        note: parsed.flags.note,
+        principalProvider: parsed.flags['principal-provider'],
+        principalSubject: parsed.flags['principal-subject'],
+      });
+      if (parsed.flags.json) {
+        out(JSON.stringify({ file, record }, null, 2));
+      } else {
+        out(`Recorded plan approval for ${record.change} (${record.planDigest}) at ${file}`);
+      }
       return 0;
     }
     case 'revoke': {

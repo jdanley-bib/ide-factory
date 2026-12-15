@@ -89,6 +89,7 @@ const MUTATING = new Set([
   'triage record',
   'triage approve',
   'triage reject',
+  'plan approve',
   'approve',
   'tier',
   'revoke',
@@ -217,6 +218,10 @@ export function cliCommandKey(cmd, rest = [], flags = {}) {
   if (head === 'triage') {
     const sub = String(rest[0] || '').trim();
     return sub ? `triage ${sub}` : 'triage';
+  }
+  if (head === 'plan') {
+    const sub = String(rest[0] || '').trim();
+    return sub ? `plan ${sub}` : 'plan';
   }
   if (head === 'work') {
     const sub = String(rest[0] || '').trim();

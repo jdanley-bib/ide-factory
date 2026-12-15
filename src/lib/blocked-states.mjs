@@ -122,6 +122,20 @@ export const BLOCKED_TABLE = {
       option('triage-status', ['triage', 'status'], 'idefactory triage status {change}', 'a change', false, (ctx) => Boolean(ctx.change)),
     ],
   },
+  'plan-approval-missing': {
+    retry: 'only-after-change',
+    message: 'Plan review gate is enabled and no human plan approval is recorded for this change.',
+    options: [
+      option('plan-approve', ['plan', 'approve'], 'idefactory plan approve {change} --approver <id> --note "<why>"', 'a human approving the value brief and tasks digest', true, (ctx) => Boolean(ctx.change)),
+    ],
+  },
+  'plan-approval-stale': {
+    retry: 'only-after-change',
+    message: 'Plan approval is stale because value-brief.md or tasks.md changed after approval.',
+    options: [
+      option('plan-approve', ['plan', 'approve'], 'idefactory plan approve {change} --approver <id> --note "<why>"', 'a human re-approving the updated value brief and tasks digest', true, (ctx) => Boolean(ctx.change)),
+    ],
+  },
   'scrapped-branch-present': {
     retry: 'only-after-change',
     message: 'A local factory/<change> branch retained from an earlier scrap still exists. Delete or rename it before starting this change again.',

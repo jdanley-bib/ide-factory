@@ -129,7 +129,7 @@ test('a passing preflight records no verdict, no reviewer, and no approval', asy
   const attempt = getAttempt(review.dir, review.attemptId);
   assert.equal(attempt.reviewerId ?? null, null);
   assert.equal(attempt.evidence.review ?? null, null);
-  assert.deepEqual(fs.readdirSync(path.join(review.dir, '.factory/approvals')), ['.gitkeep']);
+  assert.deepEqual(fs.readdirSync(path.join(review.dir, '.factory/approvals')).filter((name) => name !== 'plans'), ['.gitkeep']);
 });
 
 test('the preflight and the transition give the same answer for the same input', async () => {

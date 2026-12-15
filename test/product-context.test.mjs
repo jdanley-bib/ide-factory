@@ -206,6 +206,10 @@ test('next packet and run orchestration request include product context excerpts
       cwd: dir,
       encoding: 'utf8',
     });
+    spawnSync(process.execPath, [path.resolve('src/cli.mjs'), 'plan', 'approve', 'demo-change', '--approver', 'human-po', '--note', 'ok'], {
+      cwd: dir,
+      encoding: 'utf8',
+    });
     const runResult = runFactory(dir, process.env, { change: 'demo-change' });
     assert.match(runResult.text, /Product context:/);
     assert.match(runResult.text, /Build reliable tools\./);

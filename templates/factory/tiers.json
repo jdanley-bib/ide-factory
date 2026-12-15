@@ -4,6 +4,7 @@
     "T0": {
       "label": "trivial",
       "checks": ["lint", "build"],
+      "planReview": false,
       "review": {
         "humanCodeReview": false,
         "verifiedApproval": false,
@@ -14,6 +15,7 @@
     "T1": {
       "label": "standard",
       "checks": ["unit", "acceptance"],
+      "planReview": true,
       "review": {
         "humanCodeReview": false,
         "verifiedApproval": false,
@@ -24,6 +26,7 @@
     "T2": {
       "label": "sensitive",
       "checks": ["unit", "integration", "contract", "sast", "secret-scan", "dependency-audit"],
+      "planReview": true,
       "review": {
         "humanCodeReview": true,
         "verifiedApproval": false,
@@ -33,6 +36,7 @@
     "T3": {
       "label": "release-or-regulatory",
       "checks": ["unit", "build", "integration", "contract", "sast", "secret-scan", "dependency-audit", "change-record"],
+      "planReview": true,
       "review": {
         "humanCodeReview": true,
         "verifiedApproval": true,

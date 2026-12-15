@@ -213,6 +213,7 @@ test('a renumber writes new files before removing old ones and a repeat sync fin
       { id: '1.3', title: 'Wire the parser into the CLI', deps: ['1.2'] },
       { id: '1.4', title: 'Document the parser' },
     ]);
+    ok(await idefactory(dir, ['plan', 'approve', 'demo', '--approver', 'human-po', '--note', 'renumber']));
     assert.throws(() => syncTasks(dir, 'demo', {}, {
       afterWrite(index) {
         if (index === 0) throw new Error('injected crash');
