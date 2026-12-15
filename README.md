@@ -108,6 +108,8 @@ idefactory upgrade --dry-run                 # print the plan, write nothing (al
 idefactory upgrade --json                    # the same report as one JSON document
 idefactory upgrade --replace <path>          # replace this file with the new rendering; the old one is saved under backups/
 idefactory upgrade --force                   # replace every preserved file, with backups; a modified file needs --replace
+idefactory upgrade --plan-migrations         # list missing team-state additions (roles, product files, tiers, config keys); write nothing
+idefactory upgrade --apply-migrations        # the normal upgrade, plus create only those absent additions; never edits an existing file
 idefactory adapters pin <path>...            # keep this file exactly as it is on every later upgrade
 idefactory adapters unpin <path>...
 ```
@@ -115,6 +117,8 @@ idefactory adapters unpin <path>...
 `--replace` is repeatable and takes a path. `--force` takes no value; use `--path <dir>` to name the project.
 
 To migrate an install made by an earlier release, run `idefactory upgrade --dry-run`, then `idefactory upgrade`. Unmodified files update. For each preserved file, read the staged diff and either edit the file to match, run `upgrade --replace <path>`, or pin it. Text you already lost to an old overwrite can only be recovered from git.
+
+A legacy install also misses the team state shipped since it was initialized: agent files for roles added later (for example `product-owner`), `.factory/product/` templates, `.factory/tiers.json`, and config keys such as `reflection.share`. Run `idefactory upgrade --plan-migrations` to list those additions — it writes nothing — then `idefactory upgrade --apply-migrations` to create only the absent ones. Applying records each creation in the ledger, a second run writes nothing, and no existing file is ever edited: a customized charter, an existing `tiers.json`, and recorded config values (including `reflection.share: on` or `off`) stay byte-for-byte unchanged, while an absent `reflection.share` is added only as `undecided` and missing `.factory/profiles.json` entries are added from the shipped template. Migrations deliberately do not rewrite `.factory/team.md` or `.factory/routing.md` — that deliberate roster rewrite remains `idefactory init --force-roster`, with its overwrite warning. A project with no recorded tool selection (legacy layout) keeps that layout through migrations; record a selection with `idefactory tools set <tool>... | none` when you want one.
 
 ### Project extensions
 
@@ -274,7 +278,7 @@ Red is optional; withdraw a non-genuine red with `idefactory red invalidate`. A 
 | `idefactory init` | Install `.factory/` and IDE adapters |
 | `idefactory setup` | Record the test command and lightweight or strict governance |
 | `idefactory tools list` / `add` / `remove` / `set` | Show or change which tools the project installs files for. Retiring deletes only unmodified files. Takes `--dry-run`, `--json` |
-| `idefactory upgrade` | Refresh unmodified generated adapters, keep your edits, and report conflicts (exit 3). Takes `--dry-run`, `--json`, `--replace <path>`, `--force` |
+| `idefactory upgrade` | Refresh unmodified generated adapters, keep your edits, and report conflicts (exit 3). Takes `--dry-run`, `--json`, `--replace <path>`, `--force`, `--plan-migrations`, `--apply-migrations` |
 | `idefactory adapters pin <path>` | Keep a generated file as it is on every upgrade. `unpin` reverses it |
 | `idefactory doctor` | Fail if required team state or adapter files are missing |
 | `idefactory status` | Show halt, the active change, the roster, and work queue counts |

@@ -38,6 +38,7 @@ const READ_ONLY = new Set([
   'setup detect',
   'init dry-run',
   'upgrade dry-run',
+  'upgrade plan-migrations',
   'scrap dry-run',
 ]);
 const MUTATING = new Set([
@@ -240,6 +241,7 @@ export function cliCommandKey(cmd, rest = [], flags = {}) {
   }
   if (head === 'sync-tasks' && flags.plan) return 'sync-tasks plan';
   if (head === 'setup' && flags.detect) return 'setup detect';
+  if (head === 'upgrade' && flags['plan-migrations']) return 'upgrade plan-migrations';
   if ((head === 'init' || head === 'upgrade' || head === 'scrap') && flags['dry-run']) return `${head} dry-run`;
   return head;
 }

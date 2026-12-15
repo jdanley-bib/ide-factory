@@ -42,7 +42,7 @@ import { previewChecks } from './checks-preview.mjs';
 import readline from 'node:readline/promises';
 import { formatReport } from './adapter-sync.mjs';
 import { setPins } from './adapters.mjs';
-import { initProject, upgradeProject } from './install.mjs';
+import { formatMigrationPlan, formatMigrationResult, initProject, planMigrations, upgradeProject } from './install.mjs';
 import { halted, projectDir } from './layout.mjs';
 import { EXIT_NEEDS_AGENT, runFactory } from './orchestrate.mjs';
 import { buildPacket, syncTasks } from './queue.mjs';
@@ -348,7 +348,15 @@ async function dispatchCommand(cmd, ctx) {
     }
     case 'upgrade': {
       const dryRun = Boolean(parsed.flags['dry-run']);
+      const planMigrationsOnly = Boolean(parsed.flags['plan-migrations']);
+      const applyMigrations = Boolean(parsed.flags['apply-migrations']);
+      if (planMigrationsOnly && applyMigrations) {
+        throw new ClassifiedError('invalid-usage', '--plan-migrations and --apply-migrations cannot be used together');
+      }
       if (parsed.flags.state !== undefined) {
+        if (planMigrationsOnly || applyMigrations) {
+          throw new ClassifiedError('invalid-usage', 'Usage: idefactory upgrade --state local [--dry-run] [path] (cannot be combined with --plan-migrations or --apply-migrations)');
+        }
         if (parsed.flags.state !== 'local') throw new ClassifiedError('invalid-usage', 'Usage: idefactory upgrade --state local [--dry-run] [path]');
         const plan = planStateMove(project);
         for (const line of describeStateMove(plan)) out(line);
@@ -360,17 +368,59 @@ async function dispatchCommand(cmd, ctx) {
         out(`Moved ${done.moved} file(s) to ${plan.store}; staged removal of ${done.tracked} tracked file(s). Review with git status, then commit.`);
         return 0;
       }
+      if (planMigrationsOnly) {
+        const plan = planMigrations(project);
+        if (parsed.flags.json) {
+          out(JSON.stringify({
+            command: 'upgrade',
+            planMigrations: true,
+            legacyTools: plan.legacyTools,
+            migrations: plan.items,
+          }, null, 2));
+        } else {
+          out(`Migration plan for ${project}:`);
+          for (const line of formatMigrationPlan(plan)) out(line);
+          out('Plan only: nothing was written.');
+        }
+        return 0;
+      }
       const asked = await askUpgradeShare(project, parsed, isTTY, dryRun, ask);
-      const { sync, reflection, rosterWarnings = [] } = upgradeProject(project, { dryRun, share: asked, ...adapterOptions(parsed) });
+      const { sync, reflection, rosterWarnings = [], migrations } = upgradeProject(project, {
+        dryRun,
+        share: asked,
+        ...(applyMigrations ? { applyMigrations: true } : {}),
+        ...adapterOptions(parsed),
+      });
       if (sync.report.exitCode) setFailure('adapter-conflicts');
       if (parsed.flags.json) {
-        out(JSON.stringify(sync.report, null, 2));
+        const document = migrations
+          ? {
+            ...sync.report,
+            migrations: {
+              created: migrations.created,
+              skipped: migrations.skipped,
+              legacyTools: migrations.plan.legacyTools,
+              items: migrations.plan.items,
+            },
+          }
+          : sync.report;
+        out(JSON.stringify(document, null, 2));
         return sync.report.exitCode;
       }
       if (dryRun) out('Dry run: nothing was written.');
       else out(`Upgraded adapters in ${project}`);
       for (const line of formatReport(sync.report)) out(line);
       for (const warning of rosterWarnings) out(`Warning: ${warning}`);
+      if (migrations) {
+        if (dryRun) {
+          out('Migrations (dry run):');
+          for (const line of formatMigrationPlan(migrations.plan)) out(line);
+        } else {
+          out('Migrations:');
+          for (const line of formatMigrationResult(migrations)) out(line);
+          if (!migrations.created.length && !migrations.skipped.length) out('  nothing to migrate');
+        }
+      }
       if (reflection) out(`reflection.share recorded: ${reflection.share}`);
       for (const line of shareNoticeLines(readShareSetting(project))) out(line);
       if (!dryRun) reportSetupGaps(project, out);
