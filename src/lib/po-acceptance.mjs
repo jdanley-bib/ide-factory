@@ -177,6 +177,26 @@ export function evaluateOutcomeGate(project, item, attempt) {
   return { allowed: true, tier, enabled: true };
 }
 
+/**
+ * Whether the recorded PO judgments themselves satisfy outcome acceptance —
+ * latest verdict `ACCEPT`/`ACCEPT_WITH_FOLLOWUP`, not stale, human-accepted —
+ * regardless of whether the tier enables the gate. This is the record half of
+ * `evaluateOutcomeGate`, reused by the definition-of-done derived item.
+ */
+export function evaluateOutcomeAcceptanceRecords(project, item, attempt) {
+  if (!attempt || !item) return { satisfied: false, state: 'missing' };
+  const latest = latestPoVerdict(attempt);
+  if (!latest || !isVerdictRecord(latest)) return { satisfied: false, state: 'missing' };
+  if (latest.verdict === 'REJECT_OUTCOME') return { satisfied: false, state: 'rejected' };
+  const staleReason = verdictStaleReason(project, item, attempt, latest);
+  if (staleReason) return { satisfied: false, state: 'stale', reason: staleReason };
+  const accepted = humanAcceptances(attempt).some(
+    (record) => record && typeof record === 'object' && record.verdictDigest === latest.verdictDigest,
+  );
+  if (!accepted) return { satisfied: false, state: 'human-missing' };
+  return { satisfied: true, state: 'accepted', verdict: latest };
+}
+
 function cleanStringList(values, flag) {
   if (values === undefined || values === null) return [];
   const list = Array.isArray(values) ? values : [values];

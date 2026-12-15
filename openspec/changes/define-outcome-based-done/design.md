@@ -85,6 +85,8 @@ No data migration: confirmations are a new optional `attempt.evidence` field; ol
 
 ## Open Questions
 
+Resolved 2026-12-15: Jason approved the proposed defaults below for all eight questions, which is what the specs encode.
+
 1. **Archive timing**: template declares `change-archived` as `after-complete` (proposed) because archive normally follows completion — or should the issue's list block `complete` literally, accepting an archive-before-complete ordering change? (Proposed default: `after-complete`.)
 2. **Template tier defaults**: `T0` empty; `T1` = demo-accepted + metric-and-baseline-recorded + tracker-updated; `T2` adds flag-recorded + release-note-present (`CHANGELOG.md` path); `T3` adds change-archived — or a leaner/different default set? (Proposed default: as listed in Decision 4.)
 3. **Confirmer identity**: `--by` must differ from the implementer (proposed, mirroring `accept-outcome`), or may the implementer record factual confirmations (tracker updated, baseline value) under their own identity? Should policy-version-2 projects require a verified principal for confirmations? (Proposed default: distinct identity, no principal requirement.)

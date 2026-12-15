@@ -111,6 +111,30 @@ export async function idefactory(dir, args, extraEnv = {}, io = {}) {
   // for other reasons should not need PO verdicts. Tests of the outcome gate
   // itself pass { rawOutcomeGate: true } to init so the scaffolded defaults
   // (outcomeAcceptance true for T1-T3) stand.
+  // Mirror the outcome-gate strip below for the definition-of-done gate:
+  // the scaffolded template declares items for T1-T3, which would refuse
+  // completion in fixtures that exercise other behavior. Tests of the
+  // definition-of-done gate itself pass { rawDefinitionOfDone: true }.
+  if (code === 0 && args[0] === 'init' && !io.rawDefinitionOfDone) {
+    const doneFile = path.join(dir, '.factory/definition-of-done.json');
+    if (fs.existsSync(doneFile)) {
+      try {
+        const done = JSON.parse(fs.readFileSync(doneFile, 'utf8'));
+        if (done && typeof done === 'object' && done.tiers && typeof done.tiers === 'object') {
+          let changed = false;
+          for (const entry of Object.values(done.tiers)) {
+            if (entry && typeof entry === 'object' && Array.isArray(entry.items) && entry.items.length > 0) {
+              entry.items = [];
+              changed = true;
+            }
+          }
+          if (changed) fs.writeFileSync(doneFile, `${JSON.stringify(done, null, 2)}\n`);
+        }
+      } catch {
+        // Let later commands surface any malformed definition-of-done file themselves.
+      }
+    }
+  }
   if (code === 0 && args[0] === 'init' && !io.rawOutcomeGate) {
     const tiersFile = path.join(dir, '.factory/tiers.json');
     if (fs.existsSync(tiersFile)) {
