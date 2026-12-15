@@ -338,7 +338,7 @@ test('a local-location run records two checks at one HEAD with no state commit a
     assert.deepEqual(recorded.map((record) => record.kind).sort(), ['lint', 'unit']);
     await ok(dir, ['attempt', 'transition', attempt.id, 'verifying', '--evidence', '{}']);
     await ok(dir, ['attempt', 'transition', attempt.id, 'awaiting-review', '--evidence', '{}']);
-    await ok(dir, ['attempt', 'transition', attempt.id, 'accepted', '--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict: 'ACCEPT' })]);
+    await ok(dir, ['attempt', 'transition', attempt.id, 'accepted', '--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict: 'ACCEPT', outcome: 'met', proportionality: 'fine', outcome: 'met', proportionality: 'fine' })]);
 
     const attemptFile = path.join(localStoreRoot(dir), 'attempts', `${attempt.id}.json`);
     const withLint = fs.readFileSync(attemptFile, 'utf8');

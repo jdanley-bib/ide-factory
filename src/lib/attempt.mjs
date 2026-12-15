@@ -232,11 +232,16 @@ export function startAttempt(project, change, taskId, {
 
 const IDENTITY_EVIDENCE_KEYS = ['reviewerId', 'implementerId', 'securityReviewerId'];
 
+export const OUTCOME_VERDICTS = ['met', 'partly', 'not met'];
+export const PROPORTIONALITY_VERDICTS = ['fine', 'excessive', 'insufficient'];
+
 export const SUPPLIED_EVIDENCE_TYPES = {
   reviewerId: 'string',
   implementerId: 'string',
   securityReviewerId: 'string',
   verdict: 'string',
+  outcome: 'string',
+  proportionality: 'string',
   notes: 'string',
   findings: 'finding[]',
   changedFiles: 'string[]',
@@ -494,12 +499,16 @@ export function transitionAttempt(project, attemptId, nextState, {
         reviewerModelProfile,
       });
     }
+    const reviewOutcome = nonEmptyString(evidence.outcome);
+    const reviewProportionality = nonEmptyString(evidence.proportionality);
     attempt.reviewerId = reviewerId;
     attempt.evidence.review = {
       verdict: nextState === 'accepted' ? 'ACCEPT' : 'REJECT',
       role: 'reviewer',
       reviewerId: attempt.reviewerId,
       notes: evidence.notes || '',
+      ...(reviewOutcome ? { outcome: reviewOutcome } : {}),
+      ...(reviewProportionality ? { proportionality: reviewProportionality } : {}),
       ...(Array.isArray(evidence.findings) && evidence.findings.length > 0 ? { findings: evidence.findings } : {}),
       ...(reviewerPrincipal ? { principal: reviewerPrincipal } : {}),
       ...(reviewerSession ? { sessionId: reviewerSession } : {}),
@@ -511,10 +520,14 @@ export function transitionAttempt(project, attemptId, nextState, {
   const securityVerdict = securityHandoffVerdict(attempt, nextState, evidence);
   const securityReviewerId = securityReviewerIdFrom(evidence);
   if (securityVerdict) {
+    const secOutcome = nonEmptyString(evidence.outcome);
+    const secProportionality = nonEmptyString(evidence.proportionality);
     attempt.evidence.securityReview = {
       verdict: securityVerdict,
       role: 'security-reviewer',
       ...(securityReviewerId ? { reviewerId: securityReviewerId } : {}),
+      ...(secOutcome ? { outcome: secOutcome } : {}),
+      ...(secProportionality ? { proportionality: secProportionality } : {}),
       ...(nextState === 'rejected' && Array.isArray(evidence.findings) && evidence.findings.length > 0
         ? { findings: evidence.findings }
         : {}),
@@ -587,6 +600,12 @@ export function assertSuppliedEvidence(attempt, nextState, evidence) {
     if (IDENTITY_EVIDENCE_KEYS.includes(key)) assertSuppliedIdentity(value, `evidence key "${key}"`);
     if (type === 'string[]' && !(Array.isArray(value) && value.every((item) => typeof item === 'string'))) {
       throw evidenceInputError(`evidence key "${key}" must be an array of strings`);
+    }
+    if (key === 'outcome' && !OUTCOME_VERDICTS.includes(value.trim())) {
+      throw evidenceInputError(`evidence key "outcome" must be one of ${OUTCOME_VERDICTS.join(', ')}`);
+    }
+    if (key === 'proportionality' && !PROPORTIONALITY_VERDICTS.includes(value.trim())) {
+      throw evidenceInputError(`evidence key "proportionality" must be one of ${PROPORTIONALITY_VERDICTS.join(', ')}`);
     }
   }
   if (attempt.state === 'awaiting-review' && (nextState === 'accepted' || nextState === 'rejected')) {
@@ -677,6 +696,26 @@ function validateEvidence(project, attempt, nextState, evidence) {
     assertMethodAccepted(project, attempt);
     if (evidence.verdict && String(evidence.verdict).toUpperCase() !== 'ACCEPT') {
       throw evidenceInputError('accepted requires verdict ACCEPT');
+    }
+    const outcome = nonEmptyString(evidence.outcome);
+    if (!outcome) {
+      throw evidenceInputError(`accepted requires evidence.outcome (${OUTCOME_VERDICTS.join(', ')})`);
+    }
+    if (!OUTCOME_VERDICTS.includes(outcome)) {
+      throw evidenceInputError(`evidence key "outcome" must be one of ${OUTCOME_VERDICTS.join(', ')}`);
+    }
+    if (outcome === 'not met') {
+      throw evidenceInputError('accepted is refused when evidence.outcome is "not met"');
+    }
+    if (outcome === 'partly' && !nonEmptyString(evidence.notes)) {
+      throw evidenceInputError('accepted with evidence.outcome "partly" requires non-empty evidence.notes');
+    }
+    const proportionality = nonEmptyString(evidence.proportionality);
+    if (!proportionality) {
+      throw evidenceInputError(`accepted requires evidence.proportionality (${PROPORTIONALITY_VERDICTS.join(', ')})`);
+    }
+    if (!PROPORTIONALITY_VERDICTS.includes(proportionality)) {
+      throw evidenceInputError(`evidence key "proportionality" must be one of ${PROPORTIONALITY_VERDICTS.join(', ')}`);
     }
   }
   if (

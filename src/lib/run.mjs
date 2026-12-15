@@ -861,6 +861,8 @@ function handleAttempt(project, parsed, env, out, cwd, setFailure) {
     const attempt = acceptAttempt(project, parsed.rest[1], {
       by: stringFlag(parsed.flags, 'by'),
       note: stringFlag(parsed.flags, 'note') || '',
+      outcome: stringFlag(parsed.flags, 'outcome') || '',
+      proportionality: stringFlag(parsed.flags, 'proportionality') || '',
       env,
     });
     out(JSON.stringify(attempt, null, 2));
@@ -873,6 +875,8 @@ function handleAttempt(project, parsed, env, out, cwd, setFailure) {
       attempt = rejectAttempt(project, attemptId, {
         by: stringFlag(parsed.flags, 'by'),
         note: stringFlag(parsed.flags, 'note'),
+        outcome: stringFlag(parsed.flags, 'outcome') || '',
+        proportionality: stringFlag(parsed.flags, 'proportionality') || '',
         env,
       });
     } catch (error) {

@@ -70,7 +70,7 @@ function addContractToProfile(dir) {
 
 function accept(dir, attemptId, reviewerId, env = {}) {
   return idefactory(dir, [
-    'attempt', 'transition', attemptId, 'accepted', '--evidence', JSON.stringify({ reviewerId, verdict: 'ACCEPT', notes: 'looks right' }),
+    'attempt', 'transition', attemptId, 'accepted', '--evidence', JSON.stringify({ reviewerId, verdict: 'ACCEPT', outcome: 'met', proportionality: 'fine', notes: 'looks right' }),
   ], env);
 }
 

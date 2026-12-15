@@ -299,7 +299,7 @@ test('after a recovered rejection the normal workflow runs to a finalized attemp
   await step(dir, ['verify', 'run', second, '--check', 'unit']);
   await step(dir, ['attempt', 'transition', second, 'verifying']);
   await step(dir, ['attempt', 'transition', second, 'awaiting-review']);
-  const accepted = evidenceFile({ reviewerId: 'reviewer-2', verdict: 'ACCEPT', notes: 'the case is handled' });
+  const accepted = evidenceFile({ reviewerId: 'reviewer-2', verdict: 'ACCEPT', outcome: 'met', proportionality: 'fine', notes: 'the case is handled' });
   assert.equal((await preflight(dir, second, 'accepted', ['--evidence-file', accepted])).doc.ok, true);
   await step(dir, ['attempt', 'transition', second, 'accepted', '--evidence-file', accepted]);
   assert.deepEqual(approvalFiles(), [], 'acceptance recorded no approval');

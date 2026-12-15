@@ -146,7 +146,7 @@ async function acceptedCodeAttempt(dir) {
   assert.equal(ran.code, 0, ran.err + ran.out);
   const handoff = await transition(dir, attemptId, 'awaiting-review');
   assert.equal(handoff.code, 0, handoff.err + handoff.out);
-  const accepted = await transition(dir, attemptId, 'accepted', ['--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict: 'ACCEPT' })]);
+  const accepted = await transition(dir, attemptId, 'accepted', ['--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict: 'ACCEPT', outcome: 'met', proportionality: 'fine', outcome: 'met', proportionality: 'fine' })]);
   assert.equal(accepted.code, 0, accepted.err + accepted.out);
   commitAll(dir);
   return attemptId;

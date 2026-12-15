@@ -257,7 +257,7 @@ async function acceptDemoAttempt(dir, attemptId) {
   ])).code, 0);
   assert.equal((await idefactory(dir, [
     'attempt', 'transition', attemptId, 'accepted',
-    '--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict: 'ACCEPT' }),
+    '--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict: 'ACCEPT', outcome: 'met', proportionality: 'fine', outcome: 'met', proportionality: 'fine' }),
   ])).code, 0);
 }
 

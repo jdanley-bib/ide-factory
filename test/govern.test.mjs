@@ -129,7 +129,7 @@ async function acceptDemoAttempt(dir, attemptId) {
   ])).code, 0);
   assert.equal((await idefactory(dir, [
     'attempt', 'transition', attemptId, 'accepted',
-    '--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict: 'ACCEPT' }),
+    '--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict: 'ACCEPT', outcome: 'met', proportionality: 'fine', outcome: 'met', proportionality: 'fine' }),
   ])).code, 0);
 }
 
@@ -521,7 +521,7 @@ test('complete requires every code check to pass and needs no red, and a lightwe
     assert.equal((await idefactory(light, ['attempt', 'transition', attemptId, 'awaiting-review'])).code, 0);
     assert.equal((await idefactory(light, [
       'attempt', 'transition', attemptId, 'accepted',
-      '--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict: 'ACCEPT' }),
+      '--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict: 'ACCEPT', outcome: 'met', proportionality: 'fine', outcome: 'met', proportionality: 'fine' }),
     ])).code, 0);
     const done = await idefactory(light, ['complete', 'demo', '1.1', '--attempt', attemptId]);
     assert.equal(done.code, 0, done.err + done.out);

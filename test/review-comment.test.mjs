@@ -140,7 +140,7 @@ test('accept stores reviewer role and posts one stub comment with role, verdict,
     const commentsBefore = commentBodies(readArgvLog(logPath)).length;
     const accepted = await idefactory(dir, [
       'attempt', 'transition', attemptId, 'accepted',
-      '--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict }),
+      '--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict, outcome: 'met', proportionality: 'fine' }),
     ], forgeEnv);
     assert.equal(accepted.code, 0, accepted.err || accepted.out);
 
@@ -349,7 +349,7 @@ test('second store of the same attempt and reviewer role does not post again', a
 
     const accepted = await idefactory(dir, [
       'attempt', 'transition', attemptId, 'accepted',
-      '--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict }),
+      '--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict, outcome: 'met', proportionality: 'fine' }),
     ], forgeEnv);
     assert.equal(accepted.code, 0, accepted.err || accepted.out);
     assert.equal(commentBodies(readArgvLog(logPath)).length, 1);
@@ -404,7 +404,7 @@ test('accept stores the reviewer verdict when no pull request record exists and 
 
     const accepted = await idefactory(dir, [
       'attempt', 'transition', attemptId, 'accepted',
-      '--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict }),
+      '--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict, outcome: 'met', proportionality: 'fine' }),
     ], forgeEnv);
     assert.equal(accepted.code, 0, accepted.err || accepted.out);
 

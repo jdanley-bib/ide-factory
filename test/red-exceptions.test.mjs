@@ -342,6 +342,8 @@ async function acceptWithException(dir, attemptId) {
   const accepted = await transition(dir, attemptId, 'accepted', {
     reviewerId: 'reviewer-1',
     verdict: 'ACCEPT',
+    outcome: 'met',
+    proportionality: 'fine',
   });
   assert.equal(accepted.code, 0, accepted.err);
 }
@@ -1404,7 +1406,7 @@ test('the verdict comment names the exception when the attempt has one', async (
     bindRedException(dir, attemptId, exceptionRecord(getAttempt(dir, attemptId)));
     const accepted = await idefactory(dir, [
       'attempt', 'transition', attemptId, 'accepted',
-      '--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict: 'ACCEPT' }),
+      '--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict: 'ACCEPT', outcome: 'met', proportionality: 'fine' }),
     ], forgeEnv);
     assert.equal(accepted.code, 0, accepted.err || accepted.out);
     const bodies = fs.readFileSync(logPath, 'utf8')
@@ -1471,6 +1473,8 @@ async function finishThroughReview(dir, attemptId) {
   const accepted = await transition(dir, attemptId, 'accepted', {
     reviewerId: 'reviewer-2',
     verdict: 'ACCEPT',
+    outcome: 'met',
+    proportionality: 'fine',
   });
   assert.equal(accepted.code, 0, accepted.err);
   const done = await idefactory(dir, ['complete', 'demo', '1.1', '--attempt', attemptId]);

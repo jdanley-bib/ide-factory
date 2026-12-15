@@ -167,7 +167,7 @@ async function acceptAttempt(dir, attemptId, options = {}) {
   ]);
   const accepted = await idefactory(dir, [
     'attempt', 'transition', attemptId, 'accepted',
-    '--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict: 'ACCEPT' }),
+    '--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict: 'ACCEPT', outcome: 'met', proportionality: 'fine', outcome: 'met', proportionality: 'fine' }),
   ]);
   assert.equal(accepted.code, 0, accepted.err);
 }
@@ -566,7 +566,7 @@ test('attempt transition rejects caller-supplied check results and still accepts
       'attempt', 'transition', attempt.id, 'accepted',
       '--evidence', JSON.stringify({
         reviewerId: 'reviewer-1',
-        verdict: 'ACCEPT',
+        verdict: 'ACCEPT', outcome: 'met', proportionality: 'fine',
         notes: 'reviewer notes only',
       }),
     ]);
@@ -604,7 +604,7 @@ test('complete refuses same implementer and reviewer', async () => {
     ]);
     await idefactory(dir, [
       'attempt', 'transition', attempt.id, 'accepted',
-      '--evidence', JSON.stringify({ reviewerId: 'same-agent', verdict: 'ACCEPT' }),
+      '--evidence', JSON.stringify({ reviewerId: 'same-agent', verdict: 'ACCEPT', outcome: 'met', proportionality: 'fine', outcome: 'met', proportionality: 'fine' }),
     ]);
     const done = await idefactory(dir, ['complete', 'demo', '1.1', '--attempt', attempt.id]);
     assert.notEqual(done.code, 0);
@@ -628,7 +628,7 @@ test('complete refuses missing verification evidence', async () => {
     ])).code, 0);
     assert.equal((await idefactory(dir, [
       'attempt', 'transition', attempt.id, 'accepted',
-      '--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict: 'ACCEPT' }),
+      '--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict: 'ACCEPT', outcome: 'met', proportionality: 'fine', outcome: 'met', proportionality: 'fine' }),
     ])).code, 0);
     writeAttemptEvidence(dir, attempt.id, { verification: [] });
     const done = await idefactory(dir, ['complete', 'demo', '1.1', '--attempt', attempt.id]);
@@ -1375,7 +1375,7 @@ test('completion names a profile check that has no passing record', async () => 
     ])).code, 0);
     assert.equal((await idefactory(dir, [
       'attempt', 'transition', attempt.id, 'accepted',
-      '--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict: 'ACCEPT' }),
+      '--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict: 'ACCEPT', outcome: 'met', proportionality: 'fine', outcome: 'met', proportionality: 'fine' }),
     ])).code, 0);
     writeAttemptEvidence(dir, attempt.id, {
       verification: getAttempt(dir, attempt.id).evidence.verification

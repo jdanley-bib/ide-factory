@@ -285,7 +285,7 @@ async function toAwaitingReview(dir, attemptId) {
 
 function accept(dir, attemptId) {
   return idefactory(dir, [
-    'attempt', 'transition', attemptId, 'accepted', '--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict: 'ACCEPT' }),
+    'attempt', 'transition', attemptId, 'accepted', '--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict: 'ACCEPT', outcome: 'met', proportionality: 'fine', outcome: 'met', proportionality: 'fine' }),
   ]);
 }
 
@@ -488,7 +488,7 @@ test('end to end: an inferred code item completes with a no-red method and no hu
     await toAwaitingReview(dir, attemptId);
     assert.equal((await review(dir, attemptId)).code, 0);
     const accepted = await idefactory(dir, [
-      'attempt', 'transition', attemptId, 'accepted', '--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict: 'ACCEPT' }),
+      'attempt', 'transition', attemptId, 'accepted', '--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict: 'ACCEPT', outcome: 'met', proportionality: 'fine', outcome: 'met', proportionality: 'fine' }),
     ], forgeEnv);
     assert.equal(accepted.code, 0, accepted.err + accepted.out);
     commitAll(dir);

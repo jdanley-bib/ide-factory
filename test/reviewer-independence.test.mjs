@@ -63,7 +63,7 @@ test('policy v2 refuses acceptance when implementer and reviewer share a verifie
   try {
     assert.throws(
       () => transitionAttempt(dir, attemptId, 'accepted', {
-        evidence: { reviewerId: 'alice@example.com', verdict: 'ACCEPT', sessionId: 'sess-2' },
+        evidence: { reviewerId: 'alice@example.com', outcome: 'met', proportionality: 'fine', verdict: 'ACCEPT', sessionId: 'sess-2' },
       }),
       (err) => err.classification === 'identity-conflict',
     );
@@ -82,7 +82,7 @@ test('policy v2 refuses acceptance when reviewer principal is not confirmed', as
   try {
     assert.throws(
       () => transitionAttempt(dir, attemptId, 'accepted', {
-        evidence: { reviewerId: 'unverified@example.com', verdict: 'ACCEPT' },
+        evidence: { reviewerId: 'unverified@example.com', outcome: 'met', proportionality: 'fine', verdict: 'ACCEPT' },
       }),
       (err) => err.classification === 'verified-principal-required',
     );
@@ -99,7 +99,7 @@ test('policy v2 accepts distinct verified principals and records principal-indep
   });
   try {
     const accepted = transitionAttempt(dir, attemptId, 'accepted', {
-      evidence: { reviewerId: 'bob@example.com', verdict: 'ACCEPT' },
+      evidence: { reviewerId: 'bob@example.com', outcome: 'met', proportionality: 'fine', verdict: 'ACCEPT' },
     });
     assert.equal(accepted.state, 'accepted');
     assert.equal(accepted.evidence.review.independenceLevel, 'principal-independent');
@@ -121,13 +121,13 @@ test('policy v1 classifies distinct session or model profile as session-independ
   });
   try {
     const sessAccepted = transitionAttempt(sess.dir, sess.attemptId, 'accepted', {
-      evidence: { reviewerId: 'rev-1', verdict: 'ACCEPT' },
+      evidence: { reviewerId: 'rev-1', outcome: 'met', proportionality: 'fine', verdict: 'ACCEPT' },
       env: { IDEFACTORY_SESSION_ID: 'session-b' },
     });
     assert.equal(sessAccepted.evidence.review.independenceLevel, 'session-independent');
 
     const idOnlyAccepted = transitionAttempt(plain.dir, plain.attemptId, 'accepted', {
-      evidence: { reviewerId: 'rev-1', verdict: 'ACCEPT' },
+      evidence: { reviewerId: 'rev-1', outcome: 'met', proportionality: 'fine', verdict: 'ACCEPT' },
     });
     assert.equal(idOnlyAccepted.evidence.review.independenceLevel, 'identity-only');
   } finally {

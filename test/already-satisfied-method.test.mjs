@@ -417,7 +417,7 @@ test('the CLI accepted transition refuses a production edit made after the propo
     await toReviewedMethod(dir, attemptId);
     writeLateProductionFile(dir);
     const accepted = await idefactory(dir, [
-      'attempt', 'transition', attemptId, 'accepted', '--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict: 'ACCEPT' }),
+      'attempt', 'transition', attemptId, 'accepted', '--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict: 'ACCEPT', outcome: 'met', proportionality: 'fine', outcome: 'met', proportionality: 'fine' }),
     ]);
     assert.notEqual(accepted.code, 0, accepted.out);
     assert.match(accepted.err, /already-satisfied no longer holds.*src\/lib\/late\.mjs/);
@@ -437,7 +437,7 @@ test('complete refuses an already-satisfied attempt whose production file change
     assert.equal((await propose(dir, attemptId)).code, 0);
     await toReviewedMethod(dir, attemptId);
     const accepted = await idefactory(dir, [
-      'attempt', 'transition', attemptId, 'accepted', '--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict: 'ACCEPT' }),
+      'attempt', 'transition', attemptId, 'accepted', '--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict: 'ACCEPT', outcome: 'met', proportionality: 'fine', outcome: 'met', proportionality: 'fine' }),
     ]);
     assert.equal(accepted.code, 0, accepted.err + accepted.out);
     writeLateProductionFile(dir);
@@ -469,7 +469,7 @@ test('the packets, status, show, and the verdict comment state the observed pass
     assert.equal(opened.code, 0, opened.err + opened.out);
     await toReviewedMethod(dir, attemptId);
     const accepted = await idefactory(dir, [
-      'attempt', 'transition', attemptId, 'accepted', '--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict: 'ACCEPT' }),
+      'attempt', 'transition', attemptId, 'accepted', '--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict: 'ACCEPT', outcome: 'met', proportionality: 'fine', outcome: 'met', proportionality: 'fine' }),
     ], forgeEnv);
     assert.equal(accepted.code, 0, accepted.err + accepted.out);
 

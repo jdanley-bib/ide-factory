@@ -358,7 +358,7 @@ test('end to end: an invalidated red plus one later red passes the gates, shows 
     ok(await idefactory(dir, ['attempt', 'transition', id, 'verifying', '--evidence', '{}']));
     ok(await idefactory(dir, ['attempt', 'transition', id, 'awaiting-review', '--evidence', '{}']));
     ok(await idefactory(dir, [
-      'attempt', 'transition', id, 'accepted', '--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict: 'ACCEPT' }),
+      'attempt', 'transition', id, 'accepted', '--evidence', JSON.stringify({ reviewerId: 'reviewer-1', verdict: 'ACCEPT', outcome: 'met', proportionality: 'fine', outcome: 'met', proportionality: 'fine' }),
     ], forgeEnv));
     commitAll(dir);
     ok(await idefactory(dir, ['verify', 'run', id, '--check', 'unit']));
