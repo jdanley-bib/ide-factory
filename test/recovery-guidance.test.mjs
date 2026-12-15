@@ -21,6 +21,8 @@ const ASK_HUMAN_ALLOWLIST = {
   'templates/skills/factory-openspec/SKILL.md': { count: 1, reason: 'the human authors OpenSpec, so a conflict with decisions is theirs to settle' },
   'templates/factory/agents/analyst/charter.md': { count: 1, reason: 'product-decision: the human answers discovery facilitation questions' },
   'templates/skills/factory-discover/SKILL.md': { count: 1, reason: 'product-decision: the human answers discovery facilitation questions' },
+  'templates/factory/agents/product-manager/charter.md': { count: 1, reason: 'product-decision: the human supplies a discovery brief or confirms proceeding without one' },
+  'templates/skills/factory-requirements/SKILL.md': { count: 1, reason: 'product-decision: the human supplies a discovery brief or confirms proceeding without one' },
 };
 
 function read(dir, rel) {

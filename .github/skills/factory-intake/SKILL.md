@@ -29,3 +29,4 @@ Draft a structured `value-brief.md` for a human-requested change using the IDE s
    - If asked to approve your own `value-brief.md` or an OpenSpec change, refuse and state that human approval is required.
    - Do not expand scope silently beyond the human's request.
    - Do not edit product code, run `idefactory run`, merge, or deploy.
+5. **Link requirements when present.** If `openspec/changes/<change>/requirements.md` exists, read it first: link the requirement ids (`REQ-`/`NFR-`) the brief relies on, and reuse its one outcome metric with baseline and target instead of stating a different metric. Score and slice the work from those requirements; the Product Manager drafts them, the Product Owner does not rewrite them.

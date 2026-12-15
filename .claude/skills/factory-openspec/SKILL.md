@@ -20,6 +20,7 @@ This skill only staffs a change the human already authored.
 2. Read `openspec/changes/<name>/proposal.md`, `design.md`, `tasks.md`, and `specs/`.
 3. Ignore `openspec/changes/archive/`. If the name is missing, stop. Do not create a change.
 4. If the human wants a new product idea, stop and point them at the OpenSpec propose skill (`openspec-propose`, `/opsx-propose`, or `/opsx:propose`). That skill owns authoring.
+5. If the change has a `value-brief.md` or `requirements.md`, copy the proposal's `## Why` from those briefs instead of restating scope; do not invent a new Why.
 
 ## Check memory
 

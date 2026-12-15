@@ -13,6 +13,7 @@ export const ROLES = [
   'lead',
   'product-owner',
   'analyst',
+  'product-manager',
   'architect',
   'engineer',
   'test-engineer',
