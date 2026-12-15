@@ -219,6 +219,22 @@ export const FAILURE_CATALOG = Object.freeze({
     "retry": "only-after-change",
     "message": "Setup or the selected task/check configuration conflicts with requirements; inspect requirements and existing setup/check commands without overriding a human-set task class."
   },
+  "demo-secret-detected": {
+    "retry": "only-after-change",
+    "message": "Correct the invocation or evidence; point to existing command help or preflight where applicable."
+  },
+  "demo-artifact-invalid": {
+    "retry": "only-after-change",
+    "message": "Correct the invocation or evidence; point to existing command help or preflight where applicable."
+  },
+  "demo-artifact-too-large": {
+    "retry": "only-after-change",
+    "message": "Correct the invocation or evidence; point to existing command help or preflight where applicable."
+  },
+  "demo-source-unbound": {
+    "retry": "only-after-change",
+    "message": "Correct the invocation or evidence; point to existing command help or preflight where applicable."
+  },
   "task-configuration-invalid": {
     "retry": "only-after-change",
     "message": "Setup or the selected task/check configuration conflicts with requirements; inspect requirements and existing setup/check commands without overriding a human-set task class."

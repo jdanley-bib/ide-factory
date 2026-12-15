@@ -973,6 +973,44 @@ export const COMMANDS = [
     },
   ),
   group(
+    ['demo'],
+    'Record demo evidence for an attempt, or report its coverage and freshness.',
+    'idefactory demo record|status ...',
+  ),
+  leaf(
+    ['demo', 'record'],
+    'Record a demo for an attempt: store the script and artifacts by digest, bound to the current clean HEAD.',
+    'idefactory demo record <attemptId> --script <file> --artifact <path>...',
+    {
+      arguments: [ATTEMPT_ARG],
+      flags: [
+        { name: 'script', value: '<file>', required: true, description: 'Demo script file to store.' },
+        { name: 'artifact', value: '<path>', required: true, repeatable: true, description: 'Demo artifact file (screenshot, transcript, recording, or log). Repeat for each artifact.' },
+        PATH_FLAG,
+      ],
+      examples: [
+        'idefactory demo record <attemptId> --script demo.md --artifact export-log.txt',
+        'idefactory demo record <attemptId> --script demo.md --artifact shot.png --artifact transcript.txt',
+      ],
+      notes: [
+        'Requires a resolvable HEAD and a worktree clean outside factory run-state; untracked or dirty inputs are refused with a classified error naming the path.',
+        'The script and every artifact are secrets-scanned and size-limited (10 MiB per file, 25 MiB combined) before anything is stored. Binary artifacts are scanned best-effort as text.',
+        'Stored bytes live under .factory/demo/ as factory run-state, referenced from the attempt by digest. Recording a demo does not block complete, accept, or run.',
+      ],
+    },
+  ),
+  leaf(
+    ['demo', 'status'],
+    'Report the latest demo record state (valid, stale, or missing) and which acceptance criteria it covers. Read-only; exits zero even when no demo is valid.',
+    'idefactory demo status <attemptId> [--json] [--path dir]',
+    {
+      effects: READ_ONLY,
+      arguments: [ATTEMPT_ARG],
+      flags: [JSON_FLAG('Print one JSON document with schemaVersion 1, the demo state and reason, script and artifact references, and one entry per acceptance criterion.'), PATH_FLAG],
+      examples: ['idefactory demo status <attemptId>', 'idefactory demo status <attemptId> --json'],
+    },
+  ),
+  group(
     ['red'],
     'Record an audited red exception for a verification-only retry.',
     'idefactory red reuse|waive|list ...',

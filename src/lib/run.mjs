@@ -62,6 +62,7 @@ import { recordRedInvalidation } from './red-invalidation.mjs';
 import { describeAttemptMethod, describeCoverage, describeMethod, proposeMethod, reviewMethod } from './red-method.mjs';
 import { verifyImport, verifyRun } from './verification-evidence.mjs';
 import { renderVerifyStatusText, verifyStatus } from './verification-status.mjs';
+import { demoStatus, recordDemo, renderDemoStatusText } from './demo-evidence.mjs';
 import { answerHelp, resolveTopic } from './command-help.mjs';
 import { renderRequirementsText, requirementsDocument } from './requirements-command.mjs';
 import { applyStateMove, describeStateMove, planStateMove } from './state-migration.mjs';
@@ -98,6 +99,8 @@ Usage:
   idefactory attempt show <attemptId> [--path dir]
   idefactory verify run <attemptId> --check <kind> [--red]
   idefactory verify import <attemptId> --file <path>
+  idefactory demo record <attemptId> --script <file> --artifact <path>...
+  idefactory demo status <attemptId> [--json] [--path dir]
   idefactory red reuse <targetAttemptId> --from <sourceAttemptId> --kind <kind>... --note "text" --approver <id> [--principal-provider <id> --principal-subject <id>] [--path dir]
   idefactory red waive <targetAttemptId> --kind <kind>... --note "text" --approver <id> [--acknowledge-not-stuck] [--principal-provider <id> --principal-subject <id>] [--path dir]
   idefactory complete <change> <taskId> --attempt <id> [--path dir]
@@ -619,6 +622,8 @@ async function dispatchCommand(cmd, ctx) {
       return handleAttempt(project, parsed, env, out, cwd, setFailure);
     case 'verify':
       return await handleVerify(project, parsed, out);
+    case 'demo':
+      return await handleDemo(project, parsed, out);
     case 'red':
       return handleRed(project, parsed, out);
     case 'method':
@@ -1377,6 +1382,35 @@ async function handleVerify(project, parsed, out) {
     'Usage: idefactory verify run <attemptId> --check <kind> [--red]\n'
     + '       idefactory verify import <attemptId> --file <path>\n'
     + '       idefactory verify status <attemptId> [--json]',
+  );
+}
+
+async function handleDemo(project, parsed, out) {
+  const sub = parsed.rest[0];
+  if (sub === 'status') {
+    const attemptId = parsed.rest[1] || (typeof parsed.flags.json === 'string' ? parsed.flags.json : '');
+    if (!attemptId) throw new ClassifiedError('invalid-usage', 'Usage: idefactory demo status <attemptId> [--json]');
+    const status = demoStatus(project, attemptId);
+    out(parsed.flags.json ? `${JSON.stringify(status, null, 2)}\n` : renderDemoStatusText(status));
+    return 0;
+  }
+  if (halted(project)) {
+    throw new Error('HALT file present. Factory commands are stopped. Remove it with idefactory resume.');
+  }
+  if (sub === 'record') {
+    const attemptId = parsed.rest[1];
+    const script = typeof parsed.flags.script === 'string' ? parsed.flags.script : '';
+    const artifacts = sequenceValues(parsed, 'artifact');
+    if (!attemptId || !script || artifacts.length === 0) {
+      throw new ClassifiedError('invalid-usage', 'Usage: idefactory demo record <attemptId> --script <file> --artifact <path>...');
+    }
+    const { attempt, record } = recordDemo(project, attemptId, { script, artifacts });
+    out(JSON.stringify({ attemptId: attempt.id, record }, null, 2));
+    return 0;
+  }
+  throw new ClassifiedError('invalid-usage',
+    'Usage: idefactory demo record <attemptId> --script <file> --artifact <path>...\n'
+    + '       idefactory demo status <attemptId> [--json]',
   );
 }
 

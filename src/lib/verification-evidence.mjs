@@ -581,6 +581,7 @@ const FACTORY_RUN_STATE_PREFIXES = [
   '.factory/mcp/',
   '.factory/methods/',
   '.factory/blocked/',
+  '.factory/demo/',
 ];
 const FACTORY_RUN_STATE_FILES = new Set([
   '.factory/ledger.jsonl',
@@ -784,7 +785,7 @@ export function worktreeDirtyPath(project, absolutePath) {
   return null;
 }
 
-function changedSince(project, revision, head) {
+export function changedSince(project, revision, head) {
   if (typeof revision !== 'string' || !COMMIT_ID.test(revision)) {
     return { error: 'record revision is not a commit id' };
   }

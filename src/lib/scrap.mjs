@@ -173,6 +173,15 @@ export function inspectScrap(project, change) {
     }
   }
 
+  // 6b. Demo evidence stored for those attempts
+  const demoDir = factoryPath(project, 'demo');
+  if (fs.existsSync(demoDir)) {
+    for (const attemptId of [...attemptIds].sort()) {
+      const abs = path.join(demoDir, attemptId);
+      if (fs.existsSync(abs)) addRemove('demo-evidence', abs, 'dir');
+    }
+  }
+
   // 7. Run sessions + ledger open run ids
   const sessionRunIds = new Set();
   const rDir = runsDir(project);
