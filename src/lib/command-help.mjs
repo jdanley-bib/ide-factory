@@ -1059,6 +1059,30 @@ export const COMMANDS = [
       ],
     },
   ),
+  leaf(
+    ['confirm-done'],
+    'Record a manual definition-of-done confirmation on an attempt: what was recorded for one item the project declared for the tier in .factory/definition-of-done.json.',
+    'idefactory confirm-done <attemptId> --item <id> --by <id> --value "<text>" [--note "<text>"] [--path dir]',
+    {
+      arguments: [ATTEMPT_ARG],
+      flags: [
+        { name: 'item', value: '<id>', required: true, description: 'Manual definition-of-done item id declared for the work item tier. Derived items are evaluated by complete and cannot be confirmed.' },
+        { name: 'by', value: '<id>', required: true, description: 'Identity recording the confirmation; must differ from the implementer.' },
+        { name: 'value', value: '"<text>"', required: true, description: 'What was recorded, in the confirmer\'s words: the metric name and baseline, the feature flag, the tracker reference, or the release-note path.' },
+        { name: 'note', value: '"<text>"', required: false, description: 'Additional context recorded with the confirmation.' },
+        PATH_FLAG,
+      ],
+      examples: [
+        'idefactory confirm-done <attemptId> --item metric-and-baseline-recorded --by po-agent-1 --value "activation rate baseline 12%"',
+        'idefactory confirm-done <attemptId> --item tracker-updated --by po-agent-1 --value "tracker item moved to Done"',
+      ],
+      notes: [
+        'Confirmations are append-only on the attempt; a manual item is satisfied when a confirmation for its id exists.',
+        'Derived items (source po-acceptance, path, or change-archived) are evaluated by the CLI from existing records and repo state; confirming one is refused.',
+        'complete refuses a slice whose declared complete-time items for its tier are unmet, naming each missing item; items declared after-complete never block complete.',
+      ],
+    },
+  ),
   group(
     ['red'],
     'Record an audited red exception for a verification-only retry.',
@@ -1741,6 +1765,7 @@ const GATED_COMMANDS = {
   'plan approve': 'plan-approve',
   'accept-outcome': 'accept-outcome',
   accept: 'outcome-accept',
+  'confirm-done': 'confirm-done',
   'triage reject': 'triage-reject',
 };
 

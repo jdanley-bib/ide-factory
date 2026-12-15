@@ -147,6 +147,26 @@ export const FAILURE_CATALOG = Object.freeze({
     "retry": "only-after-change",
     "message": "Correct the invocation or evidence; point to existing command help or preflight where applicable."
   },
+  "definition-of-done-unmet": {
+    "retry": "only-after-change",
+    "message": "A definition-of-done item declared for the tier is unmet; record each missing manual item with idefactory confirm-done <attemptId> --item <id> --by <id> --value \"<text>\", or satisfy the derived item named in the refusal."
+  },
+  "definition-of-done-invalid": {
+    "retry": "only-after-change",
+    "message": "Fix .factory/definition-of-done.json; idefactory doctor names the invalid tier and item."
+  },
+  "done-item-unknown": {
+    "retry": "only-after-change",
+    "message": "Correct the invocation or evidence; point to existing command help or preflight where applicable."
+  },
+  "done-item-derived": {
+    "retry": "only-after-change",
+    "message": "Correct the invocation or evidence; point to existing command help or preflight where applicable."
+  },
+  "done-confirmation-invalid": {
+    "retry": "only-after-change",
+    "message": "Correct the invocation or evidence; point to existing command help or preflight where applicable."
+  },
   "reviewer-lockout": {
     "retry": "only-after-change",
     "message": "The required human or independent identity, verified principal, approval, or lockout decision must be satisfied; never suggest impersonation or bypass."

@@ -67,6 +67,7 @@ const MUTATING = new Set([
   'demo record',
   'accept-outcome',
   'accept',
+  'confirm-done',
   'red reuse',
   'red waive',
   'red invalidate',

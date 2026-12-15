@@ -150,6 +150,13 @@ export const BLOCKED_TABLE = {
       option('outcome-accept', ['accept'], 'idefactory accept {attemptId} --by <human-po-id> --note "<why>"', 'a person (the human PO) accepting the latest PO verdict, with an identity other than the implementer\'s and the PO agent\'s', true, (ctx) => Boolean(ctx.attemptId)),
     ],
   },
+  'definition-of-done-unmet': {
+    retry: 'only-after-change',
+    message: 'A definition-of-done item declared for the work item\'s tier is unmet.',
+    options: [
+      option('confirm-done', ['confirm-done'], 'idefactory confirm-done {attemptId} --item <id> --by <id> --value "<text>"', 'an identity other than the implementer\'s recording a manual item declared for the tier; derived items are evaluated by idefactory complete itself', true, (ctx) => Boolean(ctx.attemptId)),
+    ],
+  },
   'scrapped-branch-present': {
     retry: 'only-after-change',
     message: 'A local factory/<change> branch retained from an earlier scrap still exists. Delete or rename it before starting this change again.',

@@ -6,7 +6,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROLES, factoryPath, ledger, readText, resolveProjectRel, writeText } from './layout.mjs';
-import { getAttempt, orphanAttempts, recordedAttemptIdentities } from './attempt.mjs';
+import { attemptsRoot, getAttempt, orphanAttempts, recordedAttemptIdentities } from './attempt.mjs';
+import { evaluateDefinitionOfDone, readDefinitionOfDoneConfig } from './definition-of-done.mjs';
 import { redStates } from './verification-status.mjs';
 import { appendControlEvent } from './event-log.mjs';
 import { assertIdentity } from './identity.mjs';
@@ -84,6 +85,30 @@ function requiredFor(project) {
   return { required: [...new Set(required)], warnings: toolWarnings, legacy: false };
 }
 
+function latestAcceptedAttemptForItem(project, item) {
+  if (item?.attemptId) {
+    const current = getAttempt(project, item.attemptId);
+    if (current?.state === 'accepted') return current;
+  }
+  const root = attemptsRoot(project);
+  if (!fs.existsSync(root)) return null;
+  const candidates = [];
+  for (const name of fs.readdirSync(root)) {
+    if (!name.endsWith('.json')) continue;
+    let attempt;
+    try {
+      attempt = JSON.parse(readText(path.join(root, name)));
+    } catch {
+      continue;
+    }
+    if (attempt?.change === item?.change && attempt?.taskId === item?.id && attempt?.state === 'accepted') {
+      candidates.push(attempt);
+    }
+  }
+  candidates.sort((left, right) => String(right.updatedAt || '').localeCompare(String(left.updatedAt || '')));
+  return candidates[0] || null;
+}
+
 export function doctor(project, env = process.env) {
   const errors = [];
   const warnings = [];
@@ -132,6 +157,31 @@ export function doctor(project, env = process.env) {
       if (tierInfo.explicit && tierInfo.review && (tierInfo.review.requirePolicyV2 || tierInfo.review.verifiedApproval)) {
         if (policyVersion < 2) {
           errors.push(`${item.change}/${item.id} has effective tier ${tierInfo.effectiveTier} which requires governance policy version 2 and a verified principal`);
+        }
+      }
+    }
+  }
+  const doneLoaded = readDefinitionOfDoneConfig(project);
+  if (doneLoaded.exists && doneLoaded.error) {
+    errors.push(doneLoaded.error);
+  } else if (doneLoaded.exists) {
+    for (const item of listWorkItems(project)) {
+      if (isHeld(item)) continue;
+      const attempt = latestAcceptedAttemptForItem(project, item);
+      const evaluation = evaluateDefinitionOfDone(project, { item, attempt });
+      if (item.status === 'done') {
+        for (const entry of evaluation.missing.filter((candidate) => candidate.when === 'after-complete')) {
+          warnings.push(`${item.change}/${item.id} definition of done: item ${entry.id} is still missing — ${entry.hint}`);
+        }
+      } else if (attempt) {
+        for (const entry of evaluation.missing.filter((candidate) => candidate.when === 'complete')) {
+          warnings.push(`${item.change}/${item.id} definition of done: item ${entry.id} is unmet — ${entry.hint}`);
+        }
+      } else {
+        for (const entry of evaluation.missing.filter(
+          (candidate) => candidate.when === 'complete' && candidate.kind === 'derived' && candidate.source !== 'po-acceptance',
+        )) {
+          warnings.push(`${item.change}/${item.id} definition of done: item ${entry.id} is unmet — ${entry.hint}`);
         }
       }
     }

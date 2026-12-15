@@ -10,6 +10,7 @@ import {
   runJournaledFinalization,
 } from './finalization-recovery.mjs';
 import { hasActiveLockout } from './govern.mjs';
+import { evaluateDefinitionOfDone } from './definition-of-done.mjs';
 import { halted, ledger, readText } from './layout.mjs';
 import { evaluateOutcomeGate, outcomeExemptPaths } from './po-acceptance.mjs';
 import { assertMethodAccepted } from './red-method.mjs';
@@ -132,6 +133,16 @@ export function completeWorkItem(project, change, taskId, attemptId, options = {
       throw new BlockedError(
         outcomeGate.message,
         outcomeGate.code,
+        { change, task: taskId, attemptId },
+      );
+    }
+    const definitionOfDone = evaluateDefinitionOfDone(project, { item, attempt });
+    const missingComplete = definitionOfDone.missing.filter((entry) => entry.when === 'complete');
+    if (missingComplete.length > 0) {
+      const lines = missingComplete.map((entry) => `- ${entry.id}: ${entry.hint}`);
+      throw new BlockedError(
+        `complete requires every definition-of-done item declared for ${definitionOfDone.tier} ${change}/${taskId}:\n${lines.join('\n')}`,
+        'definition-of-done-unmet',
         { change, task: taskId, attemptId },
       );
     }

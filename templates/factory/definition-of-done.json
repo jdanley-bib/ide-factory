@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "tiers": {
+    "T0": {
+      "items": []
+    },
+    "T1": {
+      "items": [
+        { "id": "demo-accepted", "kind": "derived", "source": "po-acceptance" },
+        { "id": "metric-and-baseline-recorded", "kind": "manual" },
+        { "id": "tracker-updated", "kind": "manual" }
+      ]
+    },
+    "T2": {
+      "items": [
+        { "id": "demo-accepted", "kind": "derived", "source": "po-acceptance" },
+        { "id": "metric-and-baseline-recorded", "kind": "manual" },
+        { "id": "tracker-updated", "kind": "manual" },
+        { "id": "flag-recorded", "kind": "manual" },
+        { "id": "release-note-present", "kind": "derived", "source": "path", "path": "CHANGELOG.md" }
+      ]
+    },
+    "T3": {
+      "items": [
+        { "id": "demo-accepted", "kind": "derived", "source": "po-acceptance" },
+        { "id": "metric-and-baseline-recorded", "kind": "manual" },
+        { "id": "tracker-updated", "kind": "manual" },
+        { "id": "flag-recorded", "kind": "manual" },
+        { "id": "release-note-present", "kind": "derived", "source": "path", "path": "CHANGELOG.md" },
+        { "id": "change-archived", "kind": "derived", "source": "change-archived", "when": "after-complete" }
+      ]
+    }
+  }
+}
