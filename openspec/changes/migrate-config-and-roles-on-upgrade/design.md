@@ -56,11 +56,11 @@ The plan (and the existing drift/setup reporting) names the legacy layout when n
 
 No data migration is needed to ship this change: the flags are additive on `upgrade`. Adopting projects run `idefactory upgrade --plan-migrations`, review the additions, then `idefactory upgrade --apply-migrations`. Rollback is removing the flags (code revert); files created by an applied migration are ordinary template files, removable by hand or `git revert` of the adopting commit — no migration undo command is added.
 
-## Open Questions
+## Resolved Questions
 
-These defaults are assumed in the specs above; Jason should confirm or change them before the apply phase, since each would change the spec scenarios:
+Jason confirmed the proposed defaults on all four questions before implementation (2026-12-15):
 
-- Absent JSON keys: assumed migrations may merge absent keys (`reflection.share: undecided`, missing profile entries) into existing config files. Stricter alternative: existing files are never touched at all, and those keys stay manual.
-- Roster text: assumed `team.md`/`routing.md` are never rewritten by migrations, even when they match an older shipped rendering exactly. Alternative: refresh a provably pristine roster file.
-- Skipped malformed JSON: assumed reported-and-skipped with the adapter exit code unchanged. Alternative: treat it as a conflict (exit 3) like a preserved adapter file.
-- Run shape: assumed `--apply-migrations` also performs the normal adapter sync in the same run. Alternative: migrations only, leaving adapters untouched.
+- Absent JSON keys: confirmed — migrations may merge absent keys (`reflection.share: undecided`, missing profile entries) into existing config files, never changing an existing value.
+- Roster text: confirmed — `team.md`/`routing.md` are never rewritten by migrations, even when pristine, because a deliberate roster rewrite is what `--force-roster` is for; migrations leave that path and its overwrite warning as the only roster-refresh route.
+- Skipped malformed JSON: confirmed — reported-and-skipped with the adapter exit code unchanged.
+- Run shape: confirmed — `--apply-migrations` also performs the normal adapter sync in the same run.

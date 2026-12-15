@@ -19,7 +19,7 @@ import {
 import { workIndexPath, workItemsDir } from './work.mjs';
 import { syncAdapters } from './adapter-sync.mjs';
 import { runOpenspec } from './openspec-cli.mjs';
-import { writeShareSetting } from './reflection-consent.mjs';
+import { addUndecidedShareSetting, writeShareSetting } from './reflection-consent.mjs';
 import { readSelection, recordSelectionIfAbsent, toolFor } from './tools.mjs';
 import { PRODUCT_CONTEXT_FILES } from './product-context.mjs';
 
@@ -86,13 +86,229 @@ export function upgradeProject(project, options = {}) {
   if (!fs.existsSync(path.join(project, '.factory', 'team.md'))) {
     throw new ClassifiedError('factory-not-initialized', 'No .factory/ team state. Run idefactory init first.');
   }
+  const migrationMode = Boolean(options.applyMigrations);
   const sync = syncAdapters(project, { command: 'upgrade', ...syncOptions(options), dryRun: Boolean(options.dryRun) });
-  const rosterWarnings = rosterDriftWarnings(project);
-  if (options.dryRun) return { sync, reflection: null, rosterWarnings };
+  let rosterWarnings = rosterDriftWarnings(project);
+  if (options.dryRun && !migrationMode) return { sync, reflection: null, rosterWarnings };
+  if (options.dryRun && migrationMode) {
+    const plan = planMigrations(project);
+    return {
+      sync,
+      reflection: null,
+      rosterWarnings,
+      migrations: { plan, created: [], skipped: skippedOf(plan) },
+    };
+  }
+  if (migrationMode) {
+    if (options.share === 'on' || options.share === 'off') writeShareSetting(project, options.share);
+    const plan = planMigrations(project);
+    const applied = applyMigrationItems(project, plan);
+    rosterWarnings = rosterDriftWarnings(project);
+    const { summary } = sync.report;
+    const adaptersChanged = (summary.create || 0) + (summary.update || 0) + (summary.replace || 0) > 0;
+    if (adaptersChanged || applied.created.length) {
+      ledger(project, 'upgrade', {
+        adapters: summary,
+        ...(applied.created.length ? { migrationsCreated: applied.created } : {}),
+      });
+    }
+    return {
+      sync,
+      reflection: options.share === 'on' || options.share === 'off' ? { share: options.share } : null,
+      rosterWarnings,
+      migrations: { plan, created: applied.created, skipped: applied.skipped },
+    };
+  }
   const productCreated = writeProductContextTemplates(project);
   if (options.share === 'on' || options.share === 'off') writeShareSetting(project, options.share);
   ledger(project, 'upgrade', { adapters: sync.report.summary, ...(productCreated.length ? { productContextCreated: productCreated } : {}) });
   return { sync, reflection: options.share === 'on' || options.share === 'off' ? { share: options.share } : null, rosterWarnings };
+}
+
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function shippedProfiles() {
+  return JSON.parse(readText(path.join(templatesRoot, 'factory', 'profiles.json')));
+}
+
+function migrationFileRels() {
+  const rels = [];
+  for (const role of ROLES) {
+    rels.push(`agents/${role}/charter.md`, `agents/${role}/history.md`);
+  }
+  for (const name of PRODUCT_CONTEXT_FILES) rels.push(`product/${name}`);
+  rels.push('tiers.json');
+  return rels;
+}
+
+function skippedOf(plan) {
+  return plan.items
+    .filter((item) => item.status === 'skipped')
+    .map((item) => ({
+      path: item.path,
+      ...(item.key ? { key: item.key } : {}),
+      reason: item.reason,
+    }));
+}
+
+/**
+ * The read-only migration catalog for a legacy project: whole team-state files that are
+ * absent, and JSON keys that are absent from files that already exist. An existing file
+ * is `present` whatever its content; existing JSON values are never proposed for change.
+ */
+export function planMigrations(project) {
+  if (!fs.existsSync(path.join(project, '.factory', 'team.md'))) {
+    throw new ClassifiedError('factory-not-initialized', 'No .factory/ team state. Run idefactory init first.');
+  }
+  const items = [];
+  for (const rel of migrationFileRels()) {
+    items.push({
+      kind: 'file',
+      path: `.factory/${rel}`,
+      status: fs.existsSync(factoryPath(project, rel)) ? 'present' : 'add',
+    });
+  }
+  const profilesPath = '.factory/profiles.json';
+  const profilesAbs = factoryPath(project, 'profiles.json');
+  if (!fs.existsSync(profilesAbs)) {
+    items.push({ kind: 'file', path: profilesPath, status: 'add' });
+  } else {
+    let parsed = null;
+    let parseError = null;
+    try {
+      parsed = JSON.parse(readText(profilesAbs));
+    } catch (error) {
+      parseError = error;
+    }
+    if (parseError) {
+      items.push({ kind: 'json-key', path: profilesPath, key: null, status: 'skipped', reason: `.factory/profiles.json does not parse: ${parseError.message}` });
+    } else if (!isPlainObject(parsed)) {
+      items.push({ kind: 'json-key', path: profilesPath, key: null, status: 'skipped', reason: '.factory/profiles.json is not a JSON object' });
+    } else {
+      for (const [key, value] of Object.entries(shippedProfiles())) {
+        items.push({
+          kind: 'json-key',
+          path: profilesPath,
+          key,
+          value,
+          status: Object.hasOwn(parsed, key) ? 'present' : 'add',
+        });
+      }
+    }
+  }
+  const configPathDisplay = '.factory/config.json';
+  const configKey = 'reflection.share';
+  const configAbs = factoryPath(project, 'config.json');
+  if (!fs.existsSync(configAbs)) {
+    items.push({ kind: 'json-key', path: configPathDisplay, key: configKey, status: 'skipped', reason: '.factory/config.json is absent' });
+  } else {
+    let parsed = null;
+    let parseError = null;
+    try {
+      parsed = JSON.parse(readText(configAbs));
+    } catch (error) {
+      parseError = error;
+    }
+    if (parseError) {
+      items.push({ kind: 'json-key', path: configPathDisplay, key: configKey, status: 'skipped', reason: `.factory/config.json does not parse: ${parseError.message}` });
+    } else if (!isPlainObject(parsed)) {
+      items.push({ kind: 'json-key', path: configPathDisplay, key: configKey, status: 'skipped', reason: '.factory/config.json is not a JSON object' });
+    } else if (parsed.reflection !== undefined && !isPlainObject(parsed.reflection)) {
+      items.push({ kind: 'json-key', path: configPathDisplay, key: configKey, status: 'skipped', reason: '.factory/config.json reflection is not an object' });
+    } else {
+      items.push({
+        kind: 'json-key',
+        path: configPathDisplay,
+        key: configKey,
+        value: 'undecided',
+        status: parsed.reflection && 'share' in parsed.reflection ? 'present' : 'add',
+      });
+    }
+  }
+  return { items, legacyTools: readSelection(project) === undefined };
+}
+
+function applyMigrationItems(project, plan) {
+  const created = [];
+  const skipped = skippedOf(plan);
+  for (const item of plan.items) {
+    if (item.kind !== 'file' || item.status !== 'add') continue;
+    const rel = item.path.slice('.factory/'.length);
+    const to = factoryPath(project, rel);
+    if (writeIfMissing(to, readText(path.join(templatesRoot, 'factory', rel)))) {
+      created.push(item.path);
+    }
+  }
+  const jsonAdds = new Map();
+  for (const item of plan.items) {
+    if (item.kind !== 'json-key' || item.status !== 'add' || !item.key) continue;
+    if (!jsonAdds.has(item.path)) jsonAdds.set(item.path, []);
+    jsonAdds.get(item.path).push(item);
+  }
+  for (const [display, group] of jsonAdds) {
+    if (display === '.factory/config.json') {
+      try {
+        if (addUndecidedShareSetting(project)) created.push(`${display}#reflection.share`);
+      } catch (error) {
+        skipped.push({ path: display, key: 'reflection.share', reason: error.message || String(error) });
+      }
+      continue;
+    }
+    const rel = display.slice('.factory/'.length);
+    const abs = factoryPath(project, rel);
+    let parsed;
+    try {
+      parsed = JSON.parse(readText(abs));
+    } catch (error) {
+      skipped.push({ path: display, reason: `${display} does not parse: ${error.message}` });
+      continue;
+    }
+    if (!isPlainObject(parsed)) {
+      skipped.push({ path: display, reason: `${display} is not a JSON object` });
+      continue;
+    }
+    let changed = false;
+    for (const item of group) {
+      if (Object.hasOwn(parsed, item.key)) continue;
+      parsed[item.key] = item.value;
+      changed = true;
+      created.push(`${display}#${item.key}`);
+    }
+    if (changed) writeText(abs, `${JSON.stringify(parsed, null, 2)}\n`);
+  }
+  return { created, skipped };
+}
+
+function migrationItemLabel(item) {
+  return item.key ? `${item.path}#${item.key}` : item.path;
+}
+
+export function formatMigrationPlan(plan) {
+  const lines = plan.items.map((item) => {
+    const label = migrationItemLabel(item);
+    if (item.status === 'add') {
+      const value = item.kind === 'json-key' && item.value !== undefined ? ` = ${JSON.stringify(item.value)}` : '';
+      return `  add ${label}${value}`;
+    }
+    if (item.status === 'present') return `  present ${label}`;
+    return `  skipped ${label}: ${item.reason}`;
+  });
+  if (plan.legacyTools) {
+    lines.push('  note: legacy layout (no tool selection recorded). Record one with: idefactory tools set <tool>... | none');
+  }
+  return lines;
+}
+
+export function formatMigrationResult(migrations) {
+  const lines = [];
+  for (const entry of migrations.created) lines.push(`  created ${entry}`);
+  for (const item of migrations.skipped) {
+    const label = item.key ? `${item.path}#${item.key}` : item.path;
+    lines.push(`  skipped ${label}: ${item.reason}`);
+  }
+  return lines;
 }
 
 function normalizeText(text) {

@@ -46,6 +46,23 @@ export function writeShareSetting(project, value) {
   writeFactoryConfig(project, { ...config, reflection: { ...reflection, share: value } });
 }
 
+/**
+ * Add `reflection.share: undecided` only when the key is absent, leaving every other key
+ * (including an existing `reflection.share` of any value) as it was. Returns whether it wrote.
+ * A non-object `reflection` value is left alone and reported as not written.
+ */
+export function addUndecidedShareSetting(project) {
+  const config = readFactoryConfig(project);
+  if (config.reflection !== undefined
+    && (!config.reflection || typeof config.reflection !== 'object' || Array.isArray(config.reflection))) {
+    return false;
+  }
+  const reflection = config.reflection ?? {};
+  if ('share' in reflection) return false;
+  writeFactoryConfig(project, { ...config, reflection: { ...reflection, share: 'undecided' } });
+  return true;
+}
+
 export function describeShare(state) {
   const lines = [
     `reflection.share: ${state.setting}`,
