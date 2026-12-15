@@ -65,6 +65,8 @@ const MUTATING = new Set([
   'verify run',
   'verify import',
   'demo record',
+  'accept-outcome',
+  'accept',
   'red reuse',
   'red waive',
   'red invalidate',

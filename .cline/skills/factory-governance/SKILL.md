@@ -40,6 +40,8 @@ Before any external effect, run `idefactory authorize --change <name> --action <
 
 For the human plan review gate (`planReview` in `.factory/tiers.json`, default `false` for `T0` and `true` for `T1`–`T3`), a human approves the `value-brief.md` and `tasks.md` digest with `idefactory plan approve <change> --approver <id> --note "<why>"` (verified principal required under policy v2) before `sync-tasks` creates items or after edits invalidate the digest. Do not run `plan approve` yourself.
 
+For the PO acceptance gate (`outcomeAcceptance` in `.factory/tiers.json`, default `false` for `T0` and `true` for `T1`–`T3`), the PO agent records `idefactory accept-outcome <attemptId> --verdict <ACCEPT|ACCEPT_WITH_FOLLOWUP|REJECT_OUTCOME> --by <po-id>` bound to the demo and slice criteria, and a human PO records `idefactory accept <attemptId> --by <id>` (verified principal required under policy v2; never the implementer or the PO agent) before `complete` finishes a gated slice. Do not run `accept` yourself.
+
 ## Reflection
 
 Run `idefactory authorize --action share-report --target github:jdanley-bib/ide-factory` before submitting; `idefactory reflect submit` is allowed only when that reports `authorized: true`. On `false` (for example `sharing-off`), stop and report the `reason`. The agent does not run `idefactory reflect share on` for itself; only a human turns sharing on, because it is a project decision (`IDEFACTORY_REFLECTION_SHARE=0` disables it locally).

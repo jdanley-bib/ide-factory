@@ -136,6 +136,20 @@ export const BLOCKED_TABLE = {
       option('plan-approve', ['plan', 'approve'], 'idefactory plan approve {change} --approver <id> --note "<why>"', 'a human re-approving the updated value brief and tasks digest', true, (ctx) => Boolean(ctx.change)),
     ],
   },
+  'outcome-acceptance-missing': {
+    retry: 'only-after-change',
+    message: 'PO acceptance gate is enabled and no current PO outcome verdict is recorded for this attempt, or it is stale.',
+    options: [
+      option('accept-outcome', ['accept-outcome'], 'idefactory accept-outcome {attemptId} --verdict <ACCEPT|ACCEPT_WITH_FOLLOWUP|REJECT_OUTCOME> --by <po-id>', 'an accepted attempt with a valid demo record, judged by an identity other than the implementer\'s', true, (ctx) => Boolean(ctx.attemptId)),
+    ],
+  },
+  'outcome-human-missing': {
+    retry: 'only-after-change',
+    message: 'The PO outcome verdict is recorded but no human PO has accepted it.',
+    options: [
+      option('outcome-accept', ['accept'], 'idefactory accept {attemptId} --by <human-po-id> --note "<why>"', 'a person (the human PO) accepting the latest PO verdict, with an identity other than the implementer\'s and the PO agent\'s', true, (ctx) => Boolean(ctx.attemptId)),
+    ],
+  },
   'scrapped-branch-present': {
     retry: 'only-after-change',
     message: 'A local factory/<change> branch retained from an earlier scrap still exists. Delete or rename it before starting this change again.',

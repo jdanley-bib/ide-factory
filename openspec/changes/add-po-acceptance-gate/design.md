@@ -79,7 +79,7 @@ No data migration: verdicts and human acceptances are new append-only `attempt.e
 
 ## Open Questions
 
-Defaults below are what the specs currently encode; each needs a human answer before implementation, and a different answer amends the spec/task text first.
+Resolved 2026-12-15: Jason directed implementation to proceed on the proposed defaults below, which is what the specs encode. (One implementation note: the outcome gate runs after the existing completion criteria and before journaling, so other refusal reasons keep their existing messages; and a post-journal attempt mutation conflicts with the frozen journal by the existing recovery rules, which is stronger than the not-re-evaluated default in question 7.)
 
 1. **Command name for human acceptance**: keep the issue's literal `idefactory accept` despite `attempt accept` and `approve --action accept` already existing, or rename (e.g. `idefactory outcome accept <attemptId>`)? (Proposed default: keep `idefactory accept` as specified, with disambiguating help.)
 2. **Verdict stage**: verdict only on an `accepted` attempt (specified), or also while `awaiting-review` so the PO can judge in parallel with review? (Proposed default: `accepted` only.)

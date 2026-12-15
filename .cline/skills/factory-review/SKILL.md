@@ -14,6 +14,8 @@ Accept only when the attempt's recorded evidence satisfies the work item, as the
 
 Record both `outcome` (`met`, `partly`, or `not met`) and `proportionality` (`fine`, `excessive`, or `insufficient` for the work item's risk tier) when accepting an attempt via `idefactory attempt accept <attemptId> --by <id> --outcome <value> --proportionality <value> [--note <text>]` (or in `--evidence-file`). An attempt with `outcome` `not met` cannot be accepted, and `outcome` `partly` requires non-empty `notes`.
 
+Reviewer acceptance is not PO acceptance: for tiers with `outcomeAcceptance` on, the Product Owner agent then records `idefactory accept-outcome <attemptId> --verdict <ACCEPT|ACCEPT_WITH_FOLLOWUP|REJECT_OUTCOME> --by <po-id>` against the demo, and only a human records `idefactory accept <attemptId> --by <id>`. Never run `accept` yourself; `complete` refuses a gated slice until both records exist.
+
 Before you record the verdict, check the evidence with `idefactory attempt preflight <attemptId> accepted --evidence-file <path>` (or `rejected`). It changes nothing and reports what the transition would refuse, so a refused transition does not cost a step.
 
 On rejection, record the verdict and its findings with `idefactory attempt transition <attemptId> rejected --evidence-file <file>`, where the file holds one JSON object with `reviewerId`, `verdict` of `REJECT`, `notes`, and `findings`: a list of records, each with `id`, `location`, `severity` (`blocker`, `major`, or `minor`), `evidence`, and `requiredChange`. Do not create a lockout. Below the rejection cap the factory opens the next attempt and lists the findings in its implementer packet; it writes a lockout itself only at the cap or for an integrity violation.

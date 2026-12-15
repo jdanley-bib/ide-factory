@@ -31,6 +31,8 @@ export const AUTHORITY = Object.freeze({
   'verified-tier-approval': gate('human', 'principal', 'approve a T3 work item with a verified principal under policy version 2'),
   'triage-approve': gate('human', 'identity', 'approve or close a triaged defect before implementation', { principalUnderV2: true }),
   'plan-approve': gate('human', 'identity', 'approve a change plan (value brief and tasks digest) before syncing or starting work', { principalUnderV2: true }),
+  'accept-outcome': gate('independent', 'identity', 'record the PO agent outcome verdict for an accepted attempt, with an identity other than the implementer'),
+  'outcome-accept': gate('human', 'identity', 'human PO accepts the latest PO outcome verdict, with an identity other than the implementer and the PO agent', { principalUnderV2: true }),
   'triage-reject': gate('human', 'identity', 'reject a triage packet and request reinvestigation', { principalUnderV2: true }),
   'scrap-change': gate('human', 'identity', 'scrap an OpenSpec change and remove its factory metadata', { principalUnderV2: true }),
   'clear-scrapped-branch': gate('human', 'none', 'delete or rename a retained factory/<change> git branch after scrap'),
@@ -103,6 +105,8 @@ export const EVENT_GATES = Object.freeze({
   'run.new-run': 'new-run',
   'triage.approved': 'triage-approve',
   'plan.approved': 'plan-approve',
+  'outcome.verdict': 'accept-outcome',
+  'outcome.humanAccepted': 'outcome-accept',
   'triage.rejected': 'triage-reject',
   'change.scrapped': 'scrap-change',
 });

@@ -285,6 +285,7 @@ export function evaluateCheckKind(attempt, kind, rawEntry, {
   project,
   snapshot,
   requireCleanWorktree = true,
+  exemptPaths = [],
 }) {
   const results = [
     ...(attempt.evidence?.verification || []),
@@ -303,6 +304,7 @@ export function evaluateCheckKind(attempt, kind, rawEntry, {
         entry: { argv: rawEntry.argv, commandDigest: registryDigest, cwdPolicy: rawEntry.cwdPolicy, timeoutMs: rawEntry.timeoutMs, artifacts: rawEntry.artifacts || [] },
         snapshot,
         requireCleanWorktree,
+        exemptPaths,
       });
     } catch (error) {
       verdict = { valid: false, kind: 'untrusted', reason: error.message };
@@ -337,12 +339,13 @@ export function unpassedChecks(attempt, required, {
   project,
   stopAtFirst = false,
   requireCleanWorktree = true,
-  snapshot = gitSnapshot(project),
+  exemptPaths = [],
+  snapshot = gitSnapshot(project, { exemptPaths }),
 }) {
   const unpassed = [];
   for (const kind of required) {
     const rawEntry = assertMappedKind(rawChecks, kind);
-    const verdict = evaluateCheckKind(attempt, kind, rawEntry, { project, snapshot, requireCleanWorktree });
+    const verdict = evaluateCheckKind(attempt, kind, rawEntry, { project, snapshot, requireCleanWorktree, exemptPaths });
     if (!verdict.passed) {
       unpassed.push({ kind, reason: verdict.reason, state: verdict.state });
       if (stopAtFirst) break;

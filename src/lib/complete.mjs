@@ -11,6 +11,7 @@ import {
 } from './finalization-recovery.mjs';
 import { hasActiveLockout } from './govern.mjs';
 import { halted, ledger, readText } from './layout.mjs';
+import { evaluateOutcomeGate, outcomeExemptPaths } from './po-acceptance.mjs';
 import { assertMethodAccepted } from './red-method.mjs';
 import {
   assertPassingCliSecurityEvidence,
@@ -117,8 +118,24 @@ export function completeWorkItem(project, change, taskId, attemptId, options = {
   const { sourceRevision } = assertChecksPassed(project, attempt, requiredChecks, {
     allowDirtyWorktree: Boolean(resumeJournal),
     expectedSourceRevision: resumeJournal?.sourceRevision,
+    exemptPaths: outcomeExemptPaths(project, attempt),
   });
   assertPassingCliSecurityEvidence(project, attempt, item, requiredChecks);
+
+  // The outcome gate is evaluated after the existing completion criteria and
+  // before the finalization journal exists; a refusal writes no journal and
+  // changes no target. On resume (journal already persisted) the frozen
+  // journal stays authoritative and the gate is not re-run.
+  if (!journalExists) {
+    const outcomeGate = evaluateOutcomeGate(project, item, attempt);
+    if (!outcomeGate.allowed) {
+      throw new BlockedError(
+        outcomeGate.message,
+        outcomeGate.code,
+        { change, task: taskId, attemptId },
+      );
+    }
+  }
 
   const faultHook = typeof options.faultHook === 'function' ? options.faultHook : null;
   const completionDate = typeof options.completionDate === 'string' && options.completionDate.length > 0
@@ -174,8 +191,9 @@ export function completeWorkItem(project, change, taskId, attemptId, options = {
 
 function assertChecksPassed(project, attempt, required, options = {}) {
   const rawChecks = readCheckRegistry(project);
+  const exemptPaths = options.exemptPaths || [];
 
-  const { sourceRevision: headSha, worktreeClean } = resolveGitBinding(project);
+  const { sourceRevision: headSha, worktreeClean } = resolveGitBinding(project, { exemptPaths });
   if (!headSha) {
     throw new ClassifiedError('worktree-not-clean', 'complete requires a clean git worktree at the current HEAD');
   }
@@ -194,6 +212,7 @@ function assertChecksPassed(project, attempt, required, options = {}) {
     rawChecks,
     project,
     requireCleanWorktree: !options.allowDirtyWorktree,
+    exemptPaths,
   }).map((entry) => entry.reason);
 
   const unmetContext = { change: attempt.change, task: attempt.taskId, attemptId: attempt.id };
