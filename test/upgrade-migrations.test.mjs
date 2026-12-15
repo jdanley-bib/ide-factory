@@ -345,14 +345,14 @@ test('legacy layout is named in the plan and migrations never record a tool sele
   }
 });
 
-test('help and README document the migration flags, the --force-roster boundary, and tools set', async () => {
+test('help and install documentation document the migration flags, the --force-roster boundary, and tools set', async () => {
   const dir = await legacyProject();
   try {
-    const readme = template('../README.md');
-    assert.match(readme, /--plan-migrations/);
-    assert.match(readme, /--apply-migrations/);
-    assert.match(readme, /idefactory tools set <tool>\.\.\. \| none/);
-    assert.match(readme, /deliberate roster rewrite remains `idefactory init --force-roster`/);
+    const installDoc = template('../docs/install-and-tools.md');
+    assert.match(installDoc, /--plan-migrations/);
+    assert.match(installDoc, /--apply-migrations/);
+    assert.match(installDoc, /idefactory tools set <tool>\.\.\. \| none/);
+    assert.match(installDoc, /deliberate roster rewrite remains `idefactory init --force-roster`/);
 
     const help = await idefactory(dir, ['help', 'upgrade'], NEUTRAL);
     assert.equal(help.code, 0, help.err + help.out);

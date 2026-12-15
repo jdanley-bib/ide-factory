@@ -373,13 +373,13 @@ test('every shipped copy of factory-build and factory-run documents the evidence
   }
 });
 
-test('README and help document both evidence flags', async () => {
-  const readme = fs.readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
-  assert.match(readme, /--evidence-file/);
-  assert.match(readme, /`--evidence <json>`/);
-  assert.match(readme, /only one/i);
-  assert.match(readme, /UTF-16LE/);
-  assert.match(readme, /Remove-Item/);
+test('attempts documentation and help document both evidence flags', async () => {
+  const attemptsDoc = fs.readFileSync(path.join(repoRoot, 'docs/attempts-evidence-and-recovery.md'), 'utf8');
+  assert.match(attemptsDoc, /--evidence-file/);
+  assert.match(attemptsDoc, /`--evidence <json>`/);
+  assert.match(attemptsDoc, /only one/i);
+  assert.match(attemptsDoc, /UTF-16LE/);
+  assert.match(attemptsDoc, /Remove-Item/);
   const dir = tempProject();
   try {
     const help = await idefactory(dir, ['--help']);
@@ -550,14 +550,14 @@ test('each supported key refuses a value of the wrong type', () => {
   }));
 });
 
-test('README names each supported evidence key and the top-level notes form', () => {
-  const readme = fs.readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
-  const start = readme.indexOf('### Transition evidence');
-  assert.ok(start >= 0, 'README has a Transition evidence section');
-  const next = readme.indexOf('\n## ', start + 1);
-  const section = readme.slice(start, next >= 0 ? next : undefined);
+test('attempts documentation names each supported evidence key and the top-level notes form', () => {
+  const attemptsDoc = fs.readFileSync(path.join(repoRoot, 'docs/attempts-evidence-and-recovery.md'), 'utf8');
+  const start = attemptsDoc.indexOf('## Transition evidence');
+  assert.ok(start >= 0, 'attempts documentation has a Transition evidence section');
+  const next = attemptsDoc.indexOf('\n## ', start + 1);
+  const section = attemptsDoc.slice(start, next >= 0 ? next : undefined);
   for (const key of Object.keys(SUPPLIED_EVIDENCE_TYPES)) {
-    assert.match(section, new RegExp(`\`${key}\``), `README names ${key}`);
+    assert.match(section, new RegExp(`\`${key}\``), `attempts documentation names ${key}`);
   }
   assert.match(section, /"notes"/);
   assert.match(section, /unsupported evidence key/);

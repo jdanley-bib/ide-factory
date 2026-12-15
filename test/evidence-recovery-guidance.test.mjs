@@ -55,10 +55,10 @@ test('the build and review skills name the preflight in every copy', () => {
   }
 });
 
-test('the README names the code, the preflight, and the evidence file route', () => {
-  const readme = read('README.md');
-  assert.match(readme, /`invalid-evidence-input`/);
-  assert.match(readme, /idefactory attempt preflight <attemptId> <state>/);
-  assert.match(readme, /Recovering from a refused transition/);
-  assert.match(readme, /never an approval/);
+test('the attempts documentation names the code, the preflight, and the evidence file route', () => {
+  const attemptsDoc = read('docs/attempts-evidence-and-recovery.md');
+  assert.match(attemptsDoc, /`invalid-evidence-input`/);
+  assert.match(attemptsDoc, /idefactory attempt preflight <attemptId> <state>/);
+  assert.match(attemptsDoc, /Recovering from a refused transition/);
+  assert.match(attemptsDoc, /never an approval/);
 });

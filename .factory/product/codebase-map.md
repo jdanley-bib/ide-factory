@@ -6,7 +6,7 @@
 - `openspec/`: Project OpenSpec root with `openspec/config.yaml`, canonical capability specs under `openspec/specs/`, active changes under `openspec/changes/`, and archived changes under `openspec/changes/archive/`.
 - `test/` and `support/`: Node `node:test` test suite (`npm test` runs `node --import ./support/hermetic-test-env.mjs --test`) and hermetic test environment helpers.
 - `scripts/`: Maintenance scripts such as `scripts/build-adapter-history.mjs` (rebuilds `templates/adapter-history.json` after template changes) and `scripts/build-guidance.mjs` (regenerates `templates/factory/stop-rules.md` from the authority tables).
-- `docs/`: Cloud acceptance runbook and provider records under `docs/acceptance/`, plus the watchdog automation recipe.
+- `docs/`: Living documentation linked from the `README.md` hub — `docs/install-and-tools.md`, `docs/team-and-workflow.md`, `docs/gates-tiers-and-done.md`, `docs/attempts-evidence-and-recovery.md`, `docs/commands.md`, and `docs/cloud-and-board.md` — plus the cloud acceptance runbook (`docs/cloud-acceptance.md`), provider records under `docs/acceptance/`, and the watchdog automation recipe (`docs/watchdog-automation.md`).
 - `tools/`: Reference integrations not installed by `idefactory init`, currently `tools/ado-bridge/` (Azure DevOps service-hook filter for cloud runs).
 
 ## Key boundaries

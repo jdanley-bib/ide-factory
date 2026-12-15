@@ -1446,16 +1446,17 @@ test('every shipped copy of the build skill documents the red exception commands
   }
 });
 
-test('README and governance document the red exception commands and the stuck-first advice', () => {
-  const readme = fs.readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
+test('attempts documentation and governance document the red exception commands and the stuck-first advice', () => {
+  const attemptsDoc = fs.readFileSync(path.join(repoRoot, 'docs/attempts-evidence-and-recovery.md'), 'utf8');
+  const commandsDoc = fs.readFileSync(path.join(repoRoot, 'docs/commands.md'), 'utf8');
   const governance = fs.readFileSync(path.join(repoRoot, 'templates/factory/governance.md'), 'utf8');
-  for (const [label, text] of [['README', readme], ['governance', governance]]) {
+  for (const [label, text] of [['attempts documentation', attemptsDoc], ['governance', governance]]) {
     assert.match(text, /idefactory red reuse/, label);
     assert.match(text, /idefactory red waive/, label);
     assert.match(text, /--acknowledge-not-stuck/, label);
     assert.ok(text.includes(WAIVER_WARNING_SENTENCE), `${label} warning sentence`);
   }
-  assert.match(readme, /\| `idefactory red reuse` \/ `waive` \|/);
+  assert.match(commandsDoc, /\| `idefactory red reuse` \/ `waive` \|/);
 });
 
 test('help lists red reuse and red waive', async () => {
@@ -1815,7 +1816,7 @@ test('shipped red guidance names --invalid-red and the limits of a waiver', () =
   const copies = [
     'templates/skills/factory-build/SKILL.md',
     'templates/factory/governance.md',
-    'README.md',
+    'docs/attempts-evidence-and-recovery.md',
     ...['.agents', '.claude', '.cline', '.cursor', '.github'].map((dir) => `${dir}/skills/factory-build/SKILL.md`),
   ];
   for (const rel of copies) {
@@ -1826,7 +1827,7 @@ test('shipped red guidance names --invalid-red and the limits of a waiver', () =
   for (const rel of [
     'templates/skills/factory-build/SKILL.md',
     '.agents/skills/factory-build/SKILL.md',
-    'README.md',
+    'docs/attempts-evidence-and-recovery.md',
   ]) {
     const text = fs.readFileSync(path.join(repoRoot, rel), 'utf8');
     assert.match(text, /does not replace passing verification, independent review, or lockouts/, rel);

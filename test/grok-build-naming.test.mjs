@@ -45,9 +45,18 @@ test('the checker allows only the alias, .cursor/ paths, and the tool id', () =>
   assert.equal(disallowedCursorLines('the Cursor pull-request tool').length, 1);
 });
 
-test('shipped templates and the README say Grok Build, not Cursor', () => {
+test('shipped templates and the living documentation say Grok Build, not Cursor', () => {
   const templates = walk(path.join(repoRoot, 'templates')).filter((file) => !file.endsWith('adapter-history.json'));
-  assert.deepEqual(offenders(repoRoot, [...templates, path.join(repoRoot, 'README.md')]), []);
+  const livingDocs = [
+    'README.md',
+    'docs/install-and-tools.md',
+    'docs/team-and-workflow.md',
+    'docs/gates-tiers-and-done.md',
+    'docs/attempts-evidence-and-recovery.md',
+    'docs/commands.md',
+    'docs/cloud-and-board.md',
+  ].map((rel) => path.join(repoRoot, rel));
+  assert.deepEqual(offenders(repoRoot, [...templates, ...livingDocs]), []);
 });
 
 test('generated output for every tool says Grok Build, not Cursor', async () => {

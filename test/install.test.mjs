@@ -469,17 +469,19 @@ test('doctor warns on a missing Cline rule and requires the coordinator skill', 
   }
 });
 
-test('README tells a project how to install and who does the work', () => {
+test('documentation tells a project how to install and who does the work', () => {
   const readme = fs.readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
+  const installDoc = fs.readFileSync(path.join(repoRoot, 'docs/install-and-tools.md'), 'utf8');
   assert.match(readme, /idefactory init/);
   assert.match(readme, /The IDE's own model does the work/);
   assert.match(readme, /\.factory\/work/);
-  assert.match(readme, /\.cline\/rules\/factory\.md/);
-  assert.match(readme, /\.cline\/skills\/<name>\//);
-  assert.match(readme, /\.cline\/workflows\/factory-\*\.md/);
+  assert.match(installDoc, /\.cline\/rules\/factory\.md/);
+  assert.match(installDoc, /\.cline\/skills\/<name>\//);
+  assert.match(installDoc, /\.cline\/workflows\/factory-\*\.md/);
   assert.match(readme, /Node 24/);
   assert.match(readme, /Python 3\.14/);
   assert.doesNotMatch(readme, /--skip-semgrep/);
+  assert.doesNotMatch(installDoc, /--skip-semgrep/);
 });
 
 test('the CLI process does not execute a model binary on next', async () => {
@@ -559,7 +561,7 @@ test('new init sets policy version 1 without a verifier and reinstall preserves 
   }
 });
 
-test('factory-setup waits for confirmation and the README documents setup', async () => {
+test('factory-setup waits for confirmation and the install documentation documents setup', async () => {
   const dir = tempProject();
   try {
     assert.equal((await idefactory(dir, ['init'])).code, 0);
@@ -568,10 +570,10 @@ test('factory-setup waits for confirmation and the README documents setup', asyn
     assert.match(skill, /setup --detect/);
     assert.match(read(dir, '.cline/workflows/factory-setup.md'), /factory-setup/);
     assert.match(read(dir, '.agents/skills/factory-coordinator/SKILL.md'), /factory-setup/);
-    const readme = fs.readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
-    const section = readme.slice(
-      readme.indexOf('## Add it to a project'),
-      readme.indexOf('## How a change gets built'),
+    const installDoc = fs.readFileSync(path.join(repoRoot, 'docs/install-and-tools.md'), 'utf8');
+    const section = installDoc.slice(
+      installDoc.indexOf('## Add it to a project'),
+      installDoc.indexOf('## Choosing tools'),
     );
     assert.match(section, /idefactory setup/);
     assert.match(section, /--governance/);
