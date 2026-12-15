@@ -15,6 +15,7 @@ import { readValueBriefSlices, resolveTaskSlice } from './value-brief.mjs';
 import { describeException, listAttemptExceptions } from './red-exceptions.mjs';
 import { halted, ledger, readText, writeText, factoryPath } from './layout.mjs';
 import { describeProblems, resolveRequirements } from './required-checks.mjs';
+import { unknownRequirementWarnings } from './requirements.mjs';
 import { scanExistenceOnlyTests } from './risk-tiers.mjs';
 import { describeAttemptMethod, describeCoverage, describeMethod } from './red-method.mjs';
 import {
@@ -126,6 +127,10 @@ function computeSliceWarnings(project, change) {
   return warnings;
 }
 
+function syncWarnings(project, change) {
+  return [...computeSliceWarnings(project, change), ...unknownRequirementWarnings(project, change)];
+}
+
 export function syncTasks(project, change, _env, hooks = {}) {
   if (halted(project)) throw haltError();
   assertNoRetainedScrappedBranch(project, change);
@@ -150,11 +155,11 @@ export function syncTasks(project, change, _env, hooks = {}) {
 
   if (existing.length === 0) {
     const res = createInitialItems(project, change, tasks);
-    return { ...res, suggestions, drift: [], warnings: computeSliceWarnings(project, change) };
+    return { ...res, suggestions, drift: [], warnings: syncWarnings(project, change) };
   }
 
   const res = reconcileExistingItems(project, change, tasks, existing, hooks);
-  return { ...res, suggestions, warnings: computeSliceWarnings(project, change) };
+  return { ...res, suggestions, warnings: syncWarnings(project, change) };
 }
 
 function createInitialItems(project, change, tasks) {

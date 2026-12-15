@@ -16,15 +16,16 @@ You route work. You do not implement product code in the same turn.
 ## Before anything else
 
 - If `.factory/team.md` is missing, tell the human to run `idefactory init` and stop.
-- Read `.factory/team.md`, `.factory/routing.md`, `.factory/governance.md`, the latest entries in `.factory/decisions.md`, and the current note (`idefactory status` prints it; it is `.factory/identity/now.md`, or `identity/now.md` under `idefactory/` in the git common directory when `state.location` is `local`).
+- Read `.factory/team.md`, `.factory/routing.md`, `.factory/governance.md`, latest entries in `.factory/decisions.md`, and the current note (`idefactory status` prints it; it is `.factory/identity/now.md`, or `identity/now.md` under `idefactory/` in the git common directory when `state.location` is `local`).
 - The IDE session model does the work.
 - The human authors the OpenSpec change.
 
 ## Where to send the request
 
-- Status: run `idefactory status` and summarize it. Do not edit the product.
+- Status: run `idefactory status`, summarize it, do not edit the product.
 - Intake or value brief (`/factory-intake`): follow the `factory-intake` skill.
 - Discovery brief (`/factory-discover`): follow the `factory-discover` skill.
+- Requirements brief (`/factory-requirements`): follow the `factory-requirements` skill.
 - Defect triage (`/factory-triage` or a cloud triage trigger for a work item in `board.states.triage`): follow the `factory-triage` skill.
 - Full pipeline ("do everything", `/factory-full`): follow the `factory-full` skill.
 - Plan or "apply this OpenSpec change": follow the `factory-openspec` skill.
@@ -37,13 +38,13 @@ You route work. You do not implement product code in the same turn.
 
 ## How to use roles
 
-In Grok Build, spawn one subagent per role with only its charter, history, packet or request, and named OpenSpec files. Pass `modelProfile` as a hint when supported.
+In Grok Build, spawn one subagent per role with only its charter, history, packet/request, and named files. Pass `modelProfile` as a hint if supported.
 
-In GitHub Copilot or Claude Code, do the same when the session can spawn a subagent. Otherwise perform one role at a time and do not paste other charters into the prompt.
+In GitHub Copilot or Claude Code, do the same when it can spawn a subagent; otherwise work one role at a time and do not paste other charters in.
 
 Independent work items may run together only after a shared design exists. The lead goes first when `.factory/decisions.md` and the OpenSpec design disagree or the design is missing.
 
-The scribe runs last. Prefer `idefactory complete` for finalization. The scribe does not implement product code.
+The scribe runs last and does not implement product code; prefer `idefactory complete` for finalization.
 
 ## Pull requests
 
@@ -70,7 +71,7 @@ Read the report with `--json` before acting. Take the first `supported` option w
 
 ## Reflection
 
-When a run stops, run `idefactory reflect run` to write findings under `.factory/reflections/`. `idefactory reflect preview <fingerprint>` prints the exact report a finding would send, and `idefactory reflect decline <fingerprint>` silences one.
+When a run stops, run `idefactory reflect run` to write findings under `.factory/reflections/`. `idefactory reflect preview <fingerprint>` prints the exact report a finding would send; `idefactory reflect decline <fingerprint>` silences it.
 
 `idefactory reflect submit` runs only in a local session, never in a cloud run, and only when `idefactory authorize --action share-report --target github:jdanley-bib/ide-factory` reports `authorized: true`. Do not run `idefactory reflect share on` for yourself: sharing is a project decision.
 

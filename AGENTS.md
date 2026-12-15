@@ -5,8 +5,8 @@ This project uses the IDE-native factory. Team memory is `.factory/`. The human 
 
 - Grok Build rule: `.cursor/rules/factory.mdc`
 - Cline rule: `.cline/rules/factory.md`
-- Skills: `factory-coordinator`, `factory-intake`, `factory-discover`, `factory-triage`, `factory-openspec`, `factory-build`, `factory-run`, `factory-full`, `factory-governance`, `factory-scrap`
-- Commands: `/factory-status`, `/factory-intake`, `/factory-discover`, `/factory-triage`, `/factory-plan`, `/factory-build`, `/factory-run`, `/factory-full`, `/factory-review`, `/factory-scrap`
+- Skills: `factory-coordinator`, `factory-intake`, `factory-discover`, `factory-requirements`, `factory-triage`, `factory-openspec`, `factory-build`, `factory-run`, `factory-full`, `factory-governance`, `factory-scrap`
+- Commands: `/factory-status`, `/factory-intake`, `/factory-discover`, `/factory-requirements`, `/factory-triage`, `/factory-plan`, `/factory-build`, `/factory-run`, `/factory-full`, `/factory-review`, `/factory-scrap`
 - Read `.factory/governance.md` for the operational baseline.
 - Product context: `.factory/product/` (vision, personas, glossary, constraints, codebase map) when filled; packets excerpt filled files.
 - Append to `.factory/decisions.md` and agent histories. Do not truncate them.

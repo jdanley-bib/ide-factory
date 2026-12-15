@@ -92,6 +92,10 @@ export const COMMANDS = [
     description: 'Draft openspec/changes/<change>/discovery-brief.md from a tracker item or prose request',
   },
   {
+    name: 'factory-requirements',
+    description: 'Draft openspec/changes/<change>/requirements.md from the discovery brief',
+  },
+  {
     name: 'factory-triage',
     description: 'Investigate a defect read-only, record a structured triage packet, and stop at a human gate',
   },

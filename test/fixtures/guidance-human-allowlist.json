@@ -38,6 +38,16 @@
       "file": "templates/skills/factory-discover/SKILL.md",
       "sentence": "ask the human one question at a time",
       "gate": "product-decision"
+    },
+    {
+      "file": "templates/factory/agents/product-manager/charter.md",
+      "sentence": "ask the human for a discovery brief or confirmation to proceed",
+      "gate": "product-decision"
+    },
+    {
+      "file": "templates/skills/factory-requirements/SKILL.md",
+      "sentence": "ask the human for a discovery brief or confirmation to proceed",
+      "gate": "product-decision"
     }
   ]
 }
