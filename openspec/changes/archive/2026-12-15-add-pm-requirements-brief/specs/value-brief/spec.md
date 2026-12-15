@@ -1,14 +1,14 @@
 ## MODIFIED Requirements
 
 ### Requirement: Intake produces a structured value brief
-The `factory-intake` skill SHALL produce `openspec/changes/<change>/value-brief.md` from a tracker item or a prose request. The written `value-brief.md` SHALL contain:
-- a problem statement backed by cited evidence or explicit `ASSUMPTION` flags,
-- exactly one outcome metric with a baseline and a target,
+The `factory-intake` skill SHALL produce `openspec/changes/<change>/value-brief.md` from a tracker item or prose request. The written `value-brief.md` SHALL contain:
+- a problem with cited evidence or `ASSUMPTION` flags,
+- one outcome metric with baseline and target,
 - explicit non-goals,
 - 1 to 5 vertical slices, and
-- at most 3 open questions, each with a proposed default.
+- at most 3 open questions with proposed defaults.
 
-When the change has a `requirements.md`, the value brief SHALL also link the requirement ids it relies on, and SHALL reuse the outcome metric with its baseline and target from `requirements.md` instead of stating a different metric.
+With a `requirements.md`, the brief SHALL link relied-on requirement ids and reuse its outcome metric, baseline, and target.
 
 #### Scenario: Intake from a prose request or tracker item
 - **WHEN** `/factory-intake` runs on a tracker item or a prose request

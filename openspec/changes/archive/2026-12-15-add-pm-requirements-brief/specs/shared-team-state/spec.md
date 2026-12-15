@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Default roster
-The system SHALL record Lead, Product Owner, Analyst, Product Manager, Architect, Engineer, Test Engineer, Security Reviewer, Reviewer, and Scribe in `.factory/team.md`. Scribe SHALL be marked as not implementing product code, and Product Owner, Analyst, and Product Manager SHALL be listed as active. `.factory/routing.md` SHALL route intake / value-brief requests to Product Owner as primary and Lead as supporting, discovery requests to Analyst as primary, Lead as supporting, and Human PO as review, and requirements requests to Product Manager as primary, Lead as supporting, and Human PO as review.
+The system SHALL record Lead, Product Owner, Analyst, Product Manager, Architect, Engineer, Test Engineer, Security Reviewer, Reviewer, and Scribe in `.factory/team.md`, with Scribe marked as not implementing product code and Product Owner, Analyst, and Product Manager active. `.factory/routing.md` SHALL route intake/value-brief requests to Product Owner (Lead supporting), discovery to Analyst, and requirements to Product Manager (both Lead supporting, Human PO review).
 
 #### Scenario: Default team file
 - **WHEN** init finishes with the default preset
