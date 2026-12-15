@@ -7,7 +7,17 @@ import { repoRoot } from './helpers.mjs';
 import { findRedRequired } from './red-statements.mjs';
 
 const governance = fs.readFileSync(path.join(repoRoot, 'templates/factory/governance.md'), 'utf8');
-const readme = fs.readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
+const LIVING_DOCS = [
+  'README.md',
+  'docs/install-and-tools.md',
+  'docs/team-and-workflow.md',
+  'docs/gates-tiers-and-done.md',
+  'docs/attempts-evidence-and-recovery.md',
+  'docs/commands.md',
+  'docs/cloud-and-board.md',
+];
+const livingDocs = LIVING_DOCS.map((rel) => ({ rel, text: fs.readFileSync(path.join(repoRoot, rel), 'utf8') }));
+const readme = livingDocs[0].text;
 
 const OLD_STEP_5 = 'Completion fails closed unless every required check has a passing CLI record bound to the current clean HEAD, test checks have a recorded red failure, and the reviewer id differs from the implementer.';
 
@@ -38,11 +48,13 @@ test('governance rule 2 names the IDE session as the only model budget', () => {
   );
 });
 
-test('the README completion step does not require a red', () => {
+test('the hub completion step does not require a red and no living doc requires one', () => {
   const step5 = readme.split('\n').find((line) => line.includes('Completion fails closed'));
-  assert.ok(step5, 'README step 5 is present');
+  assert.ok(step5, 'hub completion step is present');
   assert.deepEqual(findRedRequired(step5), []);
-  assert.deepEqual(findRedRequired(readme), []);
+  for (const { rel, text } of livingDocs) {
+    assert.deepEqual(findRedRequired(text), [], rel);
+  }
 });
 
 test('the red check flags the old README step 5 sentence and passes optional wording', () => {

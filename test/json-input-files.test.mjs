@@ -102,11 +102,11 @@ test('a missing file and invalid JSON throw the underlying error for the caller 
   assert.throws(() => readJsonFile(bad), SyntaxError);
 });
 
-test('the README names every JSON file flag and the accepted encodings', () => {
-  const readme = fs.readFileSync(new URL('../README.md', import.meta.url), 'utf8');
-  const start = readme.indexOf('Every flag that names a JSON file reads it the same way');
+test('the attempts documentation names every JSON file flag and the accepted encodings', () => {
+  const attemptsDoc = fs.readFileSync(new URL('../docs/attempts-evidence-and-recovery.md', import.meta.url), 'utf8');
+  const start = attemptsDoc.indexOf('Every flag that names a JSON file reads it the same way');
   assert.ok(start > 0, 'the section exists');
-  const section = readme.slice(start, readme.indexOf('\n\n', start));
+  const section = attemptsDoc.slice(start, attemptsDoc.indexOf('\n\n', start));
   for (const flag of ['--evidence-file', '--result-file', '--argv-file', '--decisions-file', '--snapshot', '--threads-file', '--file']) {
     assert.ok(section.includes(`\`${flag}\``), flag);
   }

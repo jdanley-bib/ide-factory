@@ -375,7 +375,7 @@ function surfaceTexts() {
   const help = spawnSync(process.execPath, [path.join(repoRoot, 'src/cli.mjs'), 'help', 'approve'], { encoding: 'utf8' });
   return {
     governance: fs.readFileSync(path.join(repoRoot, 'templates/factory/governance.md'), 'utf8'),
-    readme: fs.readFileSync(path.join(repoRoot, 'README.md'), 'utf8'),
+    gatesDoc: fs.readFileSync(path.join(repoRoot, 'docs/gates-tiers-and-done.md'), 'utf8'),
     skill: fs.readFileSync(path.join(repoRoot, 'templates/skills/factory-governance/SKILL.md'), 'utf8'),
     help: help.stdout,
   };
@@ -384,13 +384,13 @@ function surfaceTexts() {
 test('every surface names the same action list and names authorize', () => {
   const texts = surfaceTexts();
   assert.deepEqual(textsMissingActions(texts, actionIds()), []);
-  for (const name of ['governance', 'readme', 'skill']) assert.match(texts[name], /authorize/, name);
+  for (const name of ['governance', 'gatesDoc', 'skill']) assert.match(texts[name], /authorize/, name);
 });
 
 test('a row missing from a surface fails the consistency check and names the surface', () => {
   const missing = textsMissingActions(surfaceTexts(), [...actionIds(), 'fake-row']);
   assert.deepEqual(missing.sort(), [
-    'governance: fake-row', 'help: fake-row', 'readme: fake-row', 'skill: fake-row',
+    'gatesDoc: fake-row', 'governance: fake-row', 'help: fake-row', 'skill: fake-row',
   ]);
 });
 

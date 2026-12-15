@@ -103,9 +103,9 @@ test('upgrade gives a legacy install the help guidance and leaves an edited skil
   }
 });
 
-test('the README documents contextual help', () => {
-  const readme = read(repoRoot, 'README.md');
-  assert.match(readme, /idefactory help <command>/);
-  assert.match(readme, /idefactory help --json/);
-  assert.match(readme, /idefactory <command> --help/);
+test('the commands documentation documents contextual help', () => {
+  const commandsDoc = read(repoRoot, 'docs/commands.md');
+  assert.match(commandsDoc, /idefactory help <command>/);
+  assert.match(commandsDoc, /idefactory help --json/);
+  assert.match(commandsDoc, /idefactory <command> --help/);
 });

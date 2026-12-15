@@ -152,10 +152,12 @@ The printed `idefactory approve` usage line SHALL include `--principal-provider`
 - **AND** the approve usage line includes `--principal-subject`
 
 ### Requirement: Documented approve example names principal flags
-The README approve example SHALL include `--principal-provider` and `--principal-subject`.
+
+The approve example in the living documentation SHALL include `--principal-provider` and `--principal-subject`.
 
 #### Scenario: README example names the flags
-- **WHEN** the README gates section is read
+
+- **WHEN** the gates documentation is read
 - **THEN** its approve command example includes `--principal-provider`
 - **AND** its approve command example includes `--principal-subject`
 
@@ -219,9 +221,11 @@ A lockout command SHALL accept an identity outside the shared format when it exa
 - **THEN** the command exits with the existing distinct-resolver error
 
 ### Requirement: Action lists agree
-The governance rule text, the README gates section, the governance skill, command help, and the approve error message SHALL each list exactly the actions in the action table, and a test SHALL fail when any of them differs.
+
+The governance rule text, the gates documentation, the governance skill, command help, and the approve error message SHALL each list exactly the actions in the action table, and a test SHALL fail when any of them differs.
 
 #### Scenario: A new action is added to the table only
+
 - **WHEN** an action is added to the table and one text is not updated
 - **THEN** the consistency test fails naming that text
 
@@ -433,10 +437,12 @@ A hook that fails, times out, or exits non-zero SHALL NOT change the exit code o
 - **THEN** it is stopped and one `notification.failed` event records the code `timeout`
 
 ### Requirement: Notification recipes are documented
-The README and the factory-governance skill SHALL document a desktop notification recipe for macOS, Linux, and Windows, a Teams webhook recipe that keeps the URL in an environment variable, and the scheduled `approvals pending --notify` command for reminders.
+
+The living documentation and the factory-governance skill SHALL document a desktop notification recipe for macOS, Linux, and Windows, a Teams webhook recipe that keeps the URL in an environment variable, and the scheduled `approvals pending --notify` command for reminders.
 
 #### Scenario: Recipes present
-- **WHEN** the README and the shipped governance skill are read
+
+- **WHEN** the gates documentation and the shipped governance skill are read
 - **THEN** each names the `notify` setting, a desktop recipe, a Teams recipe, and the scheduled reminder command
 
 ### Requirement: Governance baseline rule 1 permits PO-drafted briefs

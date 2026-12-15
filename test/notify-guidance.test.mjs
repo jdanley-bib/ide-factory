@@ -10,8 +10,8 @@ function governanceCopies() {
   return ['templates/skills/factory-governance/SKILL.md', ...TOOL_ROOTS.map((root) => `${root}/skills/factory-governance/SKILL.md`)];
 }
 
-test('the README and every governance skill copy document notify, the recipes, and the scheduled reminder', () => {
-  for (const rel of ['README.md', ...governanceCopies()]) {
+test('the gates documentation and every governance skill copy document notify, the recipes, and the scheduled reminder', () => {
+  for (const rel of ['docs/gates-tiers-and-done.md', ...governanceCopies()]) {
     const text = fs.readFileSync(path.join(repoRoot, rel), 'utf8');
     assert.match(text, /"notify"/, `${rel} shows the notify setting`);
     assert.match(text, /notify-send/, `${rel} has a desktop recipe`);

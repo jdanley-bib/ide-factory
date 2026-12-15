@@ -60,9 +60,9 @@ test('a red skill that names a waiver keeps the warning and says the waiver repl
   }
 });
 
-test('the README stop-rule prose names the retry classes and the authority levels', () => {
-  const readme = read('README.md');
-  const section = readme.slice(readme.indexOf('### Blocked states'), readme.indexOf('### Autonomy report'));
+test('the attempts documentation stop-rule prose names the retry classes and the authority levels', () => {
+  const attemptsDoc = read('docs/attempts-evidence-and-recovery.md');
+  const section = attemptsDoc.slice(attemptsDoc.indexOf('## Blocked states'), attemptsDoc.indexOf('## Autonomy report'));
   for (const word of ['safe', 'only-after-change', 'never', '`agent`', '`independent`', '`human`']) {
     assert.ok(section.includes(word), word);
   }

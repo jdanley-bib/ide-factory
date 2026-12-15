@@ -31,22 +31,15 @@ export const SKILL_BUDGETS = Object.freeze({
   'factory-debug': FOCUSED_SKILL_BUDGET,
 });
 
-export const README_SECTION_BUDGETS = Object.freeze({
-  '## How a change gets built': 3500,
-  '## Gates and stops': 16000,
-  '## Commands': 5000,
+export const DOCUMENT_BUDGETS = Object.freeze({
+  'README.md': 10000,
+  'docs/install-and-tools.md': 18000,
+  'docs/team-and-workflow.md': 9000,
+  'docs/gates-tiers-and-done.md': 9000,
+  'docs/attempts-evidence-and-recovery.md': 10000,
+  'docs/commands.md': 11500,
+  'docs/cloud-and-board.md': 5500,
 });
-
-export function extractReadmeSection(text, heading) {
-  const normalized = text.replace(/\r\n/g, '\n');
-  const marker = `${heading}\n`;
-  const start = normalized.indexOf(marker);
-  if (start < 0) return null;
-  const rest = normalized.slice(start + marker.length);
-  const next = rest.search(/^## /m);
-  const body = next < 0 ? rest : rest.slice(0, next);
-  return `${marker}${body}`;
-}
 
 export function checkSkillBudgets(entries, budgets = SKILL_BUDGETS) {
   const violations = [];
@@ -64,17 +57,22 @@ export function checkSkillBudgets(entries, budgets = SKILL_BUDGETS) {
   return violations;
 }
 
-export function checkReadmeBudgets(readmeText, budgets = README_SECTION_BUDGETS) {
+export function checkDocumentBudgets(textsByFile, budgets = DOCUMENT_BUDGETS) {
   const violations = [];
-  for (const [heading, budget] of Object.entries(budgets)) {
-    const section = extractReadmeSection(readmeText, heading);
-    if (section === null) {
-      violations.push(`README.md is missing budgeted section "${heading}"`);
+  for (const [file, budget] of Object.entries(budgets)) {
+    const text = textsByFile[file];
+    if (text === undefined || text === null) {
+      violations.push(`"${file}" is missing (budget: ${budget} bytes)`);
       continue;
     }
-    const bytes = Buffer.byteLength(section, 'utf8');
+    const bytes = Buffer.byteLength(text, 'utf8');
     if (bytes > budget) {
-      violations.push(`README.md "${heading}" is ${bytes} bytes (budget: ${budget} bytes)`);
+      violations.push(`"${file}" is ${bytes} bytes (budget: ${budget} bytes)`);
+    }
+  }
+  for (const file of Object.keys(textsByFile)) {
+    if (budgets[file] === undefined) {
+      violations.push(`"${file}" has no configured size budget`);
     }
   }
   return violations;
@@ -96,9 +94,13 @@ test('every shipped skill template under templates/skills/*/SKILL.md fits within
   assert.deepEqual(checkSkillBudgets(entries), []);
 });
 
-test('every budgeted agent-read README.md section fits within its byte budget', () => {
-  const readme = fs.readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
-  assert.deepEqual(checkReadmeBudgets(readme), []);
+test('every budgeted living documentation file fits within its byte budget', () => {
+  const texts = {};
+  for (const rel of Object.keys(DOCUMENT_BUDGETS)) {
+    const file = path.join(repoRoot, rel);
+    texts[rel] = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+  }
+  assert.deepEqual(checkDocumentBudgets(texts), []);
 });
 
 test('an over-budget skill reports the file name, actual size, and budget', () => {
@@ -112,11 +114,10 @@ test('an over-budget skill reports the file name, actual size, and budget', () =
   assert.match(violations[0], new RegExp(String(FOCUSED_SKILL_BUDGET)));
 });
 
-test('an over-budget README section reports the section heading, actual size, and budget', () => {
-  const heading = '## Commands';
-  const oversized = `${heading}\n${'y'.repeat(5050)}\n`;
-  const violations = checkReadmeBudgets(oversized, { [heading]: 5000 });
+test('an over-budget documentation file reports the file, actual size, and budget', () => {
+  const violations = checkDocumentBudgets({ 'README.md': 'x'.repeat(10042) }, { 'README.md': 10000 });
   assert.equal(violations.length, 1);
-  assert.match(violations[0], /## Commands/);
-  assert.match(violations[0], /budget: 5000 bytes/);
+  assert.match(violations[0], /README\.md/);
+  assert.match(violations[0], /10042/);
+  assert.match(violations[0], /budget: 10000 bytes/);
 });

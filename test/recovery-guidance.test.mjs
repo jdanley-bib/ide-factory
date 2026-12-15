@@ -76,16 +76,16 @@ test('the shipped governance skill and baseline match the installed copies', () 
   assert.match(baseline, /keeps every evidence record/);
 });
 
-test('the README lockout section names the resolver rule and does not call the resolver a human', () => {
-  const readme = fs.readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
-  const paragraph = readme.split('\n').find((line) => line.startsWith('A lockout is an immutable record'));
+test('the attempts documentation lockout section names the resolver rule and does not call the resolver a human', () => {
+  const attemptsDoc = fs.readFileSync(path.join(repoRoot, 'docs/attempts-evidence-and-recovery.md'), 'utf8');
+  const paragraph = attemptsDoc.split('\n').find((line) => line.startsWith('A lockout is an immutable record'));
   assert.ok(paragraph, 'the lockout paragraph exists');
   assert.match(paragraph, /any identity other than the locked agent/);
   assert.match(paragraph, /policy version 2/);
   assert.match(paragraph, /does not verify that the resolver is a person/);
   assert.doesNotMatch(paragraph, /resolver[^.]*human|human[^.]*resolv/i);
-  assert.match(readme, /### Abandoning a live attempt/);
-  assert.match(readme, /`idefactory attempt abandon <attemptId> --by <id> --reason "text"`/);
+  assert.match(attemptsDoc, /## Abandoning a live attempt/);
+  assert.match(attemptsDoc, /`idefactory attempt abandon <attemptId> --by <id> --reason "text"`/);
 });
 
 test('installed review copies and the security-reviewer charter describe the security rejection', async () => {
