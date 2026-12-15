@@ -9,10 +9,13 @@
       "digest": "fe8807de9872bcd9a882bdebeb3871ee8559af758be354575d0433a478530b85"
     },
     ".agents/skills/factory-coordinator/SKILL.md": {
-      "digest": "6b8b0da0dc9897bb1dd870b22e2e7aacd9e2f651b4f7b505b3c845be11f335c2"
+      "digest": "bef22a867ce7130991faf8780c3371d51a089c9f668f7fc6f69fdaabea9c1390"
     },
     ".agents/skills/factory-debug/SKILL.md": {
       "digest": "819b623f33a19b2e32e07cb98bce666904d961f43033ae5f852caadf0961df2b"
+    },
+    ".agents/skills/factory-discover/SKILL.md": {
+      "digest": "e39f7375e3fa7ea94d17aa321f04cb1128368fe61a33c83e7585e2ae6f9d4c43"
     },
     ".agents/skills/factory-full/SKILL.md": {
       "digest": "9095e9532e4412d28f584d1037c7b59c7a97c135828f38eace0220dac603f7ab"
@@ -59,6 +62,9 @@
     ".claude/commands/factory-build.md": {
       "digest": "ce9470fd3848f588f4aa9a49f67638038ce28a98613e43e23af9951a6cb2c6e9"
     },
+    ".claude/commands/factory-discover.md": {
+      "digest": "c0170ca0f0f0b14b78cb50bc4e820362d44f5ed61252dc2e234a60f295dea44b"
+    },
     ".claude/commands/factory-full.md": {
       "digest": "598ebeffe15c77a633cc78c757580466fcecd9f4676050a4b9958f31a5db48ab"
     },
@@ -96,10 +102,13 @@
       "digest": "fe8807de9872bcd9a882bdebeb3871ee8559af758be354575d0433a478530b85"
     },
     ".claude/skills/factory-coordinator/SKILL.md": {
-      "digest": "6b8b0da0dc9897bb1dd870b22e2e7aacd9e2f651b4f7b505b3c845be11f335c2"
+      "digest": "bef22a867ce7130991faf8780c3371d51a089c9f668f7fc6f69fdaabea9c1390"
     },
     ".claude/skills/factory-debug/SKILL.md": {
       "digest": "819b623f33a19b2e32e07cb98bce666904d961f43033ae5f852caadf0961df2b"
+    },
+    ".claude/skills/factory-discover/SKILL.md": {
+      "digest": "e39f7375e3fa7ea94d17aa321f04cb1128368fe61a33c83e7585e2ae6f9d4c43"
     },
     ".claude/skills/factory-full/SKILL.md": {
       "digest": "9095e9532e4412d28f584d1037c7b59c7a97c135828f38eace0220dac603f7ab"
@@ -153,10 +162,13 @@
       "digest": "fe8807de9872bcd9a882bdebeb3871ee8559af758be354575d0433a478530b85"
     },
     ".cline/skills/factory-coordinator/SKILL.md": {
-      "digest": "6b8b0da0dc9897bb1dd870b22e2e7aacd9e2f651b4f7b505b3c845be11f335c2"
+      "digest": "bef22a867ce7130991faf8780c3371d51a089c9f668f7fc6f69fdaabea9c1390"
     },
     ".cline/skills/factory-debug/SKILL.md": {
       "digest": "819b623f33a19b2e32e07cb98bce666904d961f43033ae5f852caadf0961df2b"
+    },
+    ".cline/skills/factory-discover/SKILL.md": {
+      "digest": "e39f7375e3fa7ea94d17aa321f04cb1128368fe61a33c83e7585e2ae6f9d4c43"
     },
     ".cline/skills/factory-full/SKILL.md": {
       "digest": "9095e9532e4412d28f584d1037c7b59c7a97c135828f38eace0220dac603f7ab"
@@ -203,6 +215,9 @@
     ".cline/workflows/factory-build.md": {
       "digest": "84bf6cfde33104b0203940cc9f16c7ae18565a9cdf492436f8fe61208d6e4261"
     },
+    ".cline/workflows/factory-discover.md": {
+      "digest": "4f77654c1a39a7fecf610e434e10ba2e1d79bf7f67be998d4a0a03b65a212cd0"
+    },
     ".cline/workflows/factory-full.md": {
       "digest": "dfb2bec9b25951d75f6da0b7bdfb1d5e4678f0e3fc2c5eb11910ba0b5e2bf65c"
     },
@@ -235,6 +250,9 @@
     },
     ".cursor/commands/factory-build.md": {
       "digest": "ce9470fd3848f588f4aa9a49f67638038ce28a98613e43e23af9951a6cb2c6e9"
+    },
+    ".cursor/commands/factory-discover.md": {
+      "digest": "c0170ca0f0f0b14b78cb50bc4e820362d44f5ed61252dc2e234a60f295dea44b"
     },
     ".cursor/commands/factory-full.md": {
       "digest": "598ebeffe15c77a633cc78c757580466fcecd9f4676050a4b9958f31a5db48ab"
@@ -276,10 +294,13 @@
       "digest": "fe8807de9872bcd9a882bdebeb3871ee8559af758be354575d0433a478530b85"
     },
     ".cursor/skills/factory-coordinator/SKILL.md": {
-      "digest": "6b8b0da0dc9897bb1dd870b22e2e7aacd9e2f651b4f7b505b3c845be11f335c2"
+      "digest": "bef22a867ce7130991faf8780c3371d51a089c9f668f7fc6f69fdaabea9c1390"
     },
     ".cursor/skills/factory-debug/SKILL.md": {
       "digest": "819b623f33a19b2e32e07cb98bce666904d961f43033ae5f852caadf0961df2b"
+    },
+    ".cursor/skills/factory-discover/SKILL.md": {
+      "digest": "e39f7375e3fa7ea94d17aa321f04cb1128368fe61a33c83e7585e2ae6f9d4c43"
     },
     ".cursor/skills/factory-full/SKILL.md": {
       "digest": "9095e9532e4412d28f584d1037c7b59c7a97c135828f38eace0220dac603f7ab"
@@ -333,10 +354,13 @@
       "digest": "dfdb3cb45eba7e487276c7b60b2e1ddbb92af3747400a37d437a0d4ef96c30c9"
     },
     ".github/copilot-instructions.md#section": {
-      "digest": "c8545eeb53f4937b751f3e81e3be05369f1a28727b569d780e5ec1eb36239d4e"
+      "digest": "3db248292403a7529a21e565acb0a70ee83c8cb8c8f50d3a813502eafb8fb7f3"
     },
     ".github/prompts/factory-build.prompt.md": {
       "digest": "02739b2d0dc8fcfa73677752a2bae5707f2dbbf45ecfcfb5fc743c594807336d"
+    },
+    ".github/prompts/factory-discover.prompt.md": {
+      "digest": "11162f2a5636b51b73b440bb08f7dcee1917552fa003a68f067157049d9a5ce6"
     },
     ".github/prompts/factory-full.prompt.md": {
       "digest": "19cdab08837df0bd46472f0f5308ee40322367682a88a04498dd240a39ccae22"
@@ -375,10 +399,13 @@
       "digest": "fe8807de9872bcd9a882bdebeb3871ee8559af758be354575d0433a478530b85"
     },
     ".github/skills/factory-coordinator/SKILL.md": {
-      "digest": "6b8b0da0dc9897bb1dd870b22e2e7aacd9e2f651b4f7b505b3c845be11f335c2"
+      "digest": "bef22a867ce7130991faf8780c3371d51a089c9f668f7fc6f69fdaabea9c1390"
     },
     ".github/skills/factory-debug/SKILL.md": {
       "digest": "819b623f33a19b2e32e07cb98bce666904d961f43033ae5f852caadf0961df2b"
+    },
+    ".github/skills/factory-discover/SKILL.md": {
+      "digest": "e39f7375e3fa7ea94d17aa321f04cb1128368fe61a33c83e7585e2ae6f9d4c43"
     },
     ".github/skills/factory-full/SKILL.md": {
       "digest": "9095e9532e4412d28f584d1037c7b59c7a97c135828f38eace0220dac603f7ab"
@@ -423,10 +450,10 @@
       "digest": "08bb7b392e877ecd332b18444b8200ade375317ad056f11b5d1503710eb41c3f"
     },
     "AGENTS.md#section": {
-      "digest": "c8545eeb53f4937b751f3e81e3be05369f1a28727b569d780e5ec1eb36239d4e"
+      "digest": "3db248292403a7529a21e565acb0a70ee83c8cb8c8f50d3a813502eafb8fb7f3"
     },
     "CLAUDE.md#section": {
-      "digest": "c8545eeb53f4937b751f3e81e3be05369f1a28727b569d780e5ec1eb36239d4e"
+      "digest": "3db248292403a7529a21e565acb0a70ee83c8cb8c8f50d3a813502eafb8fb7f3"
     }
   }
 }

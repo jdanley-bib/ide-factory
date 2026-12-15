@@ -1,0 +1,15 @@
+# Tasks
+
+## 1. Analyst Role & Roster Templates
+
+- [x] 1.1 Add `'analyst'` to `ROLES` in `src/lib/layout.mjs`, add `templates/factory/agents/analyst/charter.md` (covering the `discovery-brief.md` structure, human-provided sources only with no network calls or web/market research, evidenced-or-`ASSUMPTION` tagging, facilitation limits, and non-implementation/no-scope-approval boundaries) and `templates/factory/agents/analyst/history.md`, and update `templates/factory/team.md` (9 roles, Analyst active) and `templates/factory/routing.md` (discovery row: Analyst primary, Lead supporting, Human PO review); verify with `node --test` that `idefactory init` in a temp directory creates `.factory/agents/analyst/{charter.md,history.md}` and writes the 9-role `team.md` and discovery routing row.
+- [x] 1.2 Verify `idefactory upgrade` in a project initialized before `analyst` existed preserves existing `.factory/team.md`, `.factory/routing.md`, and `.factory/agents/` while warning that the `analyst` role is missing and suggesting `idefactory init --force-roster`, extending the existing roster-drift test (no new install logic beyond task 1.1); verify with `node --test`.
+
+## 2. `/factory-discover` Skill & Tool Adapters
+
+- [x] 2.1 Add `factory-discover` to `COMMANDS` in `src/lib/adapters.mjs` (after `factory-intake`), create `templates/skills/factory-discover/SKILL.md` (brief sections, source limits, no network calls, claim tagging, one-question-at-a-time facilitation capped at 3 questions with defaults, derive-change-id behavior, and refusal to approve scope or its own brief) and `templates/commands/factory-discover.md`, update `templates/skills/factory-coordinator/SKILL.md` routing and the skill/command lists in `templates/fragments/instructions.md`, add the `factory-discover` focused-skill budget to `SKILL_BUDGETS` in `test/guidance-budget.test.mjs`, and add any needed exact-sentence `product-decision` entries for facilitation wording to `test/fixtures/guidance-human-allowlist.json`; verify with `node --test` that `idefactory init` installs `factory-discover` across Grok Build, Claude Code, GitHub Copilot, and Cline and that the guidance budget, human-phrasing, and adapter drift tests pass.
+- [x] 2.2 Add or extend tests asserting the Analyst charter and `factory-discover` skill state the source limits, no-network rule, evidenced-or-`ASSUMPTION` tagging (including unfilled product templates not counting as evidence), and the facilitation cap; verify with `node --test`.
+
+## 3. Repository Dogfooding & Product Personas
+
+- [x] 3.1 Refresh this repository's own `.factory/team.md`, `.factory/routing.md`, `.factory/agents/analyst/{charter.md,history.md}`, and installed adapter copies (`.cursor/`, `.claude/`, `.cline/`, `.agents/`, `.github/`, `AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`) to match the updated templates, and update `.factory/product/personas.md` to document the human's part in discovery and the Analyst agent's drafting role; verify by running `npm test` and confirming all roster/init, adapter-drift, and guidance tests pass.

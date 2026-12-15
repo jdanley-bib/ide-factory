@@ -24,6 +24,7 @@ You route work. You do not implement product code in the same turn.
 
 - Status: run `idefactory status` and summarize it. Do not edit the product.
 - Intake or value brief (`/factory-intake`): follow the `factory-intake` skill.
+- Discovery brief (`/factory-discover`): follow the `factory-discover` skill.
 - Defect triage (`/factory-triage` or a cloud triage trigger for a work item in `board.states.triage`): follow the `factory-triage` skill.
 - Full pipeline ("do everything", `/factory-full`): follow the `factory-full` skill.
 - Plan or "apply this OpenSpec change": follow the `factory-openspec` skill.
@@ -36,7 +37,7 @@ You route work. You do not implement product code in the same turn.
 
 ## How to use roles
 
-In Grok Build, spawn one subagent per role. The prompt contains only that role's charter, that role's history, the work packet or orchestration request, and the OpenSpec files named there. Pass the modelProfile from the request as a hint when the host supports model selection.
+In Grok Build, spawn one subagent per role with only its charter, history, packet or request, and named OpenSpec files. Pass `modelProfile` as a hint when supported.
 
 In GitHub Copilot or Claude Code, do the same when the session can spawn a subagent. Otherwise perform one role at a time and do not paste other charters into the prompt.
 

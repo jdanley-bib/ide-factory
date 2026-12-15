@@ -19,6 +19,8 @@ const ASK_HUMAN = /\bask (?:the|a|an) (?:human|person|people)\b/gi;
 const ASK_HUMAN_ALLOWLIST = {
   'templates/skills/factory-governance/SKILL.md': { count: 1, reason: 'record-approval: a person approves an external effect' },
   'templates/skills/factory-openspec/SKILL.md': { count: 1, reason: 'the human authors OpenSpec, so a conflict with decisions is theirs to settle' },
+  'templates/factory/agents/analyst/charter.md': { count: 1, reason: 'product-decision: the human answers discovery facilitation questions' },
+  'templates/skills/factory-discover/SKILL.md': { count: 1, reason: 'product-decision: the human answers discovery facilitation questions' },
 };
 
 function read(dir, rel) {
