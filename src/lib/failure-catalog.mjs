@@ -111,6 +111,14 @@ export const FAILURE_CATALOG = Object.freeze({
     "retry": "only-after-change",
     "message": "The required human or independent identity, verified principal, approval, or lockout decision must be satisfied; never suggest impersonation or bypass."
   },
+  "plan-approval-missing": {
+    "retry": "only-after-change",
+    "message": "A human plan approval is required before syncing or starting work on this change; run idefactory plan approve <change>."
+  },
+  "plan-approval-stale": {
+    "retry": "only-after-change",
+    "message": "The change's value-brief.md or tasks.md changed after plan approval; review what changed and re-approve with idefactory plan approve <change>."
+  },
   "reviewer-lockout": {
     "retry": "only-after-change",
     "message": "The required human or independent identity, verified principal, approval, or lockout decision must be satisfied; never suggest impersonation or bypass."

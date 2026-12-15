@@ -9,6 +9,7 @@ import { orderFindings } from './findings.mjs';
 import { describeReopens } from './attempt-reopen.mjs';
 import { latestRunSession } from './run-session.mjs';
 import { assertNoRetainedScrappedBranch } from './scrap.mjs';
+import { assertPlanApproved, evaluatePlanApproval } from './plan-review.mjs';
 import { classifyTask, defaultAcceptanceCriteria, parseFactoryBlock } from './classify.mjs';
 import { readValueBriefSlices, resolveTaskSlice } from './value-brief.mjs';
 import { describeException, listAttemptExceptions } from './red-exceptions.mjs';
@@ -131,6 +132,7 @@ export function syncTasks(project, change, _env, hooks = {}) {
   ensureWorkDirs(project);
   finishPendingRenumber(project, change);
   const tasks = loadChangeTasks(project, change);
+  assertPlanApproved(project, change, tasks);
   const suggestions = [];
   for (const task of tasks) {
     classifyTask({
@@ -412,19 +414,61 @@ function reconciliationError(change, previousIds, currentIds) {
 export function buildPacket(project, env, changeName) {
   if (halted(project)) throw haltError();
   const change = changeName || readActiveChange(project);
-  const item = change
-    ? selectReady(project, change)
-    : selectReadyAcrossChanges(project);
+  const planWarnings = [];
+  let item = null;
+  if (change) {
+    item = selectReady(project, change);
+    if (item && !itemHasAttempt(project, item)) {
+      assertPlanApproved(project, change, listWorkItems(project, change));
+    }
+  } else {
+    const allItems = listWorkItems(project);
+    const changes = [...new Set(allItems.map((i) => i.change))];
+    const blockedChanges = new Map();
+    for (const c of changes) {
+      const cItems = allItems.filter((i) => i.change === c);
+      const ready = selectReady(project, c);
+      if (!ready || itemHasAttempt(project, ready)) continue;
+      const evalRes = evaluatePlanApproval(project, c, cItems);
+      if (evalRes.required && evalRes.status !== 'valid') {
+        blockedChanges.set(c, evalRes);
+        const reason = evalRes.status === 'stale'
+          ? `stale (${evalRes.diff.summary})`
+          : 'missing';
+        planWarnings.push(`Warning: skipping ${c} because its plan approval is ${reason}. Run: ${evalRes.command}`);
+      }
+    }
+    const eligibleChanges = changes.filter((c) => !blockedChanges.has(c));
+    const candidates = eligibleChanges
+      .map((c) => selectReady(project, c))
+      .filter(Boolean);
+    if (candidates.length > 0) {
+      item = selectReadyAcrossChanges(project);
+      if (item && blockedChanges.has(item.change)) {
+        candidates.sort((a, b) => {
+          const pa = typeof a.slice?.priority === 'number' ? a.slice.priority : -Infinity;
+          const pb = typeof b.slice?.priority === 'number' ? b.slice.priority : -Infinity;
+          if (pb !== pa) return pb - pa;
+          return String(a.change).localeCompare(String(b.change));
+        });
+        item = candidates[0];
+      }
+    } else if (blockedChanges.size > 0) {
+      const [firstChange] = blockedChanges.keys();
+      assertPlanApproved(project, firstChange, allItems.filter((i) => i.change === firstChange));
+    }
+  }
   if (!item) {
     const waiting = waitingItems(project, change || undefined);
-    return { empty: true, text: `No ready To Do work item.\n${waitingText(waiting)}`, waiting };
+    return { empty: true, text: `No ready To Do work item.\n${waitingText(waiting)}`, waiting, warnings: planWarnings };
   }
   const config = readConfig(project);
   const role = primaryRole(item);
   const modelProfile = item.factory?.modelProfile || config.roles?.[role]?.modelProfile || 'coding-standard';
-  const text = renderPacket({ role, item, modelProfile, project });
+  const warningPrefix = planWarnings.length ? `${planWarnings.join('\n')}\n\n` : '';
+  const text = warningPrefix + renderPacket({ role, item, modelProfile, project });
   ledger(project, 'next', { role, change: item.change, task: item.id });
-  return { empty: false, text, role, task: item, item };
+  return { empty: false, text, role, task: item, item, warnings: planWarnings };
 }
 
 const WAITING_LIST_LIMIT = 3;

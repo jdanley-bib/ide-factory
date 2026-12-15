@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { initProject } from '../src/lib/install.mjs';
 import { setupProject } from '../src/lib/setup.mjs';
 import { approve } from '../src/lib/govern.mjs';
+import { approvePlan } from '../src/lib/plan-review.mjs';
 import { startAttempt, transitionAttempt } from '../src/lib/attempt.mjs';
 import { runFactory } from '../src/lib/orchestrate.mjs';
 import { buildStatusDocument } from '../src/lib/read-model.mjs';
@@ -23,6 +24,7 @@ async function makeProject() {
   const changeDir = path.join(dir, 'openspec', 'changes', 'demo');
   fs.mkdirSync(changeDir, { recursive: true });
   fs.writeFileSync(path.join(changeDir, 'tasks.md'), '# Tasks\n\n## 1. Slice A\n- [ ] 1.1 Item A\n\n## 2. Slice B\n- [ ] 2.1 Item B\n');
+  approvePlan(dir, 'demo', { approver: 'human-po', note: 'test setup' });
   execFileSync('git', ['init'], { cwd: dir, stdio: 'ignore' });
   execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: dir, stdio: 'ignore' });
   execFileSync('git', ['config', 'user.name', 'Test'], { cwd: dir, stdio: 'ignore' });

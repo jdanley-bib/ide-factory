@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { run } from '../src/lib/run.mjs';
+import { computePlanSnapshot, planApprovalPath } from '../src/lib/plan-review.mjs';
 import { resolveRequirements } from '../src/lib/required-checks.mjs';
 import { listWorkItems } from '../src/lib/work.mjs';
 
@@ -57,6 +58,46 @@ export function mapMissingCheckKinds(dir, change) {
 export async function idefactory(dir, args, extraEnv = {}, io = {}) {
   let out = '';
   let err = '';
+  if (
+    !io.rawPlanGate
+    && (args[0] === 'sync-tasks' || args[0] === 'next' || args[0] === 'run')
+    && !args.includes('--plan')
+    && fs.existsSync(path.join(dir, '.factory', 'tiers.json'))
+    && !fs.existsSync(path.join(dir, '.factory', 'HALT'))
+  ) {
+    const changesDir = path.join(dir, 'openspec', 'changes');
+    const targets = [];
+    if (args[0] === 'sync-tasks' && args[1] && !args[1].startsWith('-')) {
+      targets.push(args[1]);
+    } else if (fs.existsSync(changesDir)) {
+      for (const entry of fs.readdirSync(changesDir, { withFileTypes: true })) {
+        if (entry.isDirectory() && entry.name !== 'archive') targets.push(entry.name);
+      }
+    }
+    for (const changeName of targets) {
+      if (!fs.existsSync(path.join(changesDir, changeName, 'tasks.md'))) continue;
+      try {
+        const snap = computePlanSnapshot(dir, changeName);
+        const file = planApprovalPath(dir, changeName);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, `${JSON.stringify({
+          schemaVersion: 1,
+          change: changeName,
+          approver: 'test-po',
+          note: 'test fixture auto-approval',
+          approvedAt: new Date().toISOString(),
+          policyVersion: 1,
+          planDigest: snap.planDigest,
+          valueBriefDigest: snap.valueBriefDigest,
+          tasksDigest: snap.tasksDigest,
+          briefSections: snap.briefSections,
+          taskSnapshots: snap.taskSnapshots,
+        }, null, 2)}\n`);
+      } catch {
+        // Let the command itself surface any invalid config or change error.
+      }
+    }
+  }
   const code = await run([...args, '--path', dir], {
     cwd: dir,
     env: { ...process.env, ...extraEnv },

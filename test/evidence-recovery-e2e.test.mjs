@@ -273,7 +273,7 @@ test('a security-sensitive item still needs its security verdict and an independ
 test('after a recovered rejection the normal workflow runs to a finalized attempt, and the recovery approves nothing', async () => {
   const { dir, attemptId: first } = await reviewReady();
   const approvals = path.join(dir, '.factory/approvals');
-  const approvalFiles = () => fs.readdirSync(approvals).filter((name) => name !== '.gitkeep');
+  const approvalFiles = () => fs.readdirSync(approvals).filter((name) => name !== '.gitkeep' && name !== 'plans');
   assert.deepEqual(approvalFiles(), []);
 
   const refused = await transition(dir, first, 'rejected', ['--evidence', MANGLED]);

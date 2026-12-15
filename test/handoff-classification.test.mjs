@@ -159,7 +159,7 @@ test('a stray file makes the handoff evidence-stale and removing it lets a repea
     assert.equal(after.state, 'awaiting-review');
     assert.equal(JSON.stringify(after.evidence.verification), recordsBefore);
     assert.equal(after.history.at(-1).state, 'awaiting-review');
-    assert.deepEqual(fs.readdirSync(path.join(dir, '.factory/approvals')), ['.gitkeep']);
+    assert.deepEqual(fs.readdirSync(path.join(dir, '.factory/approvals')).filter((name) => name !== 'plans'), ['.gitkeep']);
   } finally {
     cleanup(dir);
   }

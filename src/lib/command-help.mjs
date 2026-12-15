@@ -1578,6 +1578,33 @@ export const COMMANDS = [
       examples: ['idefactory triage reject fix-billing-dup --approver lead-human --note "Repro misses retry path"'],
     },
   ),
+  group(
+    ['plan'],
+    'Human plan review gate commands.',
+    'idefactory plan approve <change> --approver <id> --note "<why>" [--principal-provider <id> --principal-subject <id>] [--json]',
+    [['plan', 'approve']],
+  ),
+  leaf(
+    ['plan', 'approve'],
+    'Record a human plan approval bound to the current value-brief.md and tasks.md SHA-256 digest.',
+    'idefactory plan approve <change> --approver <id> --note "<why>" [--principal-provider <id> --principal-subject <id>] [--json]',
+    {
+      arguments: [CHANGE_ARG],
+      flags: [
+        APPROVER_FLAG,
+        NOTE_FLAG,
+        ...PRINCIPAL_FLAGS,
+        JSON_FLAG('Print the plan approval record as JSON.'),
+        PATH_FLAG,
+      ],
+      examples: ['idefactory plan approve add-auth --approver human-po --note "Reviewed value brief and vertical slices"'],
+      notes: [
+        'Binds the approval to the SHA-256 digest of openspec/changes/<change>/value-brief.md (when present) and tasks.md.',
+        'Any subsequent edit to value-brief.md or tasks.md invalidates the approval until re-approved.',
+        'Under governance policy version 2, requires --principal-provider and --principal-subject matching --approver.',
+      ],
+    },
+  ),
 ];
 
 const GROUP_PATHS = new Set(
@@ -1624,6 +1651,7 @@ const GATED_COMMANDS = {
   'attempt reject': 'review-attempt',
   'method review': 'method-review',
   'triage approve': 'triage-approve',
+  'plan approve': 'plan-approve',
   'triage reject': 'triage-reject',
 };
 
