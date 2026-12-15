@@ -184,3 +184,15 @@ Note: Reviewed and accepted the README approve example
 Status: accepted
 Id: gate-complete-1-1
 Note: Approved completion of the README approve example
+
+## 2026-12-15 accepted publish-icm-1
+
+Status: accepted
+Id: publish-icm-1
+Note: Open PR for icm-restructure-cleanup: ICM audit cleanup plus local test speed/Windows fixes; GitHub CI baseline is the full-suite gate for task 4.1
+
+## 2026-12-15 accepted publish-icm-standing
+
+Status: accepted
+Id: publish-icm-standing
+Note: Open PR for icm-restructure-cleanup: ICM audit cleanup plus local test speed/Windows fixes; GitHub CI baseline is the full-suite gate for task 4.1

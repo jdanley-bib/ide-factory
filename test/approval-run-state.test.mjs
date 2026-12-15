@@ -31,7 +31,10 @@ function commitAll(dir) {
   git(dir, ['config', 'user.email', 'test@example.com']);
   git(dir, ['config', 'user.name', 'idefactory-test']);
   git(dir, ['add', '-A']);
-  git(dir, ['commit', '-m', 'checkpoint']);
+  const tree = git(dir, ['write-tree']);
+  let parent = '';
+  try { parent = git(dir, ['rev-parse', '--verify', '-q', 'HEAD']); } catch { parent = ''; }
+  git(dir, ['update-ref', 'HEAD', git(dir, ['commit-tree', tree, ...(parent ? ['-p', parent] : []), '-m', 'checkpoint'])]);
   return git(dir, ['rev-parse', 'HEAD']);
 }
 

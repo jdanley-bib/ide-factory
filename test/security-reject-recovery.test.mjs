@@ -34,7 +34,12 @@ function ensureCleanGitCommit(dir) {
     git(dir, ['config', 'user.name', 'idefactory-test']);
   }
   git(dir, ['add', '-A']);
-  if (git(dir, ['status', '--porcelain']).length > 0) git(dir, ['commit', '-m', 'checkpoint']);
+  if (git(dir, ['status', '--porcelain']).length > 0) {
+    const tree = git(dir, ['write-tree']);
+    let parent = '';
+    try { parent = git(dir, ['rev-parse', '--verify', '-q', 'HEAD']); } catch { parent = ''; }
+    git(dir, ['update-ref', 'HEAD', git(dir, ['commit-tree', tree, ...(parent ? ['-p', parent] : []), '-m', 'checkpoint'])]);
+  }
 }
 
 function ensureFactoryGitignore(dir) {

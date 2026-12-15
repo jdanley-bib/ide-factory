@@ -39,7 +39,12 @@ function git(cwd, args) {
 function commitAll(dir, message) {
   git(dir, ['add', '-A']);
   const status = git(dir, ['status', '--porcelain']);
-  if (status.length > 0) git(dir, ['commit', '-q', '-m', message]);
+  if (status.length > 0) {
+    const tree = git(dir, ['write-tree']);
+    let parent = '';
+    try { parent = git(dir, ['rev-parse', '--verify', '-q', 'HEAD']); } catch { parent = ''; }
+    git(dir, ['update-ref', 'HEAD', git(dir, ['commit-tree', tree, ...(parent ? ['-p', parent] : []), '-m', message])]);
+  }
   return git(dir, ['rev-parse', 'HEAD']);
 }
 

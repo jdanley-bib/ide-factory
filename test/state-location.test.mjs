@@ -41,7 +41,10 @@ function gitInit(dir) {
 
 function commitAll(dir, message) {
   git(dir, ['add', '-A']);
-  git(dir, ['commit', '-m', message]);
+  const tree = git(dir, ['write-tree']);
+  let parent = '';
+  try { parent = git(dir, ['rev-parse', '--verify', '-q', 'HEAD']); } catch { parent = ''; }
+  git(dir, ['update-ref', 'HEAD', git(dir, ['commit-tree', tree, ...(parent ? ['-p', parent] : []), '-m', message])]);
   return git(dir, ['rev-parse', 'HEAD']);
 }
 
@@ -174,7 +177,15 @@ test('a linked worktree shares the store of its clone', () => {
     git(dir, ['worktree', 'add', '-b', 'second', linked]);
     setLocation(dir, 'local');
     setLocation(linked, 'local');
-    assert.equal(localStoreRoot(linked), localStoreRoot(dir));
+    // On Windows the temp dir may be an 8.3 short path while git reports the
+    // long form for the linked worktree, and Node's realpath keeps the short
+    // form, so compare directory identity instead of path strings.
+    const linkedStore = localStoreRoot(linked);
+    const mainStore = localStoreRoot(dir);
+    fs.mkdirSync(linkedStore, { recursive: true });
+    fs.mkdirSync(mainStore, { recursive: true });
+    const identity = (p) => { const s = fs.statSync(p); return `${s.dev}:${s.ino}`; };
+    assert.equal(identity(linkedStore), identity(mainStore));
   } finally {
     cleanup(linked);
     cleanup(dir);

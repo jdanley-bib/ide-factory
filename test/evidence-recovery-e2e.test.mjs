@@ -36,7 +36,12 @@ function evidenceFile(value, options) {
 
 function commitAll(dir, message = 'checkpoint') {
   git(dir, ['add', '-A']);
-  if (git(dir, ['status', '--porcelain']).length > 0) git(dir, ['commit', '-q', '-m', message]);
+  if (git(dir, ['status', '--porcelain']).length > 0) {
+    const tree = git(dir, ['write-tree']);
+    let parent = '';
+    try { parent = git(dir, ['rev-parse', '--verify', '-q', 'HEAD']); } catch { parent = ''; }
+    git(dir, ['update-ref', 'HEAD', git(dir, ['commit-tree', tree, ...(parent ? ['-p', parent] : []), '-m', message])]);
+  }
 }
 
 /** A check that fails until fixed.flag exists, so a failing red is possible. */

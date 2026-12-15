@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 2,
+  "change": "icm-restructure-cleanup",
+  "task": "4.1",
+  "sourceRevision": "0b81cf6028f6ce66a641afc64a2ed662ef8fdbbe",
+  "action": "publish",
+  "target": "github:jdanley-bib/ide-factory",
+  "approver": "jason-danley",
+  "issuance": "2026-12-15T18:35:56.654Z",
+  "expiry": "2026-12-16T17:40:00Z",
+  "policyVersion": 2,
+  "principal": {
+    "provider": "local",
+    "subject": "jason-danley",
+    "issuer": "ide-factory-local",
+    "verifiedAt": "2026-12-15T18:35:56.703Z"
+  },
+  "note": "Open PR for icm-restructure-cleanup: ICM audit cleanup plus local test speed/Windows fixes; GitHub CI baseline is the full-suite gate for task 4.1"
+}

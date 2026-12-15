@@ -11,7 +11,7 @@ This runbook says what a cloud integration must show before anyone calls it prov
 
 ## The record
 
-A record is `docs/acceptance/<provider>-<transport>.md` with a front matter block. Top-level fields: `provider`, `transport`, `trigger`, `run` (automation or run identifier), `link`, `commit`, `pullRequest`, `time`, `producer` (the agent identity), and `reviewer`. The `behaviors:` block gives one outcome for each behavior below: `passed`, `failed`, `not-run`, or `not-available`. The `evidence:` block gives, for each `passed` behavior, the identifier that proves it. `test/cloud-acceptance-records.test.mjs` checks every record.
+A record is `docs/acceptance/<provider>-<transport>.md` with a front matter block. The records in this repository are `docs/acceptance/azure-devops-mcp.md` (every behavior `not-run`) and `docs/acceptance/github-automation.md` (`not-available`: no supported GitHub Automation transport here). Top-level fields: `provider`, `transport`, `trigger`, `run` (automation or run identifier), `link`, `commit`, `pullRequest`, `time`, `producer` (the agent identity), and `reviewer`. The `behaviors:` block gives one outcome for each behavior below: `passed`, `failed`, `not-run`, or `not-available`. The `evidence:` block gives, for each `passed` behavior, the identifier that proves it. `test/cloud-acceptance-records.test.mjs` checks every record.
 
 ## The seven required behaviors
 
