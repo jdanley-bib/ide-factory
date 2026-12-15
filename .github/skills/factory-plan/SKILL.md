@@ -11,7 +11,7 @@ Follow the `factory-coordinator` skill, then the `factory-openspec` skill.
 The IDE session model does the work. No model launcher is run. The human authors the OpenSpec change. Do not invent a product.
 
 1. If `.factory/team.md` is missing, tell the human to run `idefactory init` and stop.
-2. Read the change, then run `idefactory sync-tasks <change>` to upsert `.factory/work/` items.
+2. Read the change, then run `idefactory sync-tasks <change>` to upsert `.factory/work/` items. When the plan review gate is enabled for the change's tier (default `T1`–`T3`, off for `T0`), stop if `sync-tasks` reports `plan-approval-missing` or `plan-approval-stale` and report `idefactory plan approve <change> --approver <id> --note "<why>"` for a human to run (never run `plan approve` yourself).
 3. Do not implement product code in this skill unless the human also asked you to build.
 
 <!-- idefactory:owned -->
