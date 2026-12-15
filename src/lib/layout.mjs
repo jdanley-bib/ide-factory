@@ -69,6 +69,7 @@ function escapeRegExp(value) {
 }
 
 const MOVED_TOP_LEVEL = new Set([
+  'demo',
   'attempts',
   'observability',
   'orchestration',

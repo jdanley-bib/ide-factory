@@ -61,17 +61,17 @@ Digest-addressed filenames deduplicate identical bytes across recordings. Becaus
 Scanning is a small high-confidence pattern table in `demo-evidence.mjs` (key/token shapes such as cloud access keys, provider tokens, and PEM private-key headers) run over the script and each artifact decoded as UTF-8. secretlint is dev-only in this repo and absent in consumer installs, so requiring it would make `demo record` unavailable exactly where it is used; downloading it at record time is worse. A finding fails with new catalog code `demo-secret-detected` (retry `only-after-change`) whose message carries only the project-relative path and rule id — never the matched text — and a codes/digests-only control event (`demo.recorded` on success) follows the `verification.recorded` precedent.
 
 - **Alternative considered**: requiring a registered `secret-scan` check-params entry in `checks.json`. Rejected for v1: the registry runs argv against the project tree, not per-artifact files, and couples demo recording to check-registry setup.
-- **Known limitation**: binary artifacts (screenshots, recordings) are scanned as lossy UTF-8; secrets rendered visible in an image are not detectable this way. This is Open Question 2.
+- **Known limitation**: binary artifacts (screenshots, recordings) are scanned as lossy UTF-8; secrets rendered visible in an image are not detectable this way. Best-effort scanning for binaries was confirmed.
 
 New classified codes, all `only-after-change`: `demo-secret-detected`, `demo-artifact-invalid` (escapes root, not a readable file), `demo-artifact-too-large`, `demo-source-unbound` (dirty or unresolvable HEAD). Unknown attempts reuse `attempt-not-found`.
 
 ### 4. Size limits
 
-Defaults: per-file limit 10 MiB and combined (script + artifacts) limit 25 MiB, as exported constants in `demo-evidence.mjs`, enforced before storing. Values are Open Question 3 for confirmation before implementation.
+Defaults: per-file limit 10 MiB and combined (script + artifacts) limit 25 MiB, as exported constants in `demo-evidence.mjs`, enforced before storing. These defaults were confirmed as sufficient for now.
 
 ### 5. Status reuses the verification validity rule
 
-`demoStatus` mirrors `verifyStatus`: load attempt (`attempt-not-found` if absent), work item via `attempt.change`/`attempt.taskId`, latest `evidence.demo` record, criteria from `item.acceptanceCriteria`. State is `missing` with no records. Otherwise, in order: malformed record or stored path escaping its demo directory → `stale` (untrusted); `gitSnapshot` error, dirty path, or unresolvable HEAD → `stale`; revision ≠ HEAD → reuse `changedSince` (exported from `verification-evidence.mjs`) — git error or non-ancestor fails closed `stale`, any non-run-state changed path makes it `stale` naming the first such path, run-state-only changes stay valid; finally re-hash every stored file — missing or mismatched digest is `stale` naming the artifact. Coverage: a criterion is `covered` when the latest record is `valid`, else `missing`; JSON carries `schemaVersion: 1`, state, reason, revision, recordedAt, script/artifact references, and per-criterion entries with artifact digests. Collective coverage is Open Question 1.
+`demoStatus` mirrors `verifyStatus`: load attempt (`attempt-not-found` if absent), work item via `attempt.change`/`attempt.taskId`, latest `evidence.demo` record, criteria from `item.acceptanceCriteria`. State is `missing` with no records. Otherwise, in order: malformed record or stored path escaping its demo directory → `stale` (untrusted); `gitSnapshot` error, dirty path, or unresolvable HEAD → `stale`; revision ≠ HEAD → reuse `changedSince` (exported from `verification-evidence.mjs`) — git error or non-ancestor fails closed `stale`, any non-run-state changed path makes it `stale` naming the first such path, run-state-only changes stay valid; finally re-hash every stored file — missing or mismatched digest is `stale` naming the artifact. Coverage: a criterion is `covered` when the latest record is `valid`, else `missing`; JSON carries `schemaVersion: 1`, state, reason, revision, recordedAt, script/artifact references, and per-criterion entries with artifact digests. Collective coverage was confirmed sufficient for v1 (no per-artifact tagging).
 
 ### 6. Append-only records, latest wins
 
@@ -80,14 +80,16 @@ Recording appends; nothing edits earlier records (mirrors red histories). A seco
 ## Risks / Trade-offs
 
 - **[Risk] Pattern scan false positives block a legitimate demo** → Mitigation: high-confidence shapes only, run-id/path-only errors, and re-record after cleaning is the documented recovery; no override flag in v1 (an override would defeat the scan's purpose).
-- **[Risk] Video recordings exceed the size defaults** → Mitigation: limits are named constants with Open Question 3; status/record errors state the limit so the user can trim or split artifacts.
-- **[Risk] Untracked artifact inputs make the worktree dirty and recording refuses** → Mitigation: refusal names the dirty path; inputs should be committed or gitignored. Whether untracked inputs should be exempt is Open Question 4.
+- **[Risk] Video recordings exceed the size defaults** → Mitigation: limits are named constants at the confirmed defaults; record errors state the limit so the user can trim or split artifacts.
+- **[Risk] Untracked artifact inputs make the worktree dirty and recording refuses** → Mitigation: refusal names the dirty path; inputs should be committed or gitignored (confirmed: no exemption for input paths).
 - **[Risk] `.factory/demo/` bytes accumulate in the local store** → Mitigation: digest addressing dedupes identical files; scrap removes a change's demo directories with its attempts.
 - **[Risk] Exporting `changedSince` widens `verification-evidence.mjs` surface** → Mitigation: single-purpose export with existing tests pinning its behavior; no logic change.
 
-## Open Questions
+## Resolved Questions
 
-1. **Per-criterion coverage**: the issue's CLI (`--script`, `--artifact ...`) carries no per-artifact criterion mapping, so v1 status marks every criterion covered when the latest demo is valid, uncovered otherwise. Should artifacts instead be tagged per criterion (e.g. repeated `--criterion <index>` paired with `--artifact` via the existing sequence flags), making coverage per-artifact? (Recommended default: collective coverage for v1, as specified; tagging is a small follow-up once the PO acceptance gate consumes this evidence.)
-2. **Binary artifact scanning**: screenshots/recordings cannot be meaningfully secret-scanned as text. Should binary artifacts be recorded as `skipped-binary`, refused, or scanned best-effort as proposed (lossy decode, `passed` only)? (Recommended default: best-effort scan as proposed, with the limitation stated in help text.)
-3. **Size-limit values**: are 10 MiB per file / 25 MiB combined the right defaults for screenshots, transcripts, recordings, and logs? (Recommended default: as proposed; adjust constants before implementation if Jason prefers larger headroom for recordings.)
-4. **Untracked artifact inputs**: recording requires a clean worktree outside run-state, so a just-captured untracked screenshot refuses until committed or gitignored. Should the script/artifact input paths themselves be exempted from the dirty check for the `record` command only? (Recommended default: no exemption — commit or gitignore the inputs, matching how check artifacts are treated.)
+Confirmed by Jason before implementation (all four recommended defaults accepted; no spec changes needed):
+
+1. **Per-criterion coverage**: collective coverage for the whole demo is sufficient — no per-artifact per-criterion tagging in v1. `demo status` marks every criterion covered when the latest demo is valid, uncovered otherwise.
+2. **Binary artifact scanning**: best-effort scan (lossy UTF-8 decode) as proposed, with the limitation stated in help text.
+3. **Size-limit values**: 10 MiB per file / 25 MiB combined are sufficient for now.
+4. **Untracked artifact inputs**: must be refused under the clean-HEAD rule — no exemption for the recorded input paths; commit or gitignore the inputs first.

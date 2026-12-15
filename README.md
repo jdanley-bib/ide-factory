@@ -284,6 +284,8 @@ Red is optional; withdraw a non-genuine red with `idefactory red invalidate`. A 
 | `idefactory attempt …` | Start, transition, reopen, abandon, or show an execution attempt |
 | `idefactory verify run` | Run a registered check and store CLI evidence |
 | `idefactory verify status` | Report each required check as valid, stale, missing, failed, or untrusted. Read-only |
+| `idefactory demo record` | Store a demo script and artifacts by digest, bound to the clean HEAD, after a secrets scan |
+| `idefactory demo status` | Report demo coverage per acceptance criterion and whether the demo is valid, stale, or missing. Read-only |
 | `idefactory red reuse` / `waive` | Record an audited red exception for a verification-only retry. Does not write a red |
 | `idefactory red list` | List every recorded red with its digest and what satisfies red. Read-only |
 | `idefactory complete` | Journal the finalization and mark an accepted attempt done |

@@ -19,6 +19,7 @@ const READ_ONLY = new Set([
   'attempt show',
   'attempt preflight',
   'verify status',
+  'demo status',
   'method show',
   'sync-tasks plan',
   'red list',
@@ -63,6 +64,7 @@ const MUTATING = new Set([
   'attempt abandon',
   'verify run',
   'verify import',
+  'demo record',
   'red reuse',
   'red waive',
   'red invalidate',
@@ -142,6 +144,12 @@ export function cliCommandKey(cmd, rest = [], flags = {}) {
     if (sub === 'run') return 'verify run';
     if (sub === 'import') return 'verify import';
     return sub ? `verify ${sub}` : 'verify';
+  }
+  if (head === 'demo') {
+    const sub = String(rest[0] || '').trim();
+    if (sub === 'record') return 'demo record';
+    if (sub === 'status') return 'demo status';
+    return 'demo';
   }
   if (head === 'red') {
     const sub = String(rest[0] || '').trim();
