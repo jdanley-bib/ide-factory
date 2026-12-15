@@ -185,10 +185,14 @@ function commitAll(dir) {
       },
     });
     assert.equal(result.status, 0, result.stderr || result.stdout);
+    return result.stdout.trim();
   };
   run(['init']);
   run(['add', '-A']);
-  run(['commit', '-m', 'seed']);
+  const tree = run(['write-tree']);
+  let parent = '';
+  try { parent = run(['rev-parse', '--verify', '-q', 'HEAD']); } catch { parent = ''; }
+  run(['update-ref', 'HEAD', run(['commit-tree', tree, ...(parent ? ['-p', parent] : []), '-m', 'seed'])]);
 }
 
 test('a recorded waiver shows in the reviewer packet and the fresh review command accepts it', async () => {

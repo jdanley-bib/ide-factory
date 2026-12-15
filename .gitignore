@@ -3,3 +3,4 @@ agent-tools/
 HALT
 .factory/ledger.jsonl
 *.log
+argv-seen.json

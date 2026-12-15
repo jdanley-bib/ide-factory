@@ -33,7 +33,12 @@ function ensureCleanGitCommit(dir) {
   git(dir, ['add', '-A']);
   const porcelain = spawnSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8', shell: false });
   assert.equal(porcelain.status, 0, porcelain.stderr || porcelain.stdout);
-  if (porcelain.stdout.trim().length > 0) git(dir, ['commit', '-m', 'checkpoint']);
+  if (porcelain.stdout.trim().length > 0) {
+    const tree = git(dir, ['write-tree']);
+    let parent = '';
+    try { parent = git(dir, ['rev-parse', '--verify', '-q', 'HEAD']); } catch { parent = ''; }
+    git(dir, ['update-ref', 'HEAD', git(dir, ['commit-tree', tree, ...(parent ? ['-p', parent] : []), '-m', 'checkpoint'])]);
+  }
   return git(dir, ['rev-parse', 'HEAD']);
 }
 

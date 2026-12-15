@@ -49,7 +49,10 @@ function ensureCleanGitCommit(dir, message = 'checkpoint') {
   });
   assert.equal(porcelain.status, 0, porcelain.stderr || porcelain.stdout);
   if (porcelain.stdout.trim().length > 0) {
-    git(dir, ['commit', '-m', message]);
+    const tree = git(dir, ['write-tree']);
+    let parent = '';
+    try { parent = git(dir, ['rev-parse', '--verify', '-q', 'HEAD']); } catch { parent = ''; }
+    git(dir, ['update-ref', 'HEAD', git(dir, ['commit-tree', tree, ...(parent ? ['-p', parent] : []), '-m', message])]);
   }
   return git(dir, ['rev-parse', 'HEAD']);
 }

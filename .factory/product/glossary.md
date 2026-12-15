@@ -3,7 +3,7 @@
 ## Terms
 - **OpenSpec change**: A human-authored planning unit under `openspec/changes/<name>/` containing `proposal.md`, delta `specs/`, `design.md`, and `tasks.md`.
 - **Work item**: One executable unit under `.factory/work/items/` synced from an OpenSpec `tasks.md` checkbox; `.factory/work/` is the only execution queue.
-- **Attempt**: A persisted execution try for a work item moving through validated states (`assigned`, `implementing`, `verifying`, `security-checking`, `awaiting-review`, `accepted`, `rejected`, `finalized`).
+- **Attempt**: A persisted execution try for a work item moving through validated states (`planned`, `assigned`, `implementing`, `red-confirmed`, `verifying`, `security-checking`, `awaiting-review`, `accepted`, `rejected`, `abandoned`, `finalized`, `finalize-failed`).
 - **Work packet / Orchestration request**: The single-role prompt printed by `idefactory next` or `idefactory run` carrying that role's charter/history paths, product context excerpts, change `Why`, scenarios, required/advisory checks, and standing decisions.
 - **Verification attestation**: A CLI-written passing or failing check record produced by `idefactory verify run` bound to a clean git HEAD; caller-supplied pass booleans are rejected.
 - **Authority level (`agent`, `independent`, `human`)**: Who may execute a recovery or gate option — implementing agent, an identity other than the implementer, or a person.

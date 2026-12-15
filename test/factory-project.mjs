@@ -21,6 +21,30 @@ export function git(cwd, args) {
   return result.stdout.trim();
 }
 
+/**
+ * Commit the staged index with plumbing commands instead of porcelain
+ * `git commit`. Porcelain commit re-reads first-touch worktree files for its
+ * status/diff passes and measured ~2.5s per fixture seed on a Windows
+ * machine with endpoint-security scanning, versus ~0.5s for
+ * write-tree + commit-tree + update-ref. Fixture repos are throwaway, so the
+ * porcelain output, hooks, and editor machinery buy nothing here.
+ */
+export function commitStaged(dir, message = 'checkpoint') {
+  const tree = git(dir, ['write-tree']);
+  let parent = '';
+  try {
+    parent = git(dir, ['rev-parse', '--verify', '-q', 'HEAD']);
+  } catch {
+    parent = '';
+  }
+  const args = ['commit-tree', tree];
+  if (parent) args.push('-p', parent);
+  args.push('-m', message);
+  const commit = git(dir, args);
+  git(dir, ['update-ref', 'HEAD', commit]);
+  return commit;
+}
+
 /** Init git if needed and commit the whole worktree so HEAD is clean. */
 export function commitAll(dir, message = 'checkpoint') {
   if (!fs.existsSync(path.join(dir, '.git'))) {
@@ -29,7 +53,7 @@ export function commitAll(dir, message = 'checkpoint') {
     git(dir, ['config', 'user.name', 'idefactory-test']);
   }
   git(dir, ['add', '-A']);
-  if (git(dir, ['status', '--porcelain']).length > 0) git(dir, ['commit', '-m', message]);
+  if (git(dir, ['status', '--porcelain']).length > 0) commitStaged(dir, message);
   return git(dir, ['rev-parse', 'HEAD']);
 }
 
