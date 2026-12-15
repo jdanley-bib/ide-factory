@@ -22,6 +22,7 @@ export const SKILL_BUDGETS = Object.freeze({
   'factory-full': WORKFLOW_SKILL_BUDGET,
   'factory-verify': WORKFLOW_SKILL_BUDGET,
   'factory-intake': FOCUSED_SKILL_BUDGET,
+  'factory-discover': FOCUSED_SKILL_BUDGET,
   'factory-product-draft': FOCUSED_SKILL_BUDGET,
   'factory-scrap': FOCUSED_SKILL_BUDGET,
   'factory-setup': FOCUSED_SKILL_BUDGET,

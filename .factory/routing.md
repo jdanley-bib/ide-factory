@@ -3,6 +3,7 @@
 | Intent | Primary | Supporting | Review |
 | --- | --- | --- | --- |
 | Intake / value brief | Product Owner | Lead | Human PO |
+| Discovery brief | Analyst | Lead | Human PO |
 | OpenSpec planning | Lead | Scribe | Lead |
 | Architecture proposal | Architect | Lead | Lead |
 | Implementation | Engineer | Test Engineer | Reviewer |

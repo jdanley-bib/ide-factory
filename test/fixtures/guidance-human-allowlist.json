@@ -28,6 +28,16 @@
       "file": "templates/skills/factory-review/SKILL.md",
       "sentence": "only a human records `idefactory accept <attemptId> --by <id>`",
       "gate": "outcome-accept"
+    },
+    {
+      "file": "templates/factory/agents/analyst/charter.md",
+      "sentence": "ask the human one question at a time",
+      "gate": "product-decision"
+    },
+    {
+      "file": "templates/skills/factory-discover/SKILL.md",
+      "sentence": "ask the human one question at a time",
+      "gate": "product-decision"
     }
   ]
 }
