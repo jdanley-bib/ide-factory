@@ -279,12 +279,14 @@ The work packet SHALL instruct the implementing role to advance the attempt with
 - **AND** it does not require the agent to construct JSON for routine transitions
 
 ### Requirement: Charters match the review guidance
-The engineer and reviewer charters that init writes for a new project SHALL state the same conditions as the build and review guidance: the engineer writes code that satisfies the packet's scenarios with validating tests, and the reviewer checks each scenario against the diff and its tests.
+The engineer, reviewer, and security-reviewer charters that init writes for a new project, plus the shipped `factory-review` skill, SHALL match the build and review guidance: the engineer satisfies scenarios with validating tests; the reviewer checks the diff against the slice outcome, brief non-goals, scenarios, and tier-proportional verification and records `outcome` and `proportionality`; and the security reviewer checks security scope against the slice outcome, brief non-goals, and tier.
 
 #### Scenario: New project charters
 - **WHEN** init runs in a directory with no `.factory/`
 - **THEN** the engineer charter tells the engineer to satisfy the scenarios and add validating tests
-- **AND** the reviewer charter tells the reviewer to reject work whose scenarios are unmet or unvalidated
+- **AND** the reviewer charter tells the reviewer to check the diff against the slice outcome, brief non-goals, scenarios, and tier proportionality, and to record `outcome` and `proportionality` verdicts
+- **AND** the security-reviewer charter instructs checking security scope against the slice outcome, brief non-goals, and tier
+- **AND** the shipped `factory-review` skill matches the reviewer charter
 
 ### Requirement: Required checks are the profile and item checks together
 The required checks for a work item's attempt SHALL be the kinds in its own `checks` and its `verificationProfile`, with duplicates removed. A kind that comes only from inferred values and has no registered command SHALL be advisory, not required. The review handoff and completion SHALL use the required set. An explicitly named `verificationProfile` that is not defined in `.factory/profiles.json` SHALL refuse the handoff and completion with an error that names it.
@@ -314,7 +316,7 @@ The required checks for a work item's attempt SHALL be the kinds in its own `che
 - **THEN** the attempt may be handed to review and completed
 
 ### Requirement: Transition evidence keys and shapes
-`idefactory attempt transition` SHALL accept only the evidence keys `reviewerId`, `implementerId`, `securityReviewerId`, `verdict`, `notes`, `findings`, `changedFiles`, and `baseRev`. Any other key, or a supported key with a value of the wrong type, SHALL fail before the attempt changes and name the key or value. A `verdict` that conflicts with the transition SHALL be refused.
+`idefactory attempt transition` SHALL accept only the evidence keys `reviewerId`, `implementerId`, `securityReviewerId`, `verdict`, `outcome`, `proportionality`, `notes`, `findings`, `changedFiles`, and `baseRev`. Any other key, or a supported key with a value of the wrong type or outside its allowed enum, SHALL fail before the attempt changes and name the key or value. A `verdict` that conflicts with the transition SHALL be refused.
 
 #### Scenario: Nested review shape is refused
 - **WHEN** a reviewer rejects an attempt in `awaiting-review` with evidence that nests the notes under a `review` key
@@ -332,7 +334,7 @@ The required checks for a work item's attempt SHALL be the kinds in its own `che
 - **AND** the attempt is not changed
 
 #### Scenario: Wrong value type is refused
-- **WHEN** `notes` is an object, or `changedFiles` is not an array of strings
+- **WHEN** `notes` is an object, `changedFiles` is not an array of strings, or `outcome` is not one of `met`, `partly`, `not met`
 - **THEN** the command exits with an error that names that key
 - **AND** the attempt is not changed
 
@@ -798,15 +800,15 @@ The CLI SHALL provide `idefactory attempt begin`, `idefactory attempt ready`, an
 - **AND** the attempt remains in `verifying`
 
 ### Requirement: Reviewer intent commands record verdicts without JSON
-The CLI SHALL provide `idefactory attempt accept <attemptId> --by <id> [--note <text>]` and `idefactory attempt reject <attemptId> --by <id> --note <text>` so a reviewer or security reviewer records a verdict without JSON. In `security-checking`, they SHALL set `securityReviewerId` and move to `awaiting-review` or `rejected`. In `awaiting-review`, they SHALL set `reviewerId` and move to `accepted` or `rejected`.
+The CLI SHALL provide `idefactory attempt accept` and `idefactory attempt reject` with `--by <id>`, `--note <text>`, `--outcome <met|partly|not met>`, and `--proportionality <fine|excessive|insufficient>` so reviewers record verdicts without JSON. In `security-checking`, they SHALL set `securityReviewerId` (`--outcome` and `--proportionality` optional). In `awaiting-review`, `attempt accept` SHALL require `--outcome` and `--proportionality` and move to `accepted` when `outcome` is not `not met`.
 
 #### Scenario: Reviewer accepts without JSON
-- **WHEN** an attempt is in `awaiting-review` and a distinct reviewer runs `idefactory attempt accept <attemptId> --by reviewer-1 --note "Scenarios verified"`
-- **THEN** the attempt moves to `accepted` with `reviewerId` `reviewer-1` and the stored review note
+- **WHEN** an attempt is in `awaiting-review` and a distinct reviewer runs `idefactory attempt accept <attemptId> --by reviewer-1 --outcome met --proportionality fine --note "Slice outcome verified"`
+- **THEN** the attempt moves to `accepted` with `reviewerId` `reviewer-1`, `outcome` `met`, `proportionality` `fine`, and the stored review note
 
 #### Scenario: Reviewer rejects without JSON
-- **WHEN** an attempt is in `awaiting-review` and a distinct reviewer runs `idefactory attempt reject <attemptId> --by reviewer-1 --note "Missing edge case"`
-- **THEN** the attempt moves to `rejected` with `reviewerId` `reviewer-1` and the stored review note
+- **WHEN** an attempt is in `awaiting-review` and a distinct reviewer runs `idefactory attempt reject <attemptId> --by reviewer-1 --outcome "not met" --proportionality excessive --note "Does not satisfy slice outcome"`
+- **THEN** the attempt moves to `rejected` with `reviewerId` `reviewer-1`, `outcome` `not met`, `proportionality` `excessive`, and the stored review note
 - **AND** corrective-attempt and lockout rules apply identically to `attempt transition`
 
 #### Scenario: Security reviewer approves security stage
@@ -855,3 +857,26 @@ When a work item has `slice` metadata, `idefactory next` and `idefactory run` SH
 #### Scenario: Packet for an unsliced work item
 - **WHEN** `idefactory next` renders a packet for a work item with no `slice` metadata
 - **THEN** the packet omits the `Slice` section
+
+### Requirement: Reviewer acceptance records outcome and proportionality
+Moving an attempt from `awaiting-review` to `accepted` SHALL require `outcome` (`met`, `partly`, or `not met`) and `proportionality` (`fine`, `excessive`, or `insufficient`), and non-empty `notes` when `outcome` is `partly`. Both SHALL be stored on `attempt.evidence.review`. Rejections and security-stage transitions MAY supply them; when supplied, they SHALL be validated and stored on the corresponding review record.
+
+#### Scenario: Reviewer accepts with outcome and proportionality
+- **WHEN** an attempt in `awaiting-review` transitions to `accepted` with a distinct `reviewerId`, `outcome` of `met`, and `proportionality` of `fine`
+- **THEN** the attempt moves to `accepted`
+- **AND** `attempt.evidence.review.outcome` is `met` and `attempt.evidence.review.proportionality` is `fine`
+
+#### Scenario: Acceptance without outcome is refused
+- **WHEN** an attempt in `awaiting-review` transitions to `accepted` without `outcome`
+- **THEN** the command exits with an error naming `outcome` and its allowed values (`met`, `partly`, `not met`)
+- **AND** the attempt file is byte-for-byte unchanged
+
+#### Scenario: Acceptance without proportionality is refused
+- **WHEN** an attempt in `awaiting-review` transitions to `accepted` without `proportionality`
+- **THEN** the command exits with an error naming `proportionality` and its allowed values (`fine`, `excessive`, `insufficient`)
+- **AND** the attempt file is byte-for-byte unchanged
+
+#### Scenario: Invalid outcome or proportionality value is refused
+- **WHEN** a transition supplies `outcome` of `partial` or `proportionality` of `high`
+- **THEN** the command exits with an error naming the invalid field and allowed values
+- **AND** the attempt file is byte-for-byte unchanged
