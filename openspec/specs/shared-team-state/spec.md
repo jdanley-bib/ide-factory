@@ -6,16 +6,17 @@ Stores the roster, routing, decisions, and per-agent memory that Cursor, Copilot
 ## Requirements
 
 ### Requirement: Default roster
-The system SHALL record Lead, Product Owner, Architect, Engineer, Test Engineer, Security Reviewer, Reviewer, and Scribe in `.factory/team.md`. Scribe SHALL be marked as not implementing product code, and Product Owner SHALL be listed as active. `.factory/routing.md` SHALL route intake / value-brief requests to Product Owner as primary and Lead as supporting.
+The system SHALL record Lead, Product Owner, Analyst, Architect, Engineer, Test Engineer, Security Reviewer, Reviewer, and Scribe in `.factory/team.md`. Scribe SHALL be marked as not implementing product code, and Product Owner and Analyst SHALL be listed as active. `.factory/routing.md` SHALL route intake / value-brief requests to Product Owner as primary and Lead as supporting, and discovery requests to Analyst as primary, Lead as supporting, and Human PO as review.
 
 #### Scenario: Default team file
 - **WHEN** init finishes with the default preset
-- **THEN** `team.md` names all eight roles including Product Owner (`product-owner`) as `active`
+- **THEN** `team.md` names all nine roles including Product Owner (`product-owner`) and Analyst (`analyst`) as `active`
 - **AND** Scribe is marked as not implementing product code
 
 #### Scenario: Default routing file
 - **WHEN** init finishes with the default preset
 - **THEN** `routing.md` includes an intake / value-brief row with Product Owner as primary
+- **AND** `routing.md` includes a discovery row with Analyst as primary, Lead as supporting, and Human PO as review
 
 ### Requirement: Isolated agent memory
 The system SHALL store each active role's charter and history only under `.factory/agents/<id>/`.
@@ -105,3 +106,8 @@ Under every location, the system SHALL keep these paths in the worktree and trac
 - **WHEN** `idefactory upgrade` runs in a project initialized before `product-owner` was added
 - **THEN** existing `.factory/team.md`, `.factory/routing.md`, and `.factory/agents/` are not overwritten
 - **AND** upgrade emits a warning naming the missing `product-owner` role and suggesting `idefactory init --force-roster`
+
+#### Scenario: Upgrade in project missing analyst role
+- **WHEN** `idefactory upgrade` runs in a project initialized before `analyst` was added
+- **THEN** existing `.factory/team.md`, `.factory/routing.md`, and `.factory/agents/` are not overwritten
+- **AND** upgrade emits a warning naming the missing `analyst` role and suggesting `idefactory init --force-roster`
