@@ -712,7 +712,9 @@ function priorRejections(project, change, taskId) {
     if (!attempt || attempt.change !== change || attempt.taskId !== taskId || !attempt.id) continue;
     const reviewReject = attempt.state === 'rejected' || attempt.evidence?.review?.verdict === 'REJECT';
     const securityReject = attempt.evidence?.securityReview?.verdict === 'REJECT';
-    if (!reviewReject && !securityReject) continue;
+    const outcomeReject = (Array.isArray(attempt.evidence?.poAcceptance) ? attempt.evidence.poAcceptance : [])
+      .some((record) => record?.verdict === 'REJECT_OUTCOME');
+    if (!reviewReject && !securityReject && !outcomeReject) continue;
     rows.push(attempt);
   }
   rows.sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
@@ -733,6 +735,12 @@ function priorRejections(project, change, taskId) {
       const note = attempt.evidence.securityReview.notes || (findings.length === 0 ? attempt.evidence.securityReview.verdict : '');
       if (note) lines.push(`- ${attempt.id} security review: ${note}`);
       lines.push(...findingLines(attempt, findings, 'security review '));
+    }
+    for (const record of (Array.isArray(attempt.evidence?.poAcceptance) ? attempt.evidence.poAcceptance : [])) {
+      if (record?.verdict !== 'REJECT_OUTCOME') continue;
+      const unmet = (Array.isArray(record.unmet) ? record.unmet : []).filter((entry) => typeof entry === 'string' && entry.trim());
+      const suffix = record.note ? ` ${record.note}` : '';
+      lines.push(`- ${attempt.id} outcome rejection: unmet criteria [${unmet.join('; ')}]${suffix}`);
     }
   }
   return lines;

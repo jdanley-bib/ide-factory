@@ -107,5 +107,29 @@ export async function idefactory(dir, args, extraEnv = {}, io = {}) {
     stderr: { write(chunk) { err += chunk; return true; } },
   });
   if (code === 0 && args[0] === 'sync-tasks' && args[1] && !io.rawRegistry) mapMissingCheckKinds(dir, args[1]);
+  // Mirror the plan-gate auto-approval above: fixtures that exercise completion
+  // for other reasons should not need PO verdicts. Tests of the outcome gate
+  // itself pass { rawOutcomeGate: true } to init so the scaffolded defaults
+  // (outcomeAcceptance true for T1-T3) stand.
+  if (code === 0 && args[0] === 'init' && !io.rawOutcomeGate) {
+    const tiersFile = path.join(dir, '.factory/tiers.json');
+    if (fs.existsSync(tiersFile)) {
+      try {
+        const tiers = JSON.parse(fs.readFileSync(tiersFile, 'utf8'));
+        if (tiers && typeof tiers === 'object' && tiers.tiers && typeof tiers.tiers === 'object') {
+          let changed = false;
+          for (const entry of Object.values(tiers.tiers)) {
+            if (entry && typeof entry === 'object' && entry.outcomeAcceptance !== false) {
+              entry.outcomeAcceptance = false;
+              changed = true;
+            }
+          }
+          if (changed) fs.writeFileSync(tiersFile, `${JSON.stringify(tiers, null, 2)}\n`);
+        }
+      } catch {
+        // Let later commands surface any malformed tiers file themselves.
+      }
+    }
+  }
   return { code, out, err };
 }

@@ -20,11 +20,23 @@ export const DEFAULT_TIER_PLAN_REVIEW = Object.freeze({
   T3: true,
 });
 
+export const DEFAULT_TIER_OUTCOME_ACCEPTANCE = Object.freeze({
+  T0: false,
+  T1: true,
+  T2: true,
+  T3: true,
+});
+
 const REVIEW_BOOLEAN_FIELDS = ['humanCodeReview', 'verifiedApproval', 'requirePolicyV2'];
 
 export function resolveTierPlanReview(tierId, entry) {
   if (typeof entry?.planReview === 'boolean') return entry.planReview;
   return DEFAULT_TIER_PLAN_REVIEW[tierId] ?? true;
+}
+
+export function resolveTierOutcomeAcceptance(tierId, entry) {
+  if (typeof entry?.outcomeAcceptance === 'boolean') return entry.outcomeAcceptance;
+  return DEFAULT_TIER_OUTCOME_ACCEPTANCE[tierId] ?? true;
 }
 
 export function resolveTierReview(tierId, entry) {
@@ -106,6 +118,9 @@ export function readTiersConfig(project) {
     }
     if (entry.planReview !== undefined && typeof entry.planReview !== 'boolean') {
       return { exists: true, config: null, error: `tier "${tierId}" in .factory/tiers.json planReview must be a boolean` };
+    }
+    if (entry.outcomeAcceptance !== undefined && typeof entry.outcomeAcceptance !== 'boolean') {
+      return { exists: true, config: null, error: `tier "${tierId}" in .factory/tiers.json outcomeAcceptance must be a boolean` };
     }
   }
   const pathRules = parsed.pathRules ?? [];

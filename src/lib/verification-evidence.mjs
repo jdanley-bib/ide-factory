@@ -653,7 +653,12 @@ export function isFactoryRunStatePath(relPath, projectCwd) {
  * Resolve HEAD and worktree cleanliness for source-revision binding.
  * A pass requires a resolvable HEAD and no dirty non-run-state paths.
  */
-export function resolveGitBinding(cwd) {
+function exemptPathSet(exemptPaths) {
+  return new Set((exemptPaths || []).map((entry) => normalizeGitPath(entry)));
+}
+
+export function resolveGitBinding(cwd, { exemptPaths = [] } = {}) {
+  const exempt = exemptPathSet(exemptPaths);
   const headResult = spawnSync('git', ['rev-parse', 'HEAD'], {
     cwd,
     encoding: 'utf8',
@@ -678,7 +683,7 @@ export function resolveGitBinding(cwd) {
   const lines = (statusResult.stdout || '').split('\n').filter((line) => line.length > 0);
   const worktreeClean = lines.every((line) => {
     const paths = porcelainPaths(line);
-    return paths.length > 0 && paths.every((p) => isFactoryRunStatePath(p, cwd));
+    return paths.length > 0 && paths.every((p) => isFactoryRunStatePath(p, cwd) || exempt.has(p));
   });
   return { sourceRevision: sha, worktreeClean };
 }
@@ -689,8 +694,9 @@ const COMMIT_ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
  * One read of git state for every validity decision in a single command:
  * HEAD, and the first dirty path that is not factory run-state.
  */
-export function gitSnapshot(project) {
-  const { sourceRevision: head } = resolveGitBinding(project);
+export function gitSnapshot(project, { exemptPaths = [] } = {}) {
+  const exempt = exemptPathSet(exemptPaths);
+  const { sourceRevision: head } = resolveGitBinding(project, { exemptPaths });
   if (head === undefined) {
     return { head: undefined, error: 'git HEAD is unresolvable', dirtyPath: null, worktreeClean: false };
   }
@@ -705,7 +711,7 @@ export function gitSnapshot(project) {
   let dirtyPath = null;
   for (const line of (status.stdout || '').split('\n')) {
     if (!line) continue;
-    dirtyPath = porcelainPaths(line).find((item) => !isFactoryRunStatePath(item, project)) || null;
+    dirtyPath = porcelainPaths(line).find((item) => !isFactoryRunStatePath(item, project) && !exempt.has(item)) || null;
     if (dirtyPath) break;
   }
   return { head, error: null, dirtyPath, worktreeClean: dirtyPath === null };
@@ -858,7 +864,7 @@ export function recordValidity(record, context) {
   if (record.configDigest !== registryConfigDigest(entry)) {
     return verdict(false, 'stale', 'registry entry changed since the record');
   }
-  return revisionReuse(project, record.sourceRevision, snapshot, { requireCleanWorktree });
+  return revisionReuse(project, record.sourceRevision, snapshot, { requireCleanWorktree, exemptPaths: context.exemptPaths || [] });
 }
 
 /**
@@ -866,7 +872,8 @@ export function recordValidity(record, context) {
  * the revision is HEAD, or an ancestor of HEAD with only factory run-state changed
  * since, and the worktree has no dirty non-run-state path (unless the caller allows it).
  */
-export function revisionReuse(project, revision, snapshot, { requireCleanWorktree = true } = {}) {
+export function revisionReuse(project, revision, snapshot, { requireCleanWorktree = true, exemptPaths = [] } = {}) {
+  const exempt = exemptPathSet(exemptPaths);
   const verdict = (valid, kind, reason = null) => ({ valid, kind, reason });
   if (snapshot.error) return verdict(false, 'stale', `git could not verify the revision: ${snapshot.error}`);
   if (requireCleanWorktree && snapshot.dirtyPath) {
@@ -877,7 +884,7 @@ export function revisionReuse(project, revision, snapshot, { requireCleanWorktre
   const changed = changedSince(project, revision, snapshot.head);
   if (changed.error) return verdict(false, 'stale', `git could not verify the revision: ${changed.error}`);
   if (!changed.ancestor) return verdict(false, 'stale', 'revision is not an ancestor of HEAD');
-  const product = changed.paths.find((item) => !isFactoryRunStatePath(item, project));
+  const product = changed.paths.find((item) => !isFactoryRunStatePath(item, project) && !exempt.has(normalizeGitPath(item)));
   if (product) return verdict(false, 'stale', `changed since the record: ${product}`);
   return verdict(true, 'valid');
 }

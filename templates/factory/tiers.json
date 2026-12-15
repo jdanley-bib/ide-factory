@@ -5,6 +5,7 @@
       "label": "trivial",
       "checks": ["lint", "build"],
       "planReview": false,
+      "outcomeAcceptance": false,
       "review": {
         "humanCodeReview": false,
         "verifiedApproval": false,
@@ -16,6 +17,7 @@
       "label": "standard",
       "checks": ["unit", "acceptance"],
       "planReview": true,
+      "outcomeAcceptance": true,
       "review": {
         "humanCodeReview": false,
         "verifiedApproval": false,
@@ -27,6 +29,7 @@
       "label": "sensitive",
       "checks": ["unit", "integration", "contract", "sast", "secret-scan", "dependency-audit"],
       "planReview": true,
+      "outcomeAcceptance": true,
       "review": {
         "humanCodeReview": true,
         "verifiedApproval": false,
@@ -37,6 +40,7 @@
       "label": "release-or-regulatory",
       "checks": ["unit", "build", "integration", "contract", "sast", "secret-scan", "dependency-audit", "change-record"],
       "planReview": true,
+      "outcomeAcceptance": true,
       "review": {
         "humanCodeReview": true,
         "verifiedApproval": true,

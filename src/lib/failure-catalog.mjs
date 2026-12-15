@@ -119,6 +119,34 @@ export const FAILURE_CATALOG = Object.freeze({
     "retry": "only-after-change",
     "message": "The change's value-brief.md or tasks.md changed after plan approval; review what changed and re-approve with idefactory plan approve <change>."
   },
+  "outcome-acceptance-missing": {
+    "retry": "only-after-change",
+    "message": "The PO acceptance gate is enabled and no current PO outcome verdict is recorded; record the verdict with idefactory accept-outcome <attemptId>."
+  },
+  "outcome-human-missing": {
+    "retry": "only-after-change",
+    "message": "The PO verdict is recorded but no human PO has accepted it; record the human acceptance with idefactory accept <attemptId> --by <human-po-id>."
+  },
+  "outcome-demo-missing": {
+    "retry": "only-after-change",
+    "message": "Correct the invocation or evidence; point to existing command help or preflight where applicable."
+  },
+  "outcome-demo-stale": {
+    "retry": "only-after-change",
+    "message": "Correct the invocation or evidence; point to existing command help or preflight where applicable."
+  },
+  "outcome-brief-missing": {
+    "retry": "only-after-change",
+    "message": "Correct the invocation or evidence; point to existing command help or preflight where applicable."
+  },
+  "outcome-verdict-missing": {
+    "retry": "only-after-change",
+    "message": "Correct the invocation or evidence; point to existing command help or preflight where applicable."
+  },
+  "outcome-rejected": {
+    "retry": "only-after-change",
+    "message": "Correct the invocation or evidence; point to existing command help or preflight where applicable."
+  },
   "reviewer-lockout": {
     "retry": "only-after-change",
     "message": "The required human or independent identity, verified principal, approval, or lockout decision must be satisfied; never suggest impersonation or bypass."

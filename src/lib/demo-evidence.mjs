@@ -199,7 +199,8 @@ function resolveStoredFile(project, attemptId, storedPath) {
  * Report the latest demo record's freshness and per-criterion coverage.
  * Read-only: writes nothing and never throws for stale or missing evidence.
  */
-export function demoStatus(project, attemptId) {
+export function demoStatus(project, attemptId, { exemptPaths = [] } = {}) {
+  const exempt = new Set(exemptPaths.map((entry) => String(entry).replace(/\\/g, '/')));
   const attempt = getAttempt(project, attemptId);
   if (!attempt) throw new ClassifiedError('attempt-not-found', `Unknown attempt: ${attemptId}`);
   const item = getWorkItem(project, attempt.change, attempt.taskId);
@@ -266,7 +267,7 @@ export function demoStatus(project, attemptId) {
     }
   }
 
-  const snapshot = gitSnapshot(project);
+  const snapshot = gitSnapshot(project, { exemptPaths });
   if (!snapshot.head || snapshot.error) {
     return stale(`git could not verify the revision (${snapshot.error || 'git HEAD is unresolvable'})`);
   }
@@ -278,7 +279,7 @@ export function demoStatus(project, attemptId) {
     if (changed.error) return stale(`git could not verify the revision (${changed.error})`);
     if (!changed.ancestor) return stale('recorded revision is not an ancestor of HEAD');
     const productPaths = changed.paths
-      .filter((candidate) => !isFactoryRunStatePath(candidate, project))
+      .filter((candidate) => !isFactoryRunStatePath(candidate, project) && !exempt.has(String(candidate).replace(/\\/g, '/')))
       .sort();
     if (productPaths.length > 0) return stale(`source changed since demo: ${productPaths[0]}`);
   }

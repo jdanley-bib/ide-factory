@@ -1010,6 +1010,55 @@ export const COMMANDS = [
       examples: ['idefactory demo status <attemptId>', 'idefactory demo status <attemptId> --json'],
     },
   ),
+  leaf(
+    ['accept-outcome'],
+    'Record the Product Owner agent verdict on an accepted attempt, judged against its demo and the value brief slice. This records the PO agent judgment; the human PO acceptance is the separate idefactory accept command.',
+    'idefactory accept-outcome <attemptId> --verdict <ACCEPT|ACCEPT_WITH_FOLLOWUP|REJECT_OUTCOME> --by <po-id> [--note "<text>"] [--unmet "<criterion>"]... [--follow-up "<draft slice text>"] [--path dir]',
+    {
+      arguments: [ATTEMPT_ARG],
+      flags: [
+        { name: 'verdict', value: '<ACCEPT|ACCEPT_WITH_FOLLOWUP|REJECT_OUTCOME>', required: true, description: 'PO outcome verdict against the slice outcome and acceptance criteria.' },
+        { name: 'by', value: '<po-id>', required: true, description: 'PO agent identity recording the verdict; must differ from the implementer.' },
+        { name: 'note', value: '"<text>"', required: false, description: 'Why this verdict, recorded with it.' },
+        { name: 'unmet', value: '"<criterion>"', required: false, repeatable: true, description: 'Unmet acceptance criterion. Required at least once for REJECT_OUTCOME; optional for ACCEPT_WITH_FOLLOWUP.' },
+        { name: 'follow-up', value: '"<draft slice text>"', required: false, description: 'Draft follow-up slice text. Required for ACCEPT_WITH_FOLLOWUP; appended to the change value-brief.md.' },
+        PATH_FLAG,
+      ],
+      examples: [
+        'idefactory accept-outcome <attemptId> --verdict ACCEPT --by po-agent-1 --note "Demo meets the brief outcome"',
+        'idefactory accept-outcome <attemptId> --verdict REJECT_OUTCOME --by po-agent-1 --unmet "User can export a report"',
+        'idefactory accept-outcome <attemptId> --verdict ACCEPT_WITH_FOLLOWUP --by po-agent-1 --follow-up "Slice: export audit log"',
+      ],
+      notes: [
+        'Requires an accepted attempt and a valid demo record; the verdict binds itself to that demo record (digest and source revision) and to the slice outcome and criteria snapshot. Callers cannot supply digests or revisions.',
+        'REJECT_OUTCOME rejects the attempt and returns the work to the implementer with the unmet criteria attached.',
+        'Distinct from idefactory attempt accept: that records the reviewer verdict, while accept-outcome records the PO agent outcome verdict for the human PO to accept with idefactory accept.',
+      ],
+    },
+  ),
+  leaf(
+    ['accept'],
+    'Record the human Product Owner acceptance of the latest PO outcome verdict for an attempt. The human PO holds final authority; this is distinct from idefactory attempt accept, which records the reviewer verdict.',
+    'idefactory accept <attemptId> --by <human-po-id> [--note "<text>"] [--principal-provider <id> --principal-subject <id>] [--path dir]',
+    {
+      arguments: [ATTEMPT_ARG],
+      flags: [
+        { name: 'by', value: '<human-po-id>', required: true, description: 'Human PO identity. Must differ from the implementer, the PO agent who recorded the verdict, and the product-owner agent identity.' },
+        { name: 'note', value: '"<text>"', required: false, description: 'Why the outcome is accepted, recorded with it.' },
+        { name: 'principal-provider', value: '<id>', required: false, description: 'Verified principal provider under governance policy version 2.' },
+        { name: 'principal-subject', value: '<id>', required: false, description: 'Verified principal subject under governance policy version 2; must equal --by.' },
+        PATH_FLAG,
+      ],
+      examples: [
+        'idefactory accept <attemptId> --by human-po --note "Outcome accepted"',
+      ],
+      notes: [
+        'Binds the acceptance to the latest PO verdict digest; a newer verdict supersedes it until a human accepts that verdict.',
+        'Under governance policy version 2, requires --principal-provider and --principal-subject matching --by. Agents never run accept for themselves.',
+        'complete refuses a gated (T1 and above) slice until this acceptance exists for the current verdict.',
+      ],
+    },
+  ),
   group(
     ['red'],
     'Record an audited red exception for a verification-only retry.',
@@ -1690,6 +1739,8 @@ const GATED_COMMANDS = {
   'method review': 'method-review',
   'triage approve': 'triage-approve',
   'plan approve': 'plan-approve',
+  'accept-outcome': 'accept-outcome',
+  accept: 'outcome-accept',
   'triage reject': 'triage-reject',
 };
 

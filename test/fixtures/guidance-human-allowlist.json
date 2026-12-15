@@ -18,6 +18,16 @@
       "file": "templates/skills/factory-openspec/SKILL.md",
       "sentence": "stop and ask the human",
       "gate": "product-decision"
+    },
+    {
+      "file": "templates/factory/agents/product-owner/charter.md",
+      "sentence": "Only a human records `idefactory accept`",
+      "gate": "outcome-accept"
+    },
+    {
+      "file": "templates/skills/factory-review/SKILL.md",
+      "sentence": "only a human records `idefactory accept <attemptId> --by <id>`",
+      "gate": "outcome-accept"
     }
   ]
 }

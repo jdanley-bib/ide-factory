@@ -63,6 +63,7 @@ import { describeAttemptMethod, describeCoverage, describeMethod, proposeMethod,
 import { verifyImport, verifyRun } from './verification-evidence.mjs';
 import { renderVerifyStatusText, verifyStatus } from './verification-status.mjs';
 import { demoStatus, recordDemo, renderDemoStatusText } from './demo-evidence.mjs';
+import { recordHumanAcceptance, recordOutcomeVerdict } from './po-acceptance.mjs';
 import { answerHelp, resolveTopic } from './command-help.mjs';
 import { renderRequirementsText, requirementsDocument } from './requirements-command.mjs';
 import { applyStateMove, describeStateMove, planStateMove } from './state-migration.mjs';
@@ -101,6 +102,8 @@ Usage:
   idefactory verify import <attemptId> --file <path>
   idefactory demo record <attemptId> --script <file> --artifact <path>...
   idefactory demo status <attemptId> [--json] [--path dir]
+  idefactory accept-outcome <attemptId> --verdict <ACCEPT|ACCEPT_WITH_FOLLOWUP|REJECT_OUTCOME> --by <po-id> [--note "<text>"] [--unmet "<criterion>"]... [--follow-up "<draft slice text>"] [--path dir]
+  idefactory accept <attemptId> --by <human-po-id> [--note "<text>"] [--principal-provider <id> --principal-subject <id>] [--path dir]
   idefactory red reuse <targetAttemptId> --from <sourceAttemptId> --kind <kind>... --note "text" --approver <id> [--principal-provider <id> --principal-subject <id>] [--path dir]
   idefactory red waive <targetAttemptId> --kind <kind>... --note "text" --approver <id> [--acknowledge-not-stuck] [--principal-provider <id> --principal-subject <id>] [--path dir]
   idefactory complete <change> <taskId> --attempt <id> [--path dir]
@@ -624,6 +627,10 @@ async function dispatchCommand(cmd, ctx) {
       return await handleVerify(project, parsed, out);
     case 'demo':
       return await handleDemo(project, parsed, out);
+    case 'accept-outcome':
+      return handleAcceptOutcome(project, parsed, out);
+    case 'accept':
+      return handleAccept(project, parsed, out);
     case 'red':
       return handleRed(project, parsed, out);
     case 'method':
@@ -1412,6 +1419,54 @@ async function handleDemo(project, parsed, out) {
     'Usage: idefactory demo record <attemptId> --script <file> --artifact <path>...\n'
     + '       idefactory demo status <attemptId> [--json]',
   );
+}
+
+const ACCEPT_OUTCOME_USAGE = 'Usage: idefactory accept-outcome <attemptId> --verdict <ACCEPT|ACCEPT_WITH_FOLLOWUP|REJECT_OUTCOME> --by <po-id> [--note "text"] [--unmet "criterion"]... [--follow-up "draft slice text"] [--path dir]';
+const ACCEPT_USAGE = 'Usage: idefactory accept <attemptId> --by <human-po-id> [--note "text"] [--principal-provider <id> --principal-subject <id>] [--path dir]';
+
+function handleAcceptOutcome(project, parsed, out) {
+  if (halted(project)) {
+    throw new Error('HALT file present. Factory commands are stopped. Remove it with idefactory resume.');
+  }
+  const attemptId = parsed.rest[0];
+  const verdict = typeof parsed.flags.verdict === 'string' ? parsed.flags.verdict : '';
+  const by = typeof parsed.flags.by === 'string' ? parsed.flags.by : '';
+  if (!attemptId || !verdict || !by) {
+    throw new ClassifiedError('invalid-usage', ACCEPT_OUTCOME_USAGE);
+  }
+  for (const flag of ['digest', 'source-revision', 'criteria']) {
+    if (parsed.flags[flag] !== undefined) {
+      throw new ClassifiedError('invalid-usage', `--${flag} is not accepted: the demo binding, source revision, and criteria snapshot are derived by the CLI`);
+    }
+  }
+  const { attempt, record } = recordOutcomeVerdict(project, attemptId, {
+    verdict,
+    by,
+    note: typeof parsed.flags.note === 'string' ? parsed.flags.note : '',
+    unmet: sequenceValues(parsed, 'unmet'),
+    followUp: typeof parsed.flags['follow-up'] === 'string' ? parsed.flags['follow-up'] : '',
+  });
+  out(JSON.stringify({ attemptId: attempt.id, record }, null, 2));
+  return 0;
+}
+
+function handleAccept(project, parsed, out) {
+  if (halted(project)) {
+    throw new Error('HALT file present. Factory commands are stopped. Remove it with idefactory resume.');
+  }
+  const attemptId = parsed.rest[0];
+  const by = typeof parsed.flags.by === 'string' ? parsed.flags.by : '';
+  if (!attemptId || !by) {
+    throw new ClassifiedError('invalid-usage', ACCEPT_USAGE);
+  }
+  const { attempt, record } = recordHumanAcceptance(project, attemptId, {
+    by,
+    note: typeof parsed.flags.note === 'string' ? parsed.flags.note : '',
+    principalProvider: parsed.flags['principal-provider'],
+    principalSubject: parsed.flags['principal-subject'],
+  });
+  out(JSON.stringify({ attemptId: attempt.id, record }, null, 2));
+  return 0;
 }
 
 const ABANDON_USAGE = 'Usage: idefactory attempt abandon <attemptId> --by <id> --reason "text" [--principal-provider <id> --principal-subject <id>]';

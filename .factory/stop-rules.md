@@ -14,6 +14,7 @@ A person is needed only for these gates, which the authority table marks `human`
 - `verified-tier-approval`: approve a T3 work item with a verified principal under policy version 2.
 - `triage-approve`: approve or close a triaged defect before implementation. Command: `idefactory triage approve <change> --approver <id> --decision <fix|no-fix> --note "<why>"`
 - `plan-approve`: approve a change plan (value brief and tasks digest) before syncing or starting work. Command: `idefactory plan approve <change> --approver <id> --note "<why>"`
+- `outcome-accept`: human PO accepts the latest PO outcome verdict, with an identity other than the implementer and the PO agent. Command: `idefactory accept <attemptId> --by <human-po-id> --note "<why>"`
 - `triage-reject`: reject a triage packet and request reinvestigation.
 - `scrap-change`: scrap an OpenSpec change and remove its factory metadata.
 - `clear-scrapped-branch`: delete or rename a retained factory/<change> git branch after scrap. Command: `git branch -D factory/<change> (or git branch -m factory/<change> <new-name>)`
